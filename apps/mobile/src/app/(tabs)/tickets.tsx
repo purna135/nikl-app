@@ -1,14 +1,16 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { bookingSection, formatCountdown, formatEventWhen, formatPaise } from '@nikl/utils';
+import { bookingSection, formatCountdown, formatEventTime, formatEventWhen, formatPaise } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
+import { TicketQr } from '@/components/ticket-qr';
 import { Button, EmptyState, Screen, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { BookingError, cancelHold, fetchMyBookings, openPayPage, useNow, type MyBooking } from '@/lib/booking';
+import { BookingError, cancelHold, cancelRsvp, fetchWallet, openPayPage, useNow, type MyBooking, type Ticket, type Wallet } from '@/lib/booking';
 import { placeLabel } from '@/lib/explore';
-import { useFocusData } from '@/lib/focus-data';
+import { invalidate, useFocusData } from '@/lib/focus-data';
 import { showFlash } from '@/lib/flash';
+import { formatSavedAt } from '@/lib/offline';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 function openEvent(slug: string) {
@@ -17,19 +19,38 @@ function openEvent(slug: string) {
 
 const itemsLabel = (b: MyBooking) => b.items.map((i) => `${i.qty} × ${i.name}`).join(', ');
 
-const OTHER_STATUS: Record<string, string> = {
-  late_paid: 'Paid after the hold ran out. Your refund is on its way.',
-  cancel_requested: 'Cancellation requested.',
-  refunded: 'Refunded.',
-};
+const NO_WALLET: Wallet = { bookings: [], savedAt: null };
 
-/** Ticket wallet: unpaid holds, upcoming tickets with their codes, and past events. */
+/** "Refund of ₹499 on its way (5–7 working days)", "Refunded ₹499" or "Refund delayed, we’re on it". */
+function refundLine(b: MyBooking): string | null {
+  const paise = b.refund_paise || b.total_paise;
+  const amount = paise > 0 ? `${formatPaise(paise)} ` : '';
+  if (b.refund_status === 'pending') return `Refund of ${amount}on its way (5–7 working days)`;
+  if (b.refund_status === 'processed') return paise > 0 ? `Refunded ${formatPaise(paise)}` : 'Refunded';
+  if (b.refund_status === 'failed') return 'Refund delayed, we’re on it';
+  return null;
+}
+
+/** What happened to a cancelled or refunded booking, and where its money is. */
+function cancelledNotes(b: MyBooking): string[] {
+  let what: string | null = null;
+  if (b.occurrence_status === 'cancelled') what = 'This date was cancelled';
+  else if (b.status === 'late_paid') what = 'Paid after your hold ran out and the seats were gone, so a full refund is on its way';
+  else if (b.status === 'cancelled') what = 'RSVP cancelled';
+  else if (b.status === 'refunded') what = 'Booking cancelled';
+  else if (b.status === 'cancel_requested') what = 'Cancellation requested';
+  return [what, refundLine(b)].filter((line): line is string => Boolean(line));
+}
+
+/** Ticket wallet: unpaid holds, upcoming tickets with their QR codes, refunds and past events. */
 export default function TicketsScreen() {
   const t = useNiklTheme();
   const { loading: authLoading, session } = useAuth();
-  const load = useCallback(() => fetchMyBookings(), []);
-  const bookings = useFocusData(session ? `bookings:${session.user.id}` : null, load);
-  const rows = bookings.data ?? [];
+  const userId = session?.user.id ?? null;
+  const load = useCallback(() => (userId ? fetchWallet(userId) : Promise.resolve(NO_WALLET)), [userId]);
+  const wallet = useFocusData(userId ? `bookings:${userId}` : null, load);
+  const rows = wallet.data?.bookings ?? [];
+  const savedAt = wallet.data?.savedAt ?? null;
   const now = useNow(rows.some((b) => b.pay_token));
 
   if (!authLoading && !session) {
@@ -48,20 +69,28 @@ export default function TicketsScreen() {
 
   const sections = { in_progress: [] as MyBooking[], upcoming: [] as MyBooking[], past: [] as MyBooking[], other: [] as MyBooking[] };
   for (const b of rows) {
-    const section = bookingSection({ ...b, ticket_count: b.tickets.length }, now);
+    let section = bookingSection({ ...b, ticket_count: b.tickets.length }, now);
     if (section === 'in_progress' && b.hold_expires_at && new Date(b.hold_expires_at).getTime() <= now.getTime()) continue;
+    if (b.occurrence_status === 'cancelled' && section !== 'in_progress') section = 'other';
     sections[section].push(b);
   }
   sections.past.reverse();
   const nothing = rows.length === 0;
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={bookings.refreshing} onRefresh={bookings.refresh} tintColor={t.muted} />}>
+    <Screen refreshControl={<RefreshControl refreshing={wallet.refreshing} onRefresh={wallet.refresh} tintColor={t.muted} />}>
       <T variant="title">Tickets</T>
-      {bookings.loading ? (
+      {savedAt && (
+        <View style={[styles.notice, { backgroundColor: t.surface2 }]} accessibilityRole="alert">
+          <T variant="small" style={{ color: t.ink }}>
+            Offline: showing your tickets as of {formatSavedAt(savedAt, now)}. Pull down to refresh.
+          </T>
+        </View>
+      )}
+      {wallet.loading ? (
         <ActivityIndicator color={t.muted} accessibilityLabel="Loading your tickets" />
-      ) : bookings.failed && nothing ? (
-        <EmptyState emoji="📡" title="Couldn’t load your tickets" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: bookings.refresh }} />
+      ) : wallet.failed && nothing ? (
+        <EmptyState emoji="📡" title="Couldn’t load your tickets" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: wallet.refresh }} />
       ) : nothing ? (
         <EmptyState
           emoji="🎟️"
@@ -74,7 +103,7 @@ export default function TicketsScreen() {
           {sections.in_progress.length > 0 && (
             <Section title="In progress">
               {sections.in_progress.map((b) => (
-                <HoldCard key={b.booking_id} booking={b} now={now} onChange={bookings.refresh} />
+                <HoldCard key={b.booking_id} booking={b} now={now} onChange={wallet.refresh} />
               ))}
             </Section>
           )}
@@ -83,22 +112,24 @@ export default function TicketsScreen() {
               <T variant="muted">Nothing booked yet. Your next plan shows up here.</T>
             ) : (
               <>
-                {sections.upcoming.map((b) => <TicketCard key={b.booking_id} booking={b} />)}
-                <T variant="small">Show this code at the entry. A QR code is coming soon.</T>
+                {sections.upcoming.map((b) => (
+                  <TicketCard key={b.booking_id} booking={b} now={now} onChange={wallet.refresh} />
+                ))}
+                <T variant="small">Show the QR code at the entry. If it won’t scan, the club can type the code instead.</T>
               </>
             )}
           </Section>
           {sections.other.length > 0 && (
-            <Section title="Refunds and cancellations">
+            <Section title="Refunds and cancellations" quiet>
               {sections.other.map((b) => (
-                <CompactRow key={b.booking_id} booking={b} note={OTHER_STATUS[b.status] ?? null} />
+                <CompactRow key={b.booking_id} booking={b} notes={cancelledNotes(b)} />
               ))}
             </Section>
           )}
           {sections.past.length > 0 && (
             <Section title="Past">
               {sections.past.map((b) => (
-                <CompactRow key={b.booking_id} booking={b} note={b.status === 'checked_in' ? 'Checked in' : null} />
+                <CompactRow key={b.booking_id} booking={b} notes={b.status === 'checked_in' ? ['Checked in'] : []} />
               ))}
             </Section>
           )}
@@ -108,10 +139,10 @@ export default function TicketsScreen() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, quiet, children }: { title: string; quiet?: boolean; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <T variant="heading" accessibilityRole="header">
+      <T variant={quiet ? 'muted' : 'heading'} style={quiet && { fontWeight: '600' }} accessibilityRole="header">
         {title}
       </T>
       {children}
@@ -202,52 +233,95 @@ function HoldCard({ booking: b, now, onChange }: { booking: MyBooking; now: Date
   );
 }
 
-function TicketCard({ booking: b }: { booking: MyBooking }) {
+function TicketCard({ booking: b, now, onChange }: { booking: MyBooking; now: Date; onChange: () => Promise<void> }) {
   const t = useNiklTheme();
+  const [busy, setBusy] = useState(false);
+  const canCancel = b.status === 'confirmed' && b.total_paise === 0 && new Date(b.starts_at).getTime() > now.getTime();
+
+  const cancel = () =>
+    Alert.alert('Cancel your RSVP?', 'Your spot goes back to the club so someone else can come.', [
+      { text: 'Keep my spot', style: 'cancel' },
+      {
+        text: 'Cancel RSVP',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await cancelRsvp(b.booking_id);
+            invalidate('bookings:');
+            showFlash('RSVP cancelled');
+          } catch (e) {
+            Alert.alert('Couldn’t cancel', e instanceof BookingError ? e.message : 'Try again.');
+          }
+          await onChange();
+          setBusy(false);
+        },
+      },
+    ]);
+
   return (
     <View style={[styles.card, { borderColor: t.hair, backgroundColor: t.surface }]}>
       <EventLine booking={b} />
       {b.items.length > 0 && <T variant="muted">{itemsLabel(b)}</T>}
-      {b.tickets.map((tk) => {
-        const used = tk.status !== 'valid';
-        const label = tk.status === 'used' || b.status === 'checked_in' ? 'Checked in' : used ? 'Not valid' : null;
-        return (
-          <View
-            key={tk.code}
-            style={[styles.ticket, { backgroundColor: t.surface2 }]}
-            accessible
-            accessibilityLabel={`Ticket code ${tk.code.split('').join(' ')}${tk.admits > 1 ? `, admits ${tk.admits}` : ''}${label ? `, ${label}` : ''}`}>
-            <Text style={[styles.code, { color: used ? t.muted : t.ink }]} selectable>
-              {tk.code}
-            </Text>
-            <View style={styles.ticketMeta}>
-              {tk.admits > 1 && <T variant="small">admits {tk.admits}</T>}
-              {label && <T variant="small" style={{ fontWeight: '600' }}>{label}</T>}
-            </View>
-          </View>
-        );
-      })}
+      {b.tickets.map((tk) => (
+        <TicketPass key={tk.code} occurrenceId={b.occurrence_id} ticket={tk} />
+      ))}
+      {canCancel && <Button label="Cancel RSVP" kind="secondary" onPress={cancel} busy={busy} />}
     </View>
   );
 }
 
-function CompactRow({ booking: b, note }: { booking: MyBooking; note: string | null }) {
+/** One ticket: its QR code while it can be used, else when it was checked in. */
+function TicketPass({ occurrenceId, ticket: tk }: { occurrenceId: string; ticket: Ticket }) {
+  const t = useNiklTheme();
+  const kind = [tk.tier, tk.admits > 1 ? `admits ${tk.admits}` : null].filter(Boolean).join(' · ');
+  const spelled = tk.code.split('').join(' ');
+
+  if (tk.status !== 'valid') {
+    const label =
+      tk.status === 'used' ? (tk.checked_in_at ? `Checked in at ${formatEventTime(tk.checked_in_at)}` : 'Checked in') : 'No longer valid';
+    return (
+      <View
+        style={[styles.ticket, { backgroundColor: t.surface2 }]}
+        accessible
+        accessibilityLabel={[`Ticket ${spelled}`, kind, label].filter(Boolean).join(', ')}>
+        <Text style={[styles.usedLabel, { color: t.ink }]}>{label}</Text>
+        <Text style={[styles.code, styles.smallCode, { color: t.muted }]}>{tk.code}</Text>
+        {kind ? <T variant="small">{kind}</T> : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.ticket, { backgroundColor: t.surface2 }]}>
+      <TicketQr occurrenceId={occurrenceId} code={tk.code} />
+      <Text style={[styles.code, { color: t.ink }]} selectable accessibilityLabel={`Ticket code ${spelled}`}>
+        {tk.code}
+      </Text>
+      {kind ? <T variant="small">{kind}</T> : null}
+    </View>
+  );
+}
+
+function CompactRow({ booking: b, notes }: { booking: MyBooking; notes: string[] }) {
   const t = useNiklTheme();
   return (
     <Pressable
       onPress={() => openEvent(b.event_slug)}
       accessibilityRole="button"
-      accessibilityLabel={[b.event_title, formatEventWhen(b.starts_at), note].filter(Boolean).join(', ')}
+      accessibilityLabel={[b.event_title, formatEventWhen(b.starts_at), ...notes].join(', ')}
       style={({ pressed }) => [styles.compact, { borderColor: t.hair, opacity: pressed ? 0.8 : 1 }]}>
       <PosterTile posterUrl={b.poster_url} category={b.category} recyclingKey={b.event_id} emojiSize={20} style={styles.smallPoster} />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <Text style={[styles.meta, { color: t.ink, fontWeight: '600' }]} numberOfLines={1}>
           {b.event_title}
         </Text>
-        <Text style={[styles.meta, { color: t.muted }]} numberOfLines={2}>
-          {formatEventWhen(b.starts_at)}
-          {note ? ` · ${note}` : ''}
-        </Text>
+        <Text style={[styles.meta, { color: t.muted }]}>{formatEventWhen(b.starts_at)}</Text>
+        {notes.map((note) => (
+          <Text key={note} style={[styles.meta, { color: t.muted }]}>
+            {note}
+          </Text>
+        ))}
       </View>
     </Pressable>
   );
@@ -255,6 +329,7 @@ function CompactRow({ booking: b, note }: { booking: MyBooking; note: string | n
 
 const styles = StyleSheet.create({
   section: { gap: space.md },
+  notice: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.md },
   eventLine: { flexDirection: 'row', gap: space.md, minHeight: touchTarget },
   poster: { width: 64, height: 80, borderRadius: radius.md },
@@ -263,8 +338,9 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.lg, fontWeight: '700', letterSpacing: -0.2 },
   meta: { fontSize: fontSize.sm },
   buttons: { flexDirection: 'row', gap: space.sm },
-  ticket: { borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.md, alignItems: 'center', gap: space.xs },
-  code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 30, fontWeight: '700', letterSpacing: 4 },
-  ticketMeta: { flexDirection: 'row', gap: space.md },
+  ticket: { borderRadius: radius.md, padding: space.md, alignItems: 'center', gap: space.sm },
+  code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 22, fontWeight: '700', letterSpacing: 3 },
+  smallCode: { fontSize: fontSize.md, letterSpacing: 2 },
+  usedLabel: { fontSize: fontSize.lg, fontWeight: '600' },
   compact: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm, minHeight: touchTarget },
 });

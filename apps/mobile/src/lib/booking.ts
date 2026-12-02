@@ -3,16 +3,20 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { Database } from '@nikl/supabase';
 import type { Nullable } from './explore';
+import { readSaved, writeSaved } from './offline';
 import { supabase } from './supabase';
 
 type BookingRow = Database['public']['Functions']['my_bookings']['Returns'][number];
 
 export type BookingItem = { name: string; qty: number };
-export type Ticket = { code: string; admits: number; status: string };
+export type Ticket = { code: string; admits: number; status: 'valid' | 'used' | 'void'; tier: string | null; checked_in_at: string | null };
 
 /** One of my bookings. The type generator calls every column non-null; these can be empty. */
 export type MyBooking = Omit<
-  Nullable<BookingRow, 'poster_url' | 'ends_at' | 'venue_name' | 'area' | 'hold_expires_at' | 'pay_token'>,
+  Nullable<
+    BookingRow,
+    'poster_url' | 'ends_at' | 'venue_name' | 'area' | 'hold_expires_at' | 'pay_token' | 'refund_status' | 'refund_paise' | 'cancel_reason'
+  >,
   'items' | 'tickets'
 > & { items: BookingItem[]; tickets: Ticket[] };
 
@@ -58,13 +62,20 @@ export async function quoteBooking(occurrenceId: string, items: Selection, promo
   return data[0];
 }
 
-export async function holdBooking(occurrenceId: string, items: Selection, promo: string | null, idempotencyKey: string): Promise<Hold> {
+export async function holdBooking(
+  occurrenceId: string,
+  items: Selection,
+  promo: string | null,
+  idempotencyKey: string,
+  womenOnlyOk = false,
+): Promise<Hold> {
   if (!supabase) throw new BookingError(NETWORK);
   const { data, error } = await supabase.rpc('hold_booking', {
     p_occurrence_id: occurrenceId,
     p_items: items,
     p_idempotency_key: idempotencyKey,
     ...(promo ? { p_promo_code: promo } : {}),
+    ...(womenOnlyOk ? { p_women_only_ok: true } : {}),
   });
   if (error || !data?.[0]) throw new BookingError(bookingMessage(error));
   return data[0] as Hold;
@@ -75,6 +86,34 @@ export async function cancelHold(bookingId: string): Promise<void> {
   if (!supabase) throw new BookingError(NETWORK);
   const { error } = await supabase.rpc('cancel_hold', { p_booking_id: bookingId });
   if (error) throw new BookingError(bookingMessage(error, 'Couldn’t cancel. Try again.'));
+}
+
+/** Cancels a free RSVP before the event starts (paid bookings are refunded by the club). */
+export async function cancelRsvp(bookingId: string): Promise<void> {
+  if (!supabase) throw new BookingError(NETWORK);
+  const { error } = await supabase.rpc('cancel_rsvp', { p_booking_id: bookingId });
+  if (error) throw new BookingError(bookingMessage(error, 'Couldn’t cancel your RSVP. Try again.'));
+}
+
+/** My bookings for the Tickets tab. `savedAt` is set when they come from the copy saved on the phone. */
+export type Wallet = { bookings: MyBooking[]; savedAt: string | null };
+
+const walletKey = (userId: string) => `nikl:v1:tickets:${userId}`;
+
+/**
+ * My bookings, saved on the phone after each load so tickets still show at an entry with no signal.
+ * Throws only when it can't load and nothing is saved.
+ */
+export async function fetchWallet(userId: string): Promise<Wallet> {
+  try {
+    const bookings = await fetchMyBookings();
+    writeSaved(walletKey(userId), { savedAt: new Date().toISOString(), bookings });
+    return { bookings, savedAt: null };
+  } catch (e) {
+    const saved = readSaved<{ savedAt: string; bookings: MyBooking[] }>(walletKey(userId));
+    if (saved && Array.isArray(saved.bookings)) return { bookings: saved.bookings, savedAt: saved.savedAt };
+    throw e;
+  }
 }
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL;

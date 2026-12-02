@@ -1,12 +1,12 @@
 # Nikl: what works today
 
 > A plain-English tour of every feature that exists right now: what it does, where to find it and who can use it.
-> Checked against the code at the end of **week 6 (28 Nov 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
+> Checked against the code at the end of **week 7 (29 Nov 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
 > This guide is updated with every chunk of work, before it is committed (see DEVELOPING.md, "Team routine").
 
 ## What Nikl is
 
-Nikl is "Instagram for events, activities and clubs" in Bhubaneswar. It is for people aged 18 to 30 who want to find what's on in the city: runs, gigs, workshops, treks, markets, open mics and more. You can see events on a map, follow clubs and people, watch 24-hour stories, post photos from your plans, like and save posts, and book a spot: a one-tap RSVP for free events, or a paid ticket paid with UPI (test payments only, for now). Clubs and organizers get a free page and a dashboard to add events, post updates and share stories. There is a phone app (Android first) and a website. The website is for links people share on WhatsApp, for people without the app, and for organizers who prefer a laptop.
+Nikl is "Instagram for events, activities and clubs" in Bhubaneswar. It is for people aged 18 to 30 who want to find what's on in the city: runs, gigs, workshops, treks, markets, open mics and more. You can see events on a map, follow clubs and people, watch 24-hour stories, post photos from your plans, like and save posts, and book a spot: a one-tap RSVP for free events, or a paid ticket paid with UPI (test payments only, for now). Tickets have QR codes that the club scans at the door. Clubs and organizers get a free page and a dashboard to add events, post updates, share stories, check people in, refund and see their sales. There is a phone app (Android first) and a website. The website is for links people share on WhatsApp, for people without the app, and for organizers who prefer a laptop.
 
 ## Who can do what
 
@@ -14,7 +14,8 @@ Nikl is "Instagram for events, activities and clubs" in Bhubaneswar. It is for p
 |---|---|
 | **Anyone** | No account needed. |
 | **Logged in** | Signed in with a phone number. |
-| **Club team** | The owner or an admin of a club page. A third role, check-in staff, can look but not change anything yet. |
+| **Club team** | The owner or an admin of a club page. |
+| **Door staff** | People a club added to check guests in. They see the guest list and scan tickets, but can't change events, refund or see money. |
 | **Nikl admin** | Nikl staff. Added by hand in the database, never through the app. |
 
 How far each feature has been tried:
@@ -32,10 +33,10 @@ Four tabs along the bottom:
 |---|---|
 | **Home** | Stories (with **Your plans** first), the feed of club posts and posts from people you follow, "Clubs you might like". A **+** button at the top makes a post or shares your plans. |
 | **Explore** | Everything on in the next 60 days, on a map or as a list, with filters and search. |
-| **Tickets** | Your bookings: **In progress** (unpaid, with a countdown), **Upcoming** with entry codes, refunds, and **Past**. |
-| **You** | Log in, your profile with your counts, your posts, your Saved events, log out. |
+| **Tickets** | Your bookings: **In progress** (unpaid, with a countdown), **Upcoming** with QR codes, **Cancelled and refunded**, and **Past**. |
+| **You** | Log in, your profile with your counts, your posts, your Saved events, **Door check-in** (only for club teams and door staff), log out. |
 
-Other screens open on top of the tabs: **Log in**, **Set up your profile**, an **event** screen, **Book** (pick tickets), a **club** profile, a **person's** profile, a single **post**, the full-screen **story viewer**, and the two composers, **New post** and **Share your plans**.
+Other screens open on top of the tabs: **Log in**, **Set up your profile**, an **event** screen, **Book** (pick tickets), a **club** profile, a **person's** profile, a single **post**, the full-screen **story viewer**, the two composers, **New post** and **Share your plans**, and for club teams the **Door check-in** list and scanner.
 
 While the app is being built, there are two ways to run it on a phone:
 
@@ -56,13 +57,15 @@ While the app is being built, there are two ways to run it on a phone:
 | `/login` | Phone login. | Anyone |
 | `/account` | Your phone number, links to your tickets, your profile and the organizer dashboard, log out. | Logged in |
 | `/account/setup` | Set up or edit your profile (needed to book). | Logged in |
-| `/organizer` | Organizer dashboard: create a club page, manage events, stories and posts. | Logged in (tools need club team) |
+| `/organizer` | Organizer dashboard: create a club page, manage events, money, stories, posts and the team. | Logged in (tools need club team) |
 | `/organizer/events/new` | New event form. | Club team |
 | `/organizer/events/<id>` | Manage one event. | Club team |
+| `/organizer/events/<id>/guests/<date>` | Guest list and check-in for one date; refunds. | Club team and door staff (refunds: club team) |
 | `/organizer/posts/new` | New club post. | Club team |
 | `/organizer/stories/new` | New club story. | Club team |
 | `/admin/clubs` | Review new club pages. | Nikl admin |
 | `/admin/moderation` | The review switch, posts and stories to check, and reports. | Nikl admin |
+| `/admin/refunds` | Every refund and its state; send waiting ones; retry failed ones. | Nikl admin |
 
 The website has no social feed, no stories and no posts by people. Those live in the app (decision D9 in [DECISIONS.md](../DECISIONS.md)).
 
@@ -205,11 +208,10 @@ The website has no social feed, no stories and no posts by people. Those live in
 
 ### 13. Privacy: who sees what
 
-- **Counts are public:** followers, following and likes.
-- **Lists are private** (decision P19): nobody can browse who follows whom or who liked a post. You see your own follows and likes. The database lets a person see who follows them, and a club's team see the club's followers, but no screen shows those lists yet.
-- **Saves are private.** So are your phone number and birth year.
+- **Follow and like lists are public, like Instagram** (decision P19, the founder's choice): anyone can see who follows a person or club and who liked a post, plus the counts. No screen lists them yet (coming with profile pages).
+- **Blocks are private**, and so are **saves**, your phone number and your birth year.
 - **People's stories** go to their followers only. **Friends-only posts** go to friends only.
-- **Today:** P19 is a privacy-first choice that the founder still has to confirm.
+- **Guest lists** are seen only by the club's team and door staff. Door staff don't see what people paid.
 
 ### 14. Report, block and delete (app)
 
@@ -314,7 +316,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
   - **Paid:** your seats are held for **10 minutes** while you pay (see 24). Unpaid holds give their seats back automatically.
 - **Rules** (decision P24): up to 10 tickets per booking and 10 of one ticket type. Picking again replaces your own unpaid hold for that date. Sold-out ticket types and ones not on sale yet (or any more) can't be picked. Pressing twice or retrying never makes two bookings.
 - **Age:** booking needs a finished profile with your birth year, and you must be 18 or older. Events with an age limit (for example 21+) check it.
-- **Women-only events** show a note ("The club may check at the entry"), but Nikl doesn't check it: Nikl doesn't ask for gender (an open question in [DECISIONS.md](../DECISIONS.md#open-questions)).
+- **Women-only events** (decision P28) ask you to tick **I'm a woman** before booking. Nikl doesn't ask for gender anywhere else; the booking remembers what you ticked, and the club may still check at the entry.
 - **Where:** Both. Website: **Book** or **RSVP** on the event page opens `/e/<event>/book`; without a finished profile it sends you to `/account/setup` first. App: the same button on the event screen opens the Book screen. If you already have seats on hold for that event, it says so and offers to finish paying.
 - **Who:** Logged in, 18+, with a finished profile.
 - **Today:** Website: tried in the browser (free RSVP, and a paid booking with pretend payments). App: built, not yet tested on a phone.
@@ -324,7 +326,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **One pay page for both** (decision P25): paid bookings are paid on the website at `/pay/<link>`. The app opens it in an in-app browser, and **Back to Nikl** returns you to Tickets. The link is random and long, like a payment link, so the page needs no login.
 - **What you see:** the event, your tickets, any discount, the booking fee, the total, and how long your seats stay held. **Pay** opens Razorpay's payment window: UPI (GPay, PhonePe, Paytm), cards or netbanking. Nikl never sees your card or UPI PIN.
 - **Time:** starting to pay gives you a fresh 10 minutes once, but a hold never lasts more than 20 minutes in total. If a payment fails, you can try again while the hold lasts. When time runs out the seats go back and you pick again.
-- **Late payments** (decision P27): if money arrives after the hold ran out, you still get the seats if they're free. If the event filled up, the booking shows as paid and a full refund is queued (refunds are paid out from week 7).
+- **Late payments** (decision P27): if money arrives after the hold ran out, you still get the seats if they're free. If the event filled up (or the date was cancelled meanwhile), the booking shows as paid and you get a full refund (see 29).
 - **Test mode:** on a developer's computer, payments are pretend: the page says "Test mode: no money moves" with **Pretend it worked** and **Pretend it failed** buttons. A server with no payment setting has payments switched off ("Payments aren't switched on yet").
 - **Today:** Pretend payments: tried in the browser. Real Razorpay payments: built, never tried (waiting for the founder's Razorpay test keys, [NEXT_STEPS.md](../NEXT_STEPS.md) 2.4). From the app: built, not yet tested on a phone.
 
@@ -332,19 +334,19 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 - **What it does:** Lists your bookings in groups:
   - **In progress** (app) / **Waiting for payment** (website): unpaid holds, with **Finish paying**. The app shows a countdown and a **Cancel** button; the website shows when the hold ends.
-  - **Upcoming:** confirmed bookings, each with its entry codes, like `NKL-7K2QX9`, one per ticket. A group ticket (for example "Squad of 4") has one code that admits several people. Show the code at the entry.
-  - **Refunds and cancellations** (app), for example a late payment being refunded. The website shows a note on the booking instead.
+  - **Upcoming:** confirmed bookings, each ticket with its **QR code**, its code (like `NKL-7K2QX9`) and its ticket type. A group ticket (for example "Squad of 4") has one code that admits several people. Show the QR code at the entry; after scanning, the ticket says "Checked in at 7:42 PM". Free RSVPs have **Cancel RSVP** until the event starts.
+  - **Cancelled and refunded:** bookings the club refunded, dates that were cancelled, cancelled RSVPs and late payments, each with where the refund is ("A full refund of ₹1,038 is on its way", then "Refunded ₹1,038").
   - **Past:** events that are over.
 - **Where:** App: the Tickets tab (pull down to refresh). Website: `/tickets`, also linked from your account page. The pay page shows only how many tickets you got, never the codes, because anyone with the link can open it.
 - **Who:** Logged in.
-- **Today:** Website: tried in the browser. App: built, not yet tested on a phone.
-- **Coming later:** QR codes that work offline, and check-in at the door (week 7).
+- **No signal at the entry?** The app keeps a copy of your tickets, so the QR codes still show ("Offline: showing your tickets as of 6:58 PM"). Logging out removes the copy.
+- **Today:** Website (QR codes, refund notes, Cancel RSVP): tried in the browser. App: built, not yet tested on a phone.
 
 ### 26. Promo codes (organizers)
 
 - **What it does** (decision P26): on an event's manage page (`/organizer/events/<id>`), the **Promo codes** panel lists the club's codes for that event or for all events (code, % or ₹ off, how often used, end date) with **Switch off** / **Switch on**. Below it, add a code: 3 to 20 letters or numbers (for example `EARLY10`), % off (1 to 100) or ₹ off, an optional use limit, an optional last day (India time), and "Works for all of the club's events".
 - **How it works for people:** a code works once per person, only while it's switched on and not used up or past its last day. The 4% booking fee is worked out on the price after the discount. There's no screen to edit a code: switch it off and add a new one.
-- **Who:** Club owners and admins. Check-in staff don't see the panel.
+- **Who:** Club owners and admins. Door staff don't see the panel.
 - **Today:** Making codes: tried in the browser. Booking with a code: built and covered by the automatic tests.
 
 ### 27. Website profile set-up
@@ -353,9 +355,49 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **Who:** Logged in.
 - **Today:** Tried in the browser.
 
+### 28. Check-in at the door
+
+- **What it does** (decisions P29, T16): door staff scan each guest's QR code. The first scan wins:
+  - **Green, "Let them in"** with the name, ticket type and how many it admits.
+  - **Amber, "Already checked in at 7:42 PM by Ankit"** for a second scan, or **"Ticket for another date"**.
+  - **Red** for a refunded or cancelled ticket, or a code that isn't for this event.
+  - Mistakes can be undone.
+- **No signal at the venue?** The app saves the date's guest list when the scanner opens. Without internet it checks scans against that list, shows "Checked in (offline, will sync)", and sends them when the connection is back. If someone else scanned the same ticket first, or it was refunded meanwhile, it says so after syncing. Logging out removes the saved guest lists from the phone.
+- **Where:** App: You → **Door check-in** (shown to club teams and door staff), pick the date, then scan, type a code or search by name. Website: on an event's manage page, **Guest list and check-in →** under each date opens `/organizer/events/<id>/guests/<date>`: a box to type a code (a USB QR scanner types into it too), the guest list with search, **Check in** and **Undo** per ticket, and "12 of 40 in".
+- **Who:** Club team and door staff.
+- **Today:** Website: tried in the browser (typed codes, a repeat scan, undo). App scanner: built, not yet tested on a phone (it needs the camera).
+
+### 29. Refunds and cancellations
+
+- **The rules** (decision P30): refunds are always **in full, booking fee included**, and take 5–7 working days to reach the guest.
+  - **The club refunds one booking:** **Refund** on the guest list (owners and admins; not after the guest checked in). Free bookings show **Cancel RSVP** instead.
+  - **The club cancels a date, or the whole event:** everyone who booked a date that hasn't started is refunded (or their RSVP cancelled) automatically and gets a message. Unpaid holds are released, and a payment that lands afterwards is refunded too. The buttons ask before doing it, because it can't be undone.
+  - **Guests** cancel their own free RSVP from Tickets until the event starts. Paid bookings can't be cancelled by the guest yet; they ask the club.
+- **How the money goes back** (decision T32): the database queues the refund and the `payments` server function sends it to Razorpay straight away. Refunds that can't be sent are retried; after 5 tries they wait for a Nikl admin (see 32).
+- **Today:** Tried in the browser with pretend payments (refund, then sent, then "Refunded" on the guest's Tickets page). Real Razorpay refunds: built, never tried (needs the test keys, [NEXT_STEPS.md](../NEXT_STEPS.md) 2.4).
+
+### 30. Money (organizers)
+
+- **What it does** (decision P31): the dashboard's **Money** panel shows totals for **Upcoming dates**, **Paid out after 24 h** (the date just ended), **Ready to pay out** and **Refunded**, then each date with bookings: tickets, check-ins, refunds and sales. Sales are ticket prices after promo codes; the 4% booking fee is paid by guests and goes to Nikl.
+- **Payouts:** each date's money is paid to the club's bank 24 hours after it ends, through Razorpay Route. **Not switched on yet:** it needs Nikl's company and live Razorpay account, then each club's payout account (set up by Nikl with the club). The panel shows "Payout account: not set up yet" until then.
+- **Who:** Club owners and admins.
+- **Today:** Tried in the browser.
+
+### 31. The club's team
+
+- **What it does** (decision P32): the dashboard's **Team** panel lists the owner, admins and door staff. Owners and admins add people by their Nikl username: door staff, or (owner only) admins. Owners can remove anyone else, admins can remove door staff, and anyone can **Leave**. People get a message when added (it shows in the Activity screen from week 8).
+- **Who:** Club team; door staff see the list and can leave.
+- **Today:** Built and covered by the automatic tests; the panel shows in the browser.
+
+### 32. Nikl admin: refunds
+
+- **What it does:** `/admin/refunds` lists every refund (amount, event, guest, reason, state, Razorpay's refund id, tries and the last error). **Send now** sends waiting refunds. A refund Razorpay refused shows **Needs a look**: check the payment in the Razorpay dashboard first, then **Send again**. The organizer dashboard's admin links show how many refunds need a look.
+- **Who:** Nikl admin.
+- **Today:** Tried in the browser (a pretend refund, sent and shown as Refunded).
+
 ## Try it yourself
 
-The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, log in with **98765 43210** or **99999 99999** and the code **123456**. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**.
+The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, log in with **98765 43210** or **99999 99999** and the code **123456**. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
 
 ## What's not built yet
 
@@ -363,7 +405,7 @@ From the timeline in [DEV_PLAN.md](../DEV_PLAN.md) §7:
 
 | When (planned) | What |
 |---|---|
-| Week 7 | QR codes on tickets that work offline, a check-in scanner for organizers, refunds, organizer payouts, a waitlist for full events, and an attendee list for organizers. |
+| Week 7 (left over) | A waitlist for full events. Payouts through Razorpay Route (needs the company's live Razorpay account and each club's payout account). |
 | Week 8 | Notifications and an Activity screen (where approval and removal messages will show), reminders, links that open the app. "Today" and "Last few spots" automatic stories. |
 | Week 9 | Refunds and featured events for Nikl admins. Analytics. Profile page and City Passport basics. |
 | Weeks 10 to 12 | Testing on cheap Android phones, a closed beta, then the Play Store and website launch. |
@@ -374,12 +416,13 @@ Not on the timeline yet, or waiting on the founder:
 
 - Real text-message login (waits for business registration and MSG91).
 - Real payments through Razorpay (test keys needed now, live keys after business registration and KYC).
-- Checking women-only events at booking (open question), and tagging events you booked in your posts.
+- Tagging events you booked in your posts.
 - Nikl's own web address (the domain isn't bought yet), so app shares have no link.
 - Venue search with Google (needs a Google key).
 - Automatic image and text checks, to replace the hand check (needs AWS and Anthropic keys).
 - Replies to stories, tagging friends in posts, a "Join me" button, private accounts and follow requests.
 - A profile photo and bio, and screens listing followers.
 - Reporting a club or an event from the app.
-- Editing a club page, adding a logo, and adding team members (no screen yet).
+- Editing a club page and adding a logo.
+- Guests cancelling paid bookings themselves (open question), and partial refunds.
 - A feed on the website for logged-in people (to be reconsidered after the beta, D9).

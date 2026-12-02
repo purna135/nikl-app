@@ -344,6 +344,17 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Not yet: story replies, "Join me", friend tags, private accounts / follow requests, "Today" and "Last few spots" automatic stories (need a scheduler), activity screen (week 8) | ⏳ |
 | Known: Expo Doctor flags a few Expo patch versions newer than our 2-week package age rule (e.g. expo 58.1.0, expo-crypto 58.0.9); update with `npx expo install --fix` once they're old enough | ⏳ |
 
+### Week 7 status (29 Nov 2026): tickets, check-in, refunds and money
+
+| Item | Status |
+|---|---|
+| Founder's decisions: follow and like lists public (P19 revised); women-only events need an "I'm a woman" declaration (P28) | ✅ Migration `20261129000000`; tests updated |
+| Database: QR-ready tickets (ticket type), `check_in` (first scan wins, typed codes, offline scan times), `undo_check_in`, `guest_list`, `my_checkin_dates`; refunds (`refund_booking`, `cancel_rsvp`, automatic refunds when a date or event is cancelled, late payments for cancelled dates); refund queue for the server (`claim_refunds`, `refund_result`); `club_money`; team roles (`add_club_member`, `remove_club_member`) | ✅ Migrations `20261129000100` and `…0200`; 48 new database tests (172 in total) |
+| `payments` server function: sends refunds (mock, or Razorpay with its idempotency header), refund webhooks | ✅ Pretend refunds tested end to end; **Razorpay refunds not tried yet (needs test keys, NEXT_STEPS 2.4)** |
+| Web: QR codes on Tickets, Cancel RSVP, refund notes; organizer guest list with desk check-in, undo and refunds; Money and Team panels; cancel buttons that ask first; Nikl admin Refunds page | ✅ Tried in the browser: check-in, repeat scan, undo, refund → sent → "Refunded" on the guest's Tickets |
+| App: QR codes on Tickets, Cancel RSVP, refunds; Door check-in with camera scanner, offline guest list and sync, code entry and name search, undo; "I'm a woman" on women-only bookings | ✅ Typecheck, lint, Android bundle. **Not yet seen on a phone.** |
+| Not yet: Razorpay Route payouts and organizer KYC (need the company's live Razorpay account, NEXT_STEPS 2.1 and 2.4b); waitlist for full events (moved to week 8) | ⏳ |
+
 ### Week 6 status (28 Nov 2026): booking and payments (test mode)
 
 | Item | Status |

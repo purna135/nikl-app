@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { dbErrorMessage, type ActionResult } from "@/lib/errors";
 import { POST_MEDIA_PATH } from "@/lib/media";
+import { kickRefunds } from "@/lib/refunds";
 
 /** Nikl admins approve, reject or suspend a club page. The database checks the admin role and logs it. */
 export async function reviewClubAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -71,5 +72,22 @@ export async function setModerationModeAction(fd: FormData): Promise<void> {
   if (mode !== "review" && mode !== "publish") return;
   const supabase = await createServerSupabase();
   await supabase.rpc("set_moderation_mode", { p_mode: mode });
+  refresh();
+}
+
+/** Send queued refunds now (the payments server function sends them to Razorpay). */
+export async function sendRefundsAction(): Promise<void> {
+  const supabase = await createServerSupabase();
+  await kickRefunds(supabase);
+  refresh();
+}
+
+/** Send a failed refund again, after checking it in the Razorpay dashboard. */
+export async function retryRefundAction(fd: FormData): Promise<void> {
+  const refundId = fd.get("refundId");
+  if (typeof refundId !== "string" || !/^[0-9a-f-]{36}$/i.test(refundId)) return;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("retry_refund", { p_refund_id: refundId });
+  if (!error) await kickRefunds(supabase);
   refresh();
 }

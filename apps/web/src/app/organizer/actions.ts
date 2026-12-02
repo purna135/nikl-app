@@ -6,6 +6,8 @@ import { clubFormSchema, eventFormSchema } from "@nikl/validation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { dbErrorMessage, fieldErrorsFrom, type ActionResult } from "@/lib/errors";
 import { POST_MEDIA_PATH } from "@/lib/media";
+import { kickRefunds } from "@/lib/refunds";
+import { formatEventTime, formatEventWhen } from "@nikl/utils";
 
 const text = (fd: FormData, key: string) => {
   const v = fd.get(key);
@@ -328,9 +330,10 @@ export async function setEventStatusAction(fd: FormData): Promise<void> {
 
   const now = new Date().toISOString();
   if (status === "cancelled") {
-    await supabase.from("event_occurrences").update({ status: "cancelled" }).eq("event_id", id).eq("status", "scheduled");
+    // The database cancels the dates that haven't started and refunds their bookings (P30).
+    await kickRefunds(supabase);
   } else if (status === "published" && current.status === "cancelled") {
-    // Restoring a cancelled event brings back its future dates too.
+    // Restoring a cancelled event brings back its future dates (earlier bookings stay refunded).
     await supabase.from("event_occurrences").update({ status: "scheduled" }).eq("event_id", id).eq("status", "cancelled").gt("starts_at", now);
   }
   refreshPublic();
@@ -347,6 +350,8 @@ export async function setOccurrenceStatusAction(fd: FormData): Promise<void> {
   if (!user) redirect(`/login?next=/organizer/events/${eventId}`);
   const { data, error } = await supabase.from("event_occurrences").update({ status }).eq("id", id).select("id");
   if (error || !data?.length) backWithError(eventId, error ? dbErrorMessage(error) : "You can't change this date.");
+  // Cancelling refunds everyone who booked this date (the database queues the refunds, P30).
+  if (status === "cancelled") await kickRefunds(supabase);
   refreshPublic();
   refresh();
 }
@@ -360,4 +365,141 @@ export async function deleteDraftAction(fd: FormData): Promise<void> {
   const { data, error } = await supabase.from("events").delete().eq("id", id).eq("status", "draft").select("id");
   if (error || !data?.length) backWithError(id, error ? dbErrorMessage(error) : "Only drafts you manage can be deleted.");
   redirect("/organizer");
+}
+
+// -----------------------------------------------------------------------------
+// Guest list and check-in (week 7)
+// -----------------------------------------------------------------------------
+const UUID = /^[0-9a-f-]{36}$/i;
+const guestsPath = (eventId: string, occurrenceId: string) => `/organizer/events/${eventId}/guests/${occurrenceId}`;
+
+/** Back to the guest list with a message (plain forms). */
+function backToGuests(eventId: string, occurrenceId: string, params: Record<string, string>): never {
+  redirect(`${guestsPath(eventId, occurrenceId)}?${new URLSearchParams(params).toString()}`);
+}
+
+export type CheckInResult = { tone: "good" | "warn" | "bad"; title: string; detail?: string } | null;
+
+type CheckInRow = {
+  result: string;
+  guest_name: string | null;
+  admits: number | null;
+  tier_name: string | null;
+  checked_in_at: string | null;
+  checked_in_by_name: string | null;
+  other_starts_at: string | null;
+};
+
+/** The words the door sees for each check-in result (the app's scanner says the same). */
+function describeCheckIn(row: CheckInRow | undefined): CheckInResult {
+  const who = row?.guest_name ?? "Guest";
+  switch (row?.result) {
+    case "ok":
+      return {
+        tone: "good",
+        title: `Let them in: ${who}`,
+        detail: [row.tier_name, (row.admits ?? 1) > 1 ? `admits ${row.admits}` : null].filter(Boolean).join(" · ") || undefined,
+      };
+    case "already":
+      return {
+        tone: "warn",
+        title: "Already checked in",
+        detail: `${who}${row.checked_in_at ? ` at ${formatEventTime(row.checked_in_at)}` : ""}${row.checked_in_by_name ? ` by ${row.checked_in_by_name}` : ""}`,
+      };
+    case "void":
+      return { tone: "bad", title: "Refunded or cancelled ticket", detail: who };
+    case "wrong_date":
+      return { tone: "warn", title: "Ticket for another date", detail: `${who}${row.other_starts_at ? ` · ${formatEventWhen(row.other_starts_at)}` : ""}` };
+    default:
+      return { tone: "bad", title: "Not a ticket for this event", detail: "Check the code, or search the guest list by name." };
+  }
+}
+
+/** The desk check-in box on the guest list: a typed code (or a QR code read by a USB scanner). */
+export async function deskCheckInAction(_prev: CheckInResult, fd: FormData): Promise<CheckInResult> {
+  const occurrenceId = text(fd, "occurrenceId");
+  const code = text(fd, "code");
+  if (!occurrenceId || !UUID.test(occurrenceId) || !code) return { tone: "bad", title: "Type a ticket code." };
+  const { supabase, user } = await signedIn();
+  if (!user) return { tone: "bad", title: "Your session expired. Log in again." };
+  const { data, error } = await supabase.rpc("check_in", { p_occurrence_id: occurrenceId, p_code: code.slice(0, 120), p_device: "website" });
+  if (error) return { tone: "bad", title: dbErrorMessage(error) };
+  refresh();
+  return describeCheckIn(data?.[0]);
+}
+
+/** "Check in" next to a name on the guest list. */
+export async function checkInTicketAction(fd: FormData): Promise<void> {
+  const eventId = text(fd, "eventId");
+  const occurrenceId = text(fd, "occurrenceId");
+  const code = text(fd, "code");
+  if (!eventId || !occurrenceId || !UUID.test(eventId) || !UUID.test(occurrenceId) || !code) return;
+  const { supabase, user } = await signedIn();
+  if (!user) redirect(`/login?next=${guestsPath(eventId, occurrenceId)}`);
+  const { data, error } = await supabase.rpc("check_in", { p_occurrence_id: occurrenceId, p_code: code, p_device: "website" });
+  if (error) backToGuests(eventId, occurrenceId, { error: dbErrorMessage(error) });
+  const said = describeCheckIn(data?.[0]);
+  if (said?.tone !== "good") backToGuests(eventId, occurrenceId, { error: [said?.title, said?.detail].filter(Boolean).join(": ") });
+  refresh();
+}
+
+export async function undoCheckInAction(fd: FormData): Promise<void> {
+  const eventId = text(fd, "eventId");
+  const occurrenceId = text(fd, "occurrenceId");
+  const ticketId = text(fd, "ticketId");
+  if (!eventId || !occurrenceId || !ticketId || !UUID.test(eventId) || !UUID.test(occurrenceId) || !UUID.test(ticketId)) return;
+  const { supabase, user } = await signedIn();
+  if (!user) redirect(`/login?next=${guestsPath(eventId, occurrenceId)}`);
+  const { error } = await supabase.rpc("undo_check_in", { p_ticket_id: ticketId });
+  if (error) backToGuests(eventId, occurrenceId, { error: dbErrorMessage(error) });
+  refresh();
+}
+
+/** Refund one booking in full (fee included), or cancel a free RSVP (P30). Owners and admins only. */
+export async function refundBookingAction(fd: FormData): Promise<void> {
+  const eventId = text(fd, "eventId");
+  const occurrenceId = text(fd, "occurrenceId");
+  const bookingId = text(fd, "bookingId");
+  if (!eventId || !occurrenceId || !bookingId || !UUID.test(eventId) || !UUID.test(occurrenceId) || !UUID.test(bookingId)) return;
+  const { supabase, user } = await signedIn();
+  if (!user) redirect(`/login?next=${guestsPath(eventId, occurrenceId)}`);
+  const { data, error } = await supabase.rpc("refund_booking", { p_booking_id: bookingId, p_reason: text(fd, "reason")?.slice(0, 300) });
+  if (error) backToGuests(eventId, occurrenceId, { error: dbErrorMessage(error) });
+  if (data === "refunded") await kickRefunds(supabase);
+  refreshPublic();
+  backToGuests(eventId, occurrenceId, {
+    done: data === "refunded" ? "Refunded in full. The money reaches them in 5–7 working days." : "RSVP cancelled. The spot is free again.",
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Team: door staff (P32)
+// -----------------------------------------------------------------------------
+export async function addTeamMemberAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const clubId = text(fd, "clubId");
+  const username = text(fd, "username");
+  const role = text(fd, "role") === "admin" ? "admin" : "checkin";
+  if (!clubId || !UUID.test(clubId)) return { ok: false, message: "Something went wrong. Refresh and try again." };
+  if (!username) return { ok: false, message: "Type their Nikl username.", fieldErrors: { username: "Type their Nikl username." } };
+  const { supabase, user } = await signedIn();
+  if (!user) return { ok: false, message: "Your session expired. Log in again." };
+  const { error } = await supabase.rpc("add_club_member", { p_club_id: clubId, p_username: username.slice(0, 40), p_role: role });
+  if (error) return { ok: false, message: dbErrorMessage(error) };
+  refresh();
+  return {
+    ok: true,
+    message: role === "admin" ? "Added as an admin." : "Added. They can scan tickets in the Nikl app (You → Door check-in).",
+  };
+}
+
+export async function removeTeamMemberAction(fd: FormData): Promise<void> {
+  const clubId = text(fd, "clubId");
+  const userId = text(fd, "userId");
+  if (!clubId || !userId || !UUID.test(clubId) || !UUID.test(userId)) return;
+  const { supabase, user } = await signedIn();
+  if (!user) redirect("/login?next=/organizer");
+  const { error } = await supabase.rpc("remove_club_member", { p_club_id: clubId, p_user_id: userId });
+  if (error) redirect(`/organizer?club=${clubId}&error=${encodeURIComponent(dbErrorMessage(error))}`);
+  if (userId === user.id) redirect("/organizer");
+  refresh();
 }

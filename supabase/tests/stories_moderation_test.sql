@@ -88,8 +88,8 @@ select is((select count(*)::int from public.home_feed() where caption = 'See you
 set local request.jwt.claims to '{"sub": "b1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
 select is((select count(*)::int from public.story_feed() where author_handle = 'alice'), 0,
   'people who don''t follow someone don''t see their stories');
-select is((select count(*)::int from public.follows where follower_id = 'b1000000-0000-0000-0000-000000000003'), 0,
-  'follow lists are private');
+select is((select count(*)::int from public.follows where follower_id = 'b1000000-0000-0000-0000-000000000003'), 1,
+  'follow lists are public, like Instagram (P19 revised)');
 select is(public.follower_count('user', 'b1000000-0000-0000-0000-000000000002'), 1, 'follower counts are public');
 
 -- Moderation queue: admins only
@@ -163,12 +163,12 @@ select public.create_user_post(array['b1000000-0000-0000-0000-000000000004/51111
 select is((select moderation_status::text from public.posts where caption = 'Straight out'), 'approved',
   'in publish mode user posts go out straight away');
 
--- Likes are private, counts public
+-- Who liked a post is public, like Instagram (P19 revised)
 set local request.jwt.claims to '{"sub": "b1000000-0000-0000-0000-000000000005", "role": "authenticated"}';
 select public.set_like((select id from public.posts where caption = 'Straight out'), true);
 set local request.jwt.claims to '{"sub": "b1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
-select is((select count(*)::int from public.likes where post_id = (select id from public.posts where caption = 'Straight out')), 0,
-  'who liked a post is private');
+select is((select count(*)::int from public.likes where post_id = (select id from public.posts where caption = 'Straight out')), 1,
+  'who liked a post is public');
 select is(public.like_count((select id from public.posts where caption = 'Straight out')), 1, 'like counts are public');
 
 -- Removing a photo post hands back its photo so the files can be deleted

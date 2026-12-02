@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "confirmed_at": string | null,"created_at": string,"discount_paise": number,"fee_paise": number,"going_solo": boolean,"hold_expires_at": string | null,"id": string,"idempotency_key": string,"occurrence_id": string,"pay_token": string | null,"promo_code_id": string | null,"squad_id": string | null,"status": Database["public"]['Enums']["booking_status"],"subtotal_paise": number,"total_paise": number,"updated_at": string,"user_id": string
+                    "cancel_reason": string | null,"cancelled_at": string | null,"confirmed_at": string | null,"created_at": string,"discount_paise": number,"fee_paise": number,"going_solo": boolean,"hold_expires_at": string | null,"id": string,"idempotency_key": string,"occurrence_id": string,"pay_token": string | null,"promo_code_id": string | null,"squad_id": string | null,"status": Database["public"]['Enums']["booking_status"],"subtotal_paise": number,"total_paise": number,"updated_at": string,"user_id": string,"women_only_declared": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key": string,"occurrence_id": string,"pay_token"?: string | null,"promo_code_id"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id": string
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key": string,"occurrence_id": string,"pay_token"?: string | null,"promo_code_id"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id": string,"women_only_declared"?: boolean
                   }
                   Update: {
-                    "confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"occurrence_id"?: string,"pay_token"?: string | null,"promo_code_id"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id"?: string
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"occurrence_id"?: string,"pay_token"?: string | null,"promo_code_id"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id"?: string,"women_only_declared"?: boolean
                   }
                   Relationships: [
                     {
@@ -585,14 +585,14 @@ isOneToOne: false
                   ]
                 },"refunds": {
                   Row: {
-                    "amount_paise": number,"created_at": string,"id": string,"payment_id": string,"provider_refund_id": string | null,"reason": string | null,"status": Database["public"]['Enums']["refund_status"],"updated_at": string
+                    "amount_paise": number,"attempts": number,"created_at": string,"id": string,"last_error": string | null,"payment_id": string,"processed_at": string | null,"provider_refund_id": string | null,"reason": string | null,"requested_by": string | null,"sent_at": string | null,"status": Database["public"]['Enums']["refund_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_paise": number,"created_at"?: string,"id"?: string,"payment_id": string,"provider_refund_id"?: string | null,"reason"?: string | null,"status"?: Database["public"]['Enums']["refund_status"],"updated_at"?: string
+                    "amount_paise": number,"attempts"?: number,"created_at"?: string,"id"?: string,"last_error"?: string | null,"payment_id": string,"processed_at"?: string | null,"provider_refund_id"?: string | null,"reason"?: string | null,"requested_by"?: string | null,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["refund_status"],"updated_at"?: string
                   }
                   Update: {
-                    "amount_paise"?: number,"created_at"?: string,"id"?: string,"payment_id"?: string,"provider_refund_id"?: string | null,"reason"?: string | null,"status"?: Database["public"]['Enums']["refund_status"],"updated_at"?: string
+                    "amount_paise"?: number,"attempts"?: number,"created_at"?: string,"id"?: string,"last_error"?: string | null,"payment_id"?: string,"processed_at"?: string | null,"provider_refund_id"?: string | null,"reason"?: string | null,"requested_by"?: string | null,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["refund_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -600,6 +600,12 @@ isOneToOne: false
       columns: ["payment_id"]
 isOneToOne: false
       referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refunds_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -729,14 +735,14 @@ isOneToOne: false
                   ]
                 },"tickets": {
                   Row: {
-                    "admits": number,"booking_id": string,"checked_in_at": string | null,"checked_in_by": string | null,"code": string,"created_at": string,"id": string,"occurrence_id": string,"qr_token": string | null,"status": Database["public"]['Enums']["ticket_status"],"updated_at": string,"user_id": string
+                    "admits": number,"booking_id": string,"checked_in_at": string | null,"checked_in_by": string | null,"checked_in_device": string | null,"code": string,"created_at": string,"id": string,"occurrence_id": string,"qr_token": string | null,"status": Database["public"]['Enums']["ticket_status"],"tier_id": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "admits"?: number,"booking_id": string,"checked_in_at"?: string | null,"checked_in_by"?: string | null,"code": string,"created_at"?: string,"id"?: string,"occurrence_id": string,"qr_token"?: string | null,"status"?: Database["public"]['Enums']["ticket_status"],"updated_at"?: string,"user_id": string
+                    "admits"?: number,"booking_id": string,"checked_in_at"?: string | null,"checked_in_by"?: string | null,"checked_in_device"?: string | null,"code": string,"created_at"?: string,"id"?: string,"occurrence_id": string,"qr_token"?: string | null,"status"?: Database["public"]['Enums']["ticket_status"],"tier_id"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "admits"?: number,"booking_id"?: string,"checked_in_at"?: string | null,"checked_in_by"?: string | null,"code"?: string,"created_at"?: string,"id"?: string,"occurrence_id"?: string,"qr_token"?: string | null,"status"?: Database["public"]['Enums']["ticket_status"],"updated_at"?: string,"user_id"?: string
+                    "admits"?: number,"booking_id"?: string,"checked_in_at"?: string | null,"checked_in_by"?: string | null,"checked_in_device"?: string | null,"code"?: string,"created_at"?: string,"id"?: string,"occurrence_id"?: string,"qr_token"?: string | null,"status"?: Database["public"]['Enums']["ticket_status"],"tier_id"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -756,6 +762,12 @@ isOneToOne: false
       columns: ["occurrence_id"]
 isOneToOne: false
       referencedRelation: "event_occurrences"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tickets_tier_id_fkey"
+      columns: ["tier_id"]
+isOneToOne: false
+      referencedRelation: "ticket_tiers"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "tickets_user_id_fkey"
@@ -837,7 +849,15 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "are_friends":
+            "add_club_member":
+{ Args: { "p_club_id": string,"p_role"?: Database["public"]['Enums']["club_role"],"p_username": string }; Returns: string
+                           },
+"admin_refunds":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "amount_paise": number,"attempts": number,"booking_id": string,"created_at": string,"event_title": string,"guest_username": string,"last_error": string,"processed_at": string,"provider": string,"provider_refund_id": string,"reason": string,"refund_id": string,"sent_at": string,"status": string
+            }[]
+                           },
+"are_friends":
 { Args: { "a": string,"b": string }; Returns: boolean
                            },
 "blocked_with_me":
@@ -869,11 +889,29 @@ isOneToOne: false
 "cancel_hold":
 { Args: { "p_booking_id": string }; Returns: undefined
                            },
+"cancel_rsvp":
+{ Args: { "p_booking_id": string }; Returns: undefined
+                           },
+"check_in":
+{ Args: { "p_code": string,"p_device"?: string,"p_occurrence_id": string,"p_scanned_at"?: string }; Returns: {
+              "admits": number,"checked_in_at": string,"checked_in_by_name": string,"guest_name": string,"other_starts_at": string,"result": string,"ticket_code": string,"ticket_id": string,"tier_name": string
+            }[]
+                           },
 "claim_payment_event":
 { Args: { "p_event_id": string,"p_event_type": string }; Returns: boolean
                            },
+"claim_refunds":
+{ Args: { "p_limit"?: number }; Returns: {
+              "amount_paise": number,"provider": string,"provider_payment_id": string,"refund_id": string
+            }[]
+                           },
 "club_is_live":
 { Args: { "club": string }; Returns: boolean
+                           },
+"club_money":
+{ Args: { "p_club_id": string }; Returns: {
+              "bookings": number,"checked_in": number,"ends_at": string,"event_id": string,"event_title": string,"fees_paise": number,"occurrence_id": string,"occurrence_status": string,"payout_after": string,"payout_state": string,"refunded_paise": number,"sales_paise": number,"starts_at": string,"tickets": number
+            }[]
                            },
 "complete_profile":
 { Args: { "p_area": string,"p_dob_year": number,"p_interests": (string)[],"p_name": string,"p_username": string }; Returns: undefined
@@ -916,8 +954,13 @@ isOneToOne: false
 "following_count":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"guest_list":
+{ Args: { "p_occurrence_id": string }; Returns: {
+              "admits": number,"booked_at": string,"booking_id": string,"booking_status": string,"checked_in_at": string,"checked_in_by_name": string,"guest_id": string,"guest_name": string,"guest_username": string,"ticket_code": string,"ticket_id": string,"ticket_status": string,"tier_name": string,"total_paise": number
+            }[]
+                           },
 "hold_booking":
-{ Args: { "p_idempotency_key"?: string,"p_items": Json,"p_occurrence_id": string,"p_promo_code"?: string }; Returns: {
+{ Args: { "p_idempotency_key"?: string,"p_items": Json,"p_occurrence_id": string,"p_promo_code"?: string,"p_women_only_ok"?: boolean }; Returns: {
               "booking_id": string,"discount_paise": number,"fee_paise": number,"hold_expires_at": string,"pay_token": string,"status": string,"subtotal_paise": number,"total_paise": number
             }[]
                            },
@@ -972,7 +1015,12 @@ isOneToOne: false
                            },
 "my_bookings":
 { Args: Record<PropertyKey, never>; Returns: {
-              "area": string,"booking_id": string,"category": string,"club_name": string,"created_at": string,"ends_at": string,"event_id": string,"event_slug": string,"event_title": string,"hold_expires_at": string,"items": Json,"pay_token": string,"poster_url": string,"starts_at": string,"status": string,"tickets": Json,"total_paise": number,"venue_name": string
+              "area": string,"booking_id": string,"cancel_reason": string,"category": string,"club_name": string,"created_at": string,"ends_at": string,"event_id": string,"event_slug": string,"event_title": string,"hold_expires_at": string,"items": Json,"occurrence_id": string,"occurrence_status": string,"pay_token": string,"poster_url": string,"refund_paise": number,"refund_status": string,"starts_at": string,"status": string,"tickets": Json,"total_paise": number,"venue_name": string
+            }[]
+                           },
+"my_checkin_dates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "checked_in_count": number,"club_id": string,"club_name": string,"ends_at": string,"event_id": string,"event_title": string,"occurrence_id": string,"role": string,"starts_at": string,"ticket_count": number,"venue_name": string
             }[]
                            },
 "occurrence_visible":
@@ -1002,14 +1050,26 @@ isOneToOne: false
               "discount_paise": number,"fee_paise": number,"subtotal_paise": number,"total_paise": number
             }[]
                            },
+"refund_booking":
+{ Args: { "p_booking_id": string,"p_reason"?: string }; Returns: string
+                           },
+"refund_result":
+{ Args: { "p_error"?: string,"p_provider_payment_id"?: string,"p_provider_refund_id": string,"p_refund_id": string,"p_status": string }; Returns: string
+                           },
 "release_booking":
 { Args: { "p_booking_id": string,"p_status": Database["public"]['Enums']["booking_status"] }; Returns: undefined
+                           },
+"remove_club_member":
+{ Args: { "p_club_id": string,"p_user_id": string }; Returns: undefined
                            },
 "report_content":
 { Args: { "p_details"?: string,"p_reason": string,"p_target_id": string,"p_target_type": Database["public"]['Enums']["report_target"] }; Returns: undefined
                            },
 "resolve_report":
 { Args: { "p_note"?: string,"p_report_id": string,"p_status": Database["public"]['Enums']["report_status"] }; Returns: undefined
+                           },
+"retry_refund":
+{ Args: { "p_refund_id": string }; Returns: string
                            },
 "review_club":
 { Args: { "p_club_id": string,"p_decision": Database["public"]['Enums']["club_review_status"],"p_note"?: string }; Returns: {
@@ -1080,6 +1140,9 @@ isOneToOne: false
 "ticket_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"undo_check_in":
+{ Args: { "p_ticket_id": string }; Returns: undefined
+                           },
 "user_profile":
 { Args: { "p_username": string }; Returns: {
               "area": string,"avatar_url": string,"bio": string,"blocked_by_me": boolean,"followers": number,"following": number,"follows_me": boolean,"i_follow": boolean,"is_me": boolean,"name": string,"user_id": string,"username": string
@@ -1087,10 +1150,13 @@ isOneToOne: false
                            },
 "valid_media_path":
 { Args: { "owner": string,"path": string }; Returns: boolean
+                           },
+"void_booking":
+{ Args: { "p_booking_id": string,"p_reason": string }; Returns: string
                            }
           }
           Enums: {
-            "author_type": "club"|"user","booking_status": "held"|"payment_pending"|"failed"|"paid"|"confirmed"|"expired"|"late_paid"|"cancel_requested"|"refunded"|"checked_in","club_member_status": "invited"|"active"|"removed","club_review_status": "pending"|"approved"|"rejected"|"suspended","club_role": "owner"|"admin"|"checkin","event_status": "draft"|"published"|"cancelled"|"ended","follow_target": "club"|"user","kyc_status": "not_started"|"pending"|"verified"|"rejected","moderation_status": "pending"|"approved"|"rejected"|"flagged","occurrence_status": "scheduled"|"cancelled"|"ended","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded"|"partially_refunded","payout_status": "pending"|"on_hold"|"processed"|"reversed"|"failed","post_kind": "photo"|"event"|"going","refund_status": "pending"|"processed"|"failed","report_status": "open"|"reviewing"|"actioned"|"dismissed","report_target": "post"|"story"|"user"|"club"|"event","story_kind": "event_auto"|"custom"|"your_plan","ticket_status": "valid"|"used"|"void","visibility": "public"|"friends"|"unlisted"|"private"
+            "author_type": "club"|"user","booking_status": "held"|"payment_pending"|"failed"|"paid"|"confirmed"|"expired"|"late_paid"|"cancel_requested"|"refunded"|"checked_in"|"cancelled","club_member_status": "invited"|"active"|"removed","club_review_status": "pending"|"approved"|"rejected"|"suspended","club_role": "owner"|"admin"|"checkin","event_status": "draft"|"published"|"cancelled"|"ended","follow_target": "club"|"user","kyc_status": "not_started"|"pending"|"verified"|"rejected","moderation_status": "pending"|"approved"|"rejected"|"flagged","occurrence_status": "scheduled"|"cancelled"|"ended","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded"|"partially_refunded","payout_status": "pending"|"on_hold"|"processed"|"reversed"|"failed","post_kind": "photo"|"event"|"going","refund_status": "pending"|"processed"|"failed","report_status": "open"|"reviewing"|"actioned"|"dismissed","report_target": "post"|"story"|"user"|"club"|"event","story_kind": "event_auto"|"custom"|"your_plan","ticket_status": "valid"|"used"|"void","visibility": "public"|"friends"|"unlisted"|"private"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1210,7 +1276,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "author_type": ["club", "user"],"booking_status": ["held", "payment_pending", "failed", "paid", "confirmed", "expired", "late_paid", "cancel_requested", "refunded", "checked_in"],"club_member_status": ["invited", "active", "removed"],"club_review_status": ["pending", "approved", "rejected", "suspended"],"club_role": ["owner", "admin", "checkin"],"event_status": ["draft", "published", "cancelled", "ended"],"follow_target": ["club", "user"],"kyc_status": ["not_started", "pending", "verified", "rejected"],"moderation_status": ["pending", "approved", "rejected", "flagged"],"occurrence_status": ["scheduled", "cancelled", "ended"],"payment_status": ["created", "authorized", "captured", "failed", "refunded", "partially_refunded"],"payout_status": ["pending", "on_hold", "processed", "reversed", "failed"],"post_kind": ["photo", "event", "going"],"refund_status": ["pending", "processed", "failed"],"report_status": ["open", "reviewing", "actioned", "dismissed"],"report_target": ["post", "story", "user", "club", "event"],"story_kind": ["event_auto", "custom", "your_plan"],"ticket_status": ["valid", "used", "void"],"visibility": ["public", "friends", "unlisted", "private"]
+            "author_type": ["club", "user"],"booking_status": ["held", "payment_pending", "failed", "paid", "confirmed", "expired", "late_paid", "cancel_requested", "refunded", "checked_in", "cancelled"],"club_member_status": ["invited", "active", "removed"],"club_review_status": ["pending", "approved", "rejected", "suspended"],"club_role": ["owner", "admin", "checkin"],"event_status": ["draft", "published", "cancelled", "ended"],"follow_target": ["club", "user"],"kyc_status": ["not_started", "pending", "verified", "rejected"],"moderation_status": ["pending", "approved", "rejected", "flagged"],"occurrence_status": ["scheduled", "cancelled", "ended"],"payment_status": ["created", "authorized", "captured", "failed", "refunded", "partially_refunded"],"payout_status": ["pending", "on_hold", "processed", "reversed", "failed"],"post_kind": ["photo", "event", "going"],"refund_status": ["pending", "processed", "failed"],"report_status": ["open", "reviewing", "actioned", "dismissed"],"report_target": ["post", "story", "user", "club", "event"],"story_kind": ["event_auto", "custom", "your_plan"],"ticket_status": ["valid", "used", "void"],"visibility": ["public", "friends", "unlisted", "private"]
           }
         }
 } as const

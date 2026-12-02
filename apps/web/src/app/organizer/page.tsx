@@ -7,6 +7,8 @@ import { DashSkeleton, OrganizerHeader, Pill, PosterThumb, clubStatusLabel, even
 import { CreateClubForm } from "./create-club-form";
 import { deletePostAction, deleteStoryAction } from "./actions";
 import { postMediaUrl } from "@/lib/media";
+import { MoneyPanel } from "./money-panel";
+import { TeamPanel } from "./team-panel";
 
 export const metadata: Metadata = { title: "Organizer dashboard" };
 
@@ -54,19 +56,25 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
   const clubs = (memberships ?? []).flatMap((m) => (m.clubs ? [{ ...m.clubs, role: m.role }] : []));
   let pendingForAdmin = 0;
   let toModerate = 0;
+  let refundIssues = 0;
   if (admin) {
-    const [{ count }, { data: queue }] = await Promise.all([
+    const [{ count }, { data: queue }, { data: refunds }] = await Promise.all([
       supabase.from("clubs").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
       supabase.rpc("moderation_queue"),
+      supabase.rpc("admin_refunds"),
     ]);
     pendingForAdmin = count ?? 0;
     toModerate = queue?.length ?? 0;
+    refundIssues = (refunds ?? []).filter((r) => r.status === "failed" || (r.status === "pending" && r.attempts > 0)).length;
   }
 
   const adminBanner = admin && (
     <div className="stack" style={{ gap: 8 }}>
       <Link href="/admin/clubs" className="admin-banner">
         <strong>Nikl admin</strong> · {pendingForAdmin === 0 ? "No club pages waiting for review" : `${pendingForAdmin} club page${pendingForAdmin > 1 ? "s" : ""} waiting for review`} →
+      </Link>
+      <Link href="/admin/refunds" className="admin-banner">
+        <strong>Refunds</strong> · {refundIssues === 0 ? "Nothing stuck" : `${refundIssues} refund${refundIssues > 1 ? "s" : ""} to check`} →
       </Link>
       <Link href="/admin/moderation" className="admin-banner">
         <strong>Moderation</strong> · {toModerate === 0 ? "Nothing to check" : `${toModerate} post${toModerate > 1 ? "s" : ""} or stor${toModerate > 1 ? "ies" : "y"} to check`} →
@@ -120,7 +128,7 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
       .gt("expires_at", nowIso())
       .order("created_at", { ascending: false }),
   ]);
-  // Who liked what is private (P19); counts come from a public function.
+  // Like counts come from a public function (one number per post).
   const likeCounts = await Promise.all(
     (posts ?? []).map((p) => supabase.rpc("like_count", { p_post_id: p.id }).then(({ data }) => [p.id, data ?? 0] as const)),
   );
@@ -192,7 +200,12 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
             </Link>
           )}
         </div>
-        {!canManage && <p className="notice notice-warn">You&apos;re check-in staff for this club: you can see events (ticket scanning arrives with bookings), but only owners and admins can change them.</p>}
+        {!canManage && (
+          <p className="notice notice-warn">
+            You&apos;re door staff for this club: scan tickets in the Nikl app (You → Door check-in) or open an event&apos;s guest list.
+            Only owners and admins can change events.
+          </p>
+        )}
         {rows.length === 0 ? (
           <div className="empty">
             <p>No events yet.</p>
@@ -225,6 +238,8 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
           </ul>
         )}
       </section>
+
+      {canManage && <MoneyPanel supabase={supabase} clubId={club.id} />}
 
       <section className="panel">
         <div className="section-head">
@@ -320,6 +335,8 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
           </ul>
         )}
       </section>
+
+      <TeamPanel supabase={supabase} clubId={club.id} myRole={club.role} myId={user.id} />
     </div>
   );
 }

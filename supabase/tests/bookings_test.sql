@@ -1,7 +1,7 @@
 -- Booking: holds, prices, promo codes, payments, expiry and late payments.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(29);
 
 insert into auth.users (id, phone, aud, role) values
   ('c1000000-0000-0000-0000-000000000001', '919000000051', 'authenticated', 'authenticated'),  -- organizer
@@ -168,6 +168,22 @@ select isnt((select booking_id from public.hold_booking((select gig from ids),
                jsonb_build_array(jsonb_build_object('tier_id', (select vip from ids), 'qty', 1)), null, 'ravi-key')),
             (select booking_id from again),
   'the same key after a cancelled hold gives a new booking');
+
+-- Women-only events: people declare it when booking (P28)
+reset role;
+update public.events set women_only = true where title = 'Free Run';
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "c1000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select throws_ok(
+  $$ select * from public.hold_booking((select run from ids), jsonb_build_array(jsonb_build_object('tier_id', (select free_rsvp from ids), 'qty', 1))) $$,
+  '22023', 'This event is for women only. Confirm that you''re a woman to book.',
+  'a women-only event needs the declaration');
+select is((select status from public.hold_booking((select run from ids),
+             jsonb_build_array(jsonb_build_object('tier_id', (select free_rsvp from ids), 'qty', 1)), null, null, true)),
+  'confirmed', 'with the declaration the booking goes through');
+select ok((select women_only_declared from public.bookings
+           where user_id = 'c1000000-0000-0000-0000-000000000003' and occurrence_id = (select run from ids)),
+  'the booking remembers the declaration');
 
 select * from finish();
 rollback;

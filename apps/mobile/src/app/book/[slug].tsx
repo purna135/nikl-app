@@ -92,6 +92,8 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
+  const [womanOk, setWomanOk] = useState(false);
+  const womenOnly = Boolean(event.women_only);
   const attempt = useRef<{ sig: string; key: string } | null>(null);
 
   // A live unpaid hold for this event (from an earlier try) can be paid instead of starting over.
@@ -174,6 +176,10 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
 
   const book = async () => {
     if (busy || count === 0) return;
+    if (womenOnly && !womanOk) {
+      setError('This event is for women only. Confirm that you’re a woman to book.');
+      return;
+    }
     if (!free && !paymentsConfigured) {
       setError(PAYMENTS_OFF);
       return;
@@ -184,7 +190,7 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
     setBusy(true);
     setError(null);
     try {
-      const hold = await holdBooking(date.id, items, promo, attempt.current.key);
+      const hold = await holdBooking(date.id, items, promo, attempt.current.key, womenOnly && womanOk);
       if (hold.status === 'confirmed') {
         invalidate('bookings:');
         setGoing(true);
@@ -224,6 +230,22 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
               {formatCountdown(liveHold.hold_expires_at ?? clock, clock)} left
             </T>
             <Button label="Finish paying" onPress={() => pay(liveHold)} busy={busy} />
+          </View>
+        )}
+
+        {womenOnly && (
+          <View style={[styles.card, { borderColor: t.hair, backgroundColor: t.surface }]}>
+            <T>This is a women-only event. The club may check at the entry.</T>
+            <Pressable
+              onPress={() => setWomanOk((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: womanOk }}
+              style={({ pressed }) => [styles.checkRow, { opacity: pressed ? 0.7 : 1 }]}>
+              <View style={[styles.checkBox, { borderColor: womanOk ? t.accent : t.line, backgroundColor: womanOk ? t.accent : 'transparent' }]}>
+                {womanOk && <Text style={[styles.checkMark, { color: t.onAccent }]}>✓</Text>}
+              </View>
+              <T style={{ fontWeight: '600' }}>I’m a woman</T>
+            </Pressable>
           </View>
         )}
 
@@ -311,7 +333,7 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={[styles.footer, { backgroundColor: t.app, borderTopColor: t.hair }]}>
-        <Button label={mainLabel} onPress={book} busy={busy} disabled={count === 0 || Boolean(quote.error) || quote.loading} />
+        <Button label={mainLabel} onPress={book} busy={busy} disabled={count === 0 || Boolean(quote.error) || quote.loading || (womenOnly && !womanOk)} />
       </SafeAreaView>
     </>
   );
@@ -401,6 +423,9 @@ const styles = StyleSheet.create({
   glyph: { fontSize: 18, fontWeight: '600' },
   content: { padding: space.lg, paddingTop: space.xs, gap: space.xl },
   pad: { padding: space.lg },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget },
+  checkBox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  checkMark: { fontSize: 15, fontWeight: '800' },
   section: { gap: space.md },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   choice: { borderWidth: 1.5, borderRadius: radius.md, minHeight: touchTarget + 4, paddingHorizontal: space.md, justifyContent: 'center' },

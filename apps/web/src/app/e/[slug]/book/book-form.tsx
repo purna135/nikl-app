@@ -43,6 +43,7 @@ export function BookForm({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [womanOk, setWomanOk] = useState(false);
   const submitting = useRef(false);
 
   const items = useMemo(
@@ -93,6 +94,7 @@ export function BookForm({
       p_items: items,
       p_promo_code: code ?? undefined,
       p_idempotency_key: crypto.randomUUID(),
+      p_women_only_ok: event.womenOnly ? womanOk : undefined,
     });
     const booking = (data ?? [])[0];
     if (error || !booking) {
@@ -118,9 +120,13 @@ export function BookForm({
         {event.clubName && <p className="muted small">by {event.clubName}{event.ageLimit ? ` · ${event.ageLimit}+ only` : ""}</p>}
       </div>
       {event.womenOnly && (
-        <p className="notice notice-warn" style={{ margin: 0 }}>
-          This is a women-only event. The club may check at the entry.
-        </p>
+        <div className="notice notice-warn stack" style={{ margin: 0, gap: 8 }}>
+          <span>This is a women-only event. The club may check at the entry.</span>
+          <label className="check">
+            <input type="checkbox" checked={womanOk} onChange={(e) => setWomanOk(e.target.checked)} disabled={busy} />
+            I&apos;m a woman
+          </label>
+        </div>
       )}
 
       {dates.length > 1 && (
@@ -246,7 +252,7 @@ export function BookForm({
         </p>
       )}
 
-      <button type="button" className="btn primary block" disabled={busy || items.length === 0 || !quote} onClick={submit}>
+      <button type="button" className="btn primary block" disabled={busy || items.length === 0 || !quote || (event.womenOnly && !womanOk)} onClick={submit}>
         {busy ? "Holding your seats…" : free ? "RSVP" : quote ? `Continue to pay ${formatPaise(quote.total_paise, { zeroAsFree: false })}` : "Pick your tickets"}
       </button>
       {!free && <p className="hint" style={{ margin: 0, textAlign: "center" }}>We hold your seats for 10 minutes while you pay.</p>}

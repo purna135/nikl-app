@@ -1,6 +1,6 @@
 # Developing Nikl
 
-> For a developer joining the project. Matches the code at the end of **week 6 (28 Nov 2026)**.
+> For a developer joining the project. Matches the code at the end of **week 7 (29 Nov 2026)**.
 > What the product does, in plain words: [FEATURES.md](FEATURES.md). Why things are the way they are: [DECISIONS.md](../DECISIONS.md) (IDs like `T24` below point there).
 
 ## 1. Quick start
@@ -71,47 +71,49 @@ Shared packages ship TypeScript source with no build step. The web app compiles 
 
 ### `apps/web`
 
-`next.config.ts` turns on `cacheComponents` and `partialPrefetching`. `src/proxy.ts` is Next 16's renamed middleware: it only refreshes the Supabase session cookie on `/organizer`, `/admin` and `/account` (and everything under them), `/tickets` and `/e/<slug>/book`. It is not an auth gate; pages check the user themselves.
+`next.config.ts` turns on `cacheComponents` and `partialPrefetching`, and in development allows `192.168.*.*` (`allowedDevOrigins`) so a phone on the same Wi-Fi can open the dev site. `src/proxy.ts` is Next 16's renamed middleware: it only refreshes the Supabase session cookie on `/organizer`, `/admin` and `/account` (and everything under them), `/tickets` and `/e/<slug>/book`. It is not an auth gate; pages check the user themselves.
 
 | Route | Files in `src/app/` | Notes |
 |---|---|---|
 | `/` | `page.tsx` | Weekend picks (cached) and category tiles |
 | `/explore` | `explore/page.tsx`, `explore-view.tsx` | Server passes cached rows; the client filters, searches and switches Map/Grid |
 | `/e/[slug]` | `e/[slug]/page.tsx` | Cached event; `generateStaticParams` prerenders up to 20; Open Graph metadata; Book / RSVP link |
-| `/e/[slug]/book` | `e/[slug]/book/page.tsx`, `book-form.tsx` | `requireUser`; no username or birth year → `/account/setup?next=…`. Client form: date chips, ± per tier, promo, live price (`quote_booking`, debounced), then `hold_booking` with a fresh idempotency key → `/tickets?booked=1` (free) or `/pay/<token>` |
+| `/e/[slug]/book` | `e/[slug]/book/page.tsx`, `book-form.tsx` | `requireUser`; no username or birth year → `/account/setup?next=…`. Client form: date chips, ± per tier, promo, live price (`quote_booking`, debounced), the "I'm a woman" box on women-only events (P28), then `hold_booking` with a fresh idempotency key → `/tickets?booked=1` (free) or `/pay/<token>` |
 | `/pay/[token]` | `pay/[token]/page.tsx`, `pay-view.tsx` | No login (P25). Reads `booking_for_payment`, calls the `payments` function (`start`, then Razorpay Checkout + `verify`, or the mock buttons + `mock_pay`). `?return=` accepts only `nikl://` / `exp(s)://` links (back to the app) |
-| `/tickets` | `tickets/page.tsx` | `my_bookings`: waiting for payment, upcoming with codes, past |
+| `/tickets` | `tickets/page.tsx`, `actions.ts` | `my_bookings`: waiting for payment; upcoming with a QR code per ticket (`components/ticket-qr.tsx`) and **Cancel RSVP** for free bookings (`cancelRsvpAction` → `cancel_rsvp`); cancelled and refunded with the refund state; past |
 | `/c/[handle]` | `c/[handle]/page.tsx` | Cached club, its upcoming events and approved posts |
 | `/login` | `login/login-form.tsx` | Phone OTP in the browser; `?next=` only accepts same-site paths |
 | `/account` | `account/account-view.tsx` | Still reads the session in the browser (T10); links to Tickets and profile set-up |
 | `/account/setup` | `account/setup/page.tsx`, `setup-form.tsx` | Web profile set-up: `profileSetupSchema`, then `complete_profile`; `?next=` same-site paths only |
-| `/organizer` | `organizer/page.tsx`, `create-club-form.tsx` | Dashboard: club status, events, live stories, posts; admin banners (club reviews, moderation queue count) |
+| `/organizer` | `organizer/page.tsx`, `create-club-form.tsx`, `money-panel.tsx`, `team-panel.tsx`, `add-member-form.tsx` | Dashboard: club status, events, Money (`club_money`, owners and admins), live stories, posts, Team (`club_members` + `add_club_member` / `remove_club_member`); admin banners (club reviews, refunds needing a look, moderation queue count) |
 | `/organizer/events/new` | `organizer/events/new/event-form.tsx` | New event (poster, dates, repeats, venue pin, tickets) |
-| `/organizer/events/[id]` | `page.tsx`, `edit-event-form.tsx`, `event-pin-form.tsx`, `promo-form.tsx` | Manage one event; Promo codes panel for owners and admins |
+| `/organizer/events/[id]` | `page.tsx`, `edit-event-form.tsx`, `event-pin-form.tsx`, `promo-form.tsx` | Manage one event; a guest list link per date; cancelling asks first (`components/confirm-submit.tsx`) because it refunds everyone; Promo codes panel for owners and admins |
+| `/organizer/events/[id]/guests/[occurrenceId]` | `page.tsx`, `desk-check-in.tsx` | `guest_list` grouped by booking, search (`?q=`), desk check-in by code (`deskCheckInAction` → `check_in`), per-ticket Check in / Undo, Refund or Cancel RSVP for owners and admins (`refundBookingAction` → `refund_booking`, then `kickRefunds`) |
 | `/organizer/posts/new` | `organizer/posts/new/post-form.tsx` | New club post |
 | `/organizer/stories/new` | `organizer/stories/new/page.tsx`, `story-form.tsx` | New club story: photo to `post-media`, optional event (club's upcoming published events) |
 | `/admin/clubs` | `admin/clubs/page.tsx`, `review-club-form.tsx` | Nikl admin review queue for club pages |
 | `/admin/moderation` | `admin/moderation/page.tsx`, `moderate-form.tsx` | Review switch, posts and stories to check (with photos), reports about people, clubs and events |
+| `/admin/refunds` | `admin/refunds/page.tsx` | `admin_refunds`; **Send now** (`sendRefundsAction`) and **Send again** for failed ones (`retryRefundAction` → `retry_refund`) |
 
-Both admin pages share a small nav ("Club pages" · "Moderation").
+The admin pages share a small nav ("Club pages" · "Moderation" · "Refunds").
 
 Key modules:
 
 - **`src/lib/public-data.ts`**: server-only, cached public reads with the publishable key and **no cookies**, so the result is the same for everyone. `getUpcomingEvents` (`explore_events`), `getWeekendPicks`, `getEventBySlug`, `getClubByHandle`, plus the prerender lists. Each uses `"use cache"`, `cacheLife("minutes")` and `cacheTag(...)` with the tags `events`, `clubs`, `posts`, `event:<slug>` and `club:<handle>`. Time checks happen inside the cached function, so pages don't read the clock while prerendering.
 - **`src/lib/auth.ts`**: `getCurrentUser()` (calls `connection()`, verifies with `auth.getUser()`; call it inside `<Suspense>`), `requireUser(returnTo)` (redirects to `/login?next=…`), `isPlatformAdmin()`.
 - **`src/lib/supabase/server.ts`** (cookie-based client for Server Components and actions) and **`client.ts`** (browser client; `null` when env values are missing).
-- **`src/app/organizer/actions.ts`**: server actions. `createClubAction` → `create_club`; `createEventAction` (Zod `eventFormSchema`) → `create_event`; `updateEventAction`; `setEventStatusAction` (publish / draft / cancel / restore, cascading to dates; publishing sets `published_at`); `setOccurrenceStatusAction`; `deleteDraftAction`; `setEventPinAction` → `set_event_pin`; `createPostAction` → `create_club_post`; `deletePostAction` (also removes the photo files); `createStoryAction` → `create_club_story` (checks the photo path is in the caller's folder first); `deleteStoryAction` (table delete under RLS, then removes the photo); `createPromoAction` (insert into `promo_codes` under RLS; ₹ → paise, end date = 23:59:59 IST) and `setPromoActiveAction` (update `active`). Post and event actions finish with `updateTag("events")` or `updateTag("posts")`, plus `refresh()` where the page stays open. Story actions redirect back to the dashboard (no public web page shows stories).
-- **`src/app/admin/actions.ts`**: `reviewClubAction` → `review_club`, then `updateTag("clubs")` and `updateTag("events")`. `moderateAction` → `moderate_content`, then deletes the returned photo paths from `post-media` and calls `updateTag("posts")`. `resolveReportAction` → `resolve_report`. `setModerationModeAction` → `set_moderation_mode`.
-- **`src/lib/errors.ts`** (`dbErrorMessage`, `fieldErrorsFrom`, `ActionResult`) and **`src/lib/media.ts`** (`postMediaUrl`, `POST_MEDIA_PATH`).
-- **Counts:** follow and like rows are private (P19), so the dashboard and Follow button read `follower_count` and `like_count` instead of counting rows.
-- **Components:** `events-map.tsx` (mapbox-gl; pins are real buttons), `pin-picker.tsx`, `poster-picker.tsx` (uploads to `posters` or `post-media` as `<user id>/<uuid>.<ext>`; used for posters, post photos and story photos), `social-buttons.tsx` (Follow and Save load the viewer's own state and the follower count in the browser, on top of the cached page), `share-button.tsx`, `event-card.tsx`, `organizer-ui.tsx`, `site-header.tsx`, `form-field.tsx`.
+- **`src/app/organizer/actions.ts`**: server actions. `createClubAction` → `create_club`; `createEventAction` (Zod `eventFormSchema`) → `create_event`; `updateEventAction`; `setEventStatusAction` (publish / draft / cancel / restore; cancelling is cascaded to future dates by the `event_cancelled` trigger, restoring brings back future dates; publishing sets `published_at`); `setOccurrenceStatusAction` (cancelling a date refunds its bookings through the `occurrence_cancelled` trigger; both call `kickRefunds`); `deleteDraftAction`; `setEventPinAction` → `set_event_pin`; `createPostAction` → `create_club_post`; `deletePostAction` (also removes the photo files); `createStoryAction` → `create_club_story` (checks the photo path is in the caller's folder first); `deleteStoryAction` (table delete under RLS, then removes the photo); `createPromoAction` (insert into `promo_codes` under RLS; ₹ → paise, end date = 23:59:59 IST) and `setPromoActiveAction` (update `active`). Week 7: `deskCheckInAction`, `checkInTicketAction`, `undoCheckInAction`, `refundBookingAction`, `addTeamMemberAction`, `removeTeamMemberAction`; `describeCheckIn` turns a `check_in` result into the words the door sees. Post and event actions finish with `updateTag("events")` or `updateTag("posts")`, plus `refresh()` where the page stays open. Story actions redirect back to the dashboard (no public web page shows stories).
+- **`src/app/admin/actions.ts`**: `reviewClubAction` → `review_club`, then `updateTag("clubs")` and `updateTag("events")`. `moderateAction` → `moderate_content`, then deletes the returned photo paths from `post-media` and calls `updateTag("posts")`. `resolveReportAction` → `resolve_report`. `setModerationModeAction` → `set_moderation_mode`. `sendRefundsAction` and `retryRefundAction` (refunds).
+- **`src/lib/errors.ts`** (`dbErrorMessage`, `fieldErrorsFrom`, `ActionResult`), **`src/lib/media.ts`** (`postMediaUrl`, `POST_MEDIA_PATH`) and **`src/lib/refunds.ts`** (`kickRefunds`: asks the `payments` function to send queued refunds with the signed-in user's token; failures only log, the refund stays queued).
+- **Counts:** the dashboard and Follow button read `follower_count` and `like_count` (one number each) rather than counting rows. Follow and like rows are public again (P19, week 7).
+- **Components:** `events-map.tsx` (mapbox-gl; pins are real buttons), `pin-picker.tsx`, `poster-picker.tsx` (uploads to `posters` or `post-media` as `<user id>/<uuid>.<ext>`; used for posters, post photos and story photos), `social-buttons.tsx` (Follow and Save load the viewer's own state and the follower count in the browser, on top of the cached page), `ticket-qr.tsx` (QR code as one SVG path from `qrSvgPath`), `confirm-submit.tsx` (submit button that asks first), `share-button.tsx`, `event-card.tsx`, `organizer-ui.tsx`, `site-header.tsx`, `form-field.tsx`.
 - **`src/app/globals.css`**: colour values are copied from `packages/tokens` by hand. Change both together.
 
 ### `apps/mobile`
 
-`app.json` sets the scheme `nikl`, the Android package `app.nikl`, the config plugins (`expo-router`, `expo-splash-screen`, `expo-sqlite`, `@rnmapbox/maps`, `expo-image-picker` with the photo-permission text and camera and microphone off), typed routes, the React Compiler and the EAS project ID. `eas.json` has the **development**, **preview** and **production** build profiles (T26).
+`app.json` sets the scheme `nikl`, the Android package `app.nikl`, the config plugins (`expo-router`, `expo-splash-screen`, `expo-sqlite`, `@rnmapbox/maps`, `expo-image-picker` with the photo-permission text, `expo-camera` with the camera text and the microphone off), typed routes, the React Compiler and the EAS project ID. `eas.json` has the **development**, **preview** and **production** build profiles (T26).
 
-Week 5 added three native libraries: `expo-image-picker`, `expo-image-manipulator` and `expo-crypto`. Expo Go already contains them. A development build made before week 5 doesn't, so it must be rebuilt (T26).
+Week 5 added three native libraries: `expo-image-picker`, `expo-image-manipulator` and `expo-crypto`; week 7 added `expo-camera` (~58.0.14), `expo-haptics` (~58.0.8) and `react-native-svg` (15.16.0). Expo Go already contains them. A development build made before week 7 doesn't, so it must be rebuilt (T26); `app.json` now also asks for the camera.
 
 Package age rule: pnpm refuses package versions younger than about two weeks (supply-chain safety), so `expo-doctor` may flag fresh Expo patch releases (e.g. expo 58.1.0, expo-crypto 58.0.9 in late Nov 2026). Update them with `npx expo install --fix` once they're old enough; never add `minimumReleaseAgeExclude` entries to get around it.
 
@@ -120,8 +122,10 @@ Package age rule: pnpm refuses package versions younger than about two weeks (su
 | Tab bar | `(tabs)/_layout.tsx` → `components/app-tabs.tsx` | Native tabs; `app-tabs.web.tsx` is the web-preview version |
 | Home | `(tabs)/index.tsx` | `home_feed`, `story_feed` (stories row), `suggested_clubs`; "+" sheet (New post, Share your plans); ⋯ menu on posts |
 | Explore | `(tabs)/explore.tsx` | Map/List; reads `?category=` and `?when=` |
-| Tickets | `(tabs)/tickets.tsx` | `my_bookings` via `useFocusData` (`bookings:<user id>`): In progress (countdown, Finish paying, Cancel → `cancel_hold`), Upcoming with codes, Refunds and cancellations, Past |
-| You | `(tabs)/profile.tsx` | Login prompt, profile header with counts (`user_profile`), your posts grid with Under review / Removed, Saved, log out |
+| Tickets | `(tabs)/tickets.tsx` | `fetchWallet` via `useFocusData` (`bookings:<user id>`): In progress (countdown, Finish paying, Cancel → `cancel_hold`), Upcoming with a QR code per valid ticket (`components/ticket-qr.tsx`) and Cancel RSVP (`cancel_rsvp`), Refunds and cancellations (with the refund line), Past. Shows the saved copy with "Offline: showing your tickets as of …" when there's no signal |
+| You | `(tabs)/profile.tsx` | Login prompt, **Door check-in** row (only with `my_checkin_dates`), profile header with counts (`user_profile`), your posts grid with Under review / Removed, Saved, log out |
+| Door dates | `checkin/index.tsx` | `my_checkin_dates` (saved for offline), "X of Y checked in", scans waiting to sync |
+| Door scanner | `checkin/[occurrenceId].tsx` | `expo-camera` QR scanning (a code is read again only after ~3 s out of view), result card (green / amber / red, haptics, screen-reader announcement), Undo, counts, offline banner and sync notices, typed codes, name search; pull to refresh |
 | Log in | `login.tsx` | Modal; sends new users to profile set-up |
 | Profile set-up | `profile-setup.tsx` | `complete_profile`; swipe-back disabled |
 | Event | `event/[slug].tsx` | Dates, venue, Open in Maps, Share, Share to your plans, Save; Book / RSVP (login first) |
@@ -133,12 +137,14 @@ Package age rule: pnpm refuses package versions younger than about two weeks (su
 | New post | `create/post.tsx` | 1–5 photos, caption, saved event, Public / Friends → `create_user_post` |
 | Share your plans | `create/plan.tsx` | Event (saved, or `?event=<id>`), optional photo and note → `create_user_story` |
 
-`src/app/_layout.tsx` wraps everything in `AuthProvider` and the theme, registers the stack screens (`(tabs)`, `login`, `profile-setup`, `event/[slug]`, `club/[handle]`, `u/[username]`, `post/[id]`, `book/[slug]` sliding up, `stories` as a full-screen fade modal without gestures, and `create/post` / `create/plan` sliding up with swipe-back off so drafts aren't lost), and draws `FlashBanner` above the stack.
+`src/app/_layout.tsx` wraps everything in `AuthProvider` and the theme, registers the stack screens (`(tabs)`, `login`, `profile-setup`, `event/[slug]`, `club/[handle]`, `u/[username]`, `post/[id]`, `book/[slug]` sliding up, `checkin/index` and `checkin/[occurrenceId]`, `stories` as a full-screen fade modal without gestures, and `create/post` / `create/plan` sliding up with swipe-back off so drafts aren't lost), and draws `FlashBanner` above the stack.
 
 Key modules in `src/lib/` and `src/components/`:
 
 - **`lib/supabase.ts`**: the app's client (from `@nikl/supabase`). The session is stored with `expo-sqlite` localStorage (T11) and only auto-refreshes while the app is in the foreground. `null` when `.env` is missing.
-- **`lib/auth.tsx`**: `AuthProvider` / `useAuth()` keep the session in React state.
+- **`lib/auth.tsx`**: `AuthProvider` / `useAuth()` keep the session in React state. On sign-out it calls `clearSavedOnLogout()`.
+- **`lib/offline.ts`**: saved copies for no-signal moments, in the same expo-sqlite localStorage, keyed `nikl:v1:<kind>:<user id>…`: `readSaved`, `writeSaved`, `removeSaved`, `removeSavedWhere`, `formatSavedAt`. Logging out removes them all except unsent door scans (`door-queue`, codes only).
+- **`lib/checkin.ts`**: door check-in (P29, T16). `fetchCheckinDates` (saves the dates; drops saved guest lists of dates no longer listed), `refreshDoor` (sends queued scans, then downloads and saves `guest_list`), `scanAtDoor` (`parseTicketScan`, then `check_in` with a 6 s limit, 2.5 s once offline; no answer, no connection or a 5xx = offline → decided from the saved list, a valid ticket is marked used on the phone and queued), `syncDoor` (sends the queue oldest first with `p_scanned_at`; a refused scan stays queued without holding up the rest; tells the door when someone else got there first or the ticket was refunded), `undoAtDoor`, `useDoor` (a module store per user and date), `doorCounts`.
 - **`lib/focus-data.ts`**: `useFocusData(key, load)` loads a screen's data whenever it comes into focus (skipping reloads under 30 seconds old), keeps the last data when a reload fails, and ignores late answers. Put the signed-in user's ID in `key`, so one person never sees another's likes. `invalidate(...prefixes)` makes every screen whose key starts with a prefix reload on its next focus, however fresh; keys in use start with `home:`, `user:` and `post:`.
 - **`lib/social.ts`**: `useSocial()` for optimistic follow (clubs and people), like and save (P18). Taps go into a small module-level store, so every screen agrees; the database function is called with the state the person wants; on failure the tap is undone and an alert shown. The store resets when the user changes. Also `forgetFollowUser` (after a block), `adjustCount`, `useSavedEventIds`, `postPhotoUrl` (accepts storage paths only), `personPhotoUrl` (Nikl storage only), `friendlyMessage` / `OFFLINE` (shared error text) and `shareEvent` (adds a link only when `EXPO_PUBLIC_SITE_URL` is an `https://` address).
 - **`lib/feed.ts`**: `useHomeFeed` loads `home_feed`, the story groups, `suggested_clubs`, your own profile basics and every photo of people's posts (from `post_media`; the feed row carries only the first). Only the feed must load; the rest fails quietly. `postAuthor()` turns a row into a club or person author.
@@ -147,7 +153,7 @@ Key modules in `src/lib/` and `src/components/`:
 - **`lib/safety.ts`**: `REPORT_REASONS`, `reportContent` → `report_content`, `setBlock` → `set_block`, `deleteMyPost` / `deleteMyStory` (table deletes under RLS; photos are removed only once the row is really gone). A "hidden" store (`useHidden`) makes deleted posts and stories and blocked people vanish from every loaded screen at once.
 - **`lib/media.ts`**: `pickPhotos` (system picker; asks for permission only if the phone needs it), `uploadPhoto` (shrinks to 1,080 px wide, JPEG at 0.8, uploads to `post-media/<user id>/<uuid>.jpg`, returns the path), `removePhotos` (own folder only), `explainPickProblem`.
 - **`lib/flash.ts`**: `showFlash(text)` for a short message over any screen ("Posted …").
-- **`lib/booking.ts`**: `fetchMyBookings`, `quoteBooking`, `holdBooking`, `cancelHold`, `useQuote`, `useNow`, `bookingMessage`. `openPayPage(token)` opens `EXPO_PUBLIC_WEB_URL/pay/<token>?return=<app link to tickets>` with `expo-web-browser`'s `openAuthSessionAsync`; without that variable, `paymentsConfigured` is false and paid bookings say so (free RSVPs still work).
+- **`lib/booking.ts`**: `fetchMyBookings`, `fetchWallet` (saves a copy for offline), `quoteBooking`, `holdBooking` (with the women-only declaration), `cancelHold`, `cancelRsvp`, `useQuote`, `useNow`, `bookingMessage`. `openPayPage(token)` opens `EXPO_PUBLIC_WEB_URL/pay/<token>?return=<app link to tickets>` with `expo-web-browser`'s `openAuthSessionAsync`; without that variable, `paymentsConfigured` is false and paid bookings say so (free RSVPs still work).
 - **`lib/explore.ts`** (`useExploreEvents`, `matchesQuery`, `categoryLook`, and the `Nullable` helper, because generated RPC types mark every column non-null), **`lib/event-detail.ts`**, **`lib/club.ts`**, **`lib/profile.ts`** (a profile counts as set up once it has a username).
 - **`components/events-map*.tsx`**: `events-map.tsx` checks for Mapbox's native module (`NativeModules.RNMBXModule`) and only then `require`s `events-map-native.tsx` (`@rnmapbox/maps`). In Expo Go it exports `null`, and Explore falls back to the list. `events-map.web.tsx` is always `null`; `events-map-types.ts` holds the shared props.
 - **Components:** `feed.tsx` (StoriesRow with 74 px circles and the "Your plans" bubble, PostCard for clubs and people, PhotoCarousel, ReviewPill, SuggestedClubs, CaughtUp, `openClub` / `openPerson` / `openEvent` / `openStories`), `story-card.tsx` (StoryCard drawn from data, P9; `storySticker`, `storyAction`), `composer.tsx` (ComposerGate: login and username needed; ComposerFrame: asks before throwing away a draft, Android back too; EventChoice, Segmented), `people.tsx` (ProfileHeader, PersonPostGrid), `safety.tsx` (ContentMenu / `useContentMenu`: the ⋯ sheet), `sheet.tsx` (bottom sheet), `flash.tsx` (FlashBanner), `social.tsx` (IconButton, ClubAvatar, PersonAvatar, `StoryRing` = `'unseen' | 'seen'`, FollowButton, SmallButton, VerifiedTick), `event-card.tsx`, `chip.tsx`, `ui.tsx` (Screen, T, Button, EmptyState, Wordmark). `src/theme.ts` gives `useNiklTheme()` from the tokens.
@@ -157,7 +163,7 @@ Key modules in `src/lib/` and `src/components/`:
 | Package | What's in it |
 |---|---|
 | `@nikl/tokens` | Light and dark palettes, fonts, font sizes, spacing, radius, `touchTarget` (44) |
-| `@nikl/utils` | `money.ts` (`formatPaise`, `priceSummary`, `BOOKING_FEE_BPS` = 4%, `cartTotals`), `phone.ts` (`normalizeIndianPhone`, `formatIndianPhone`), `dates.ts` (`formatEventDay/Time/When` in IST, `formatTimeAgo`), `categories.ts` (`CATEGORIES`, `BBSR_AREAS`, map centres), `windows.ts` (`TIME_FILTERS`, `inTimeWindow`), `geo.ts` (`stackBySpot`, `stackOffsetPx`), `stories.ts` (`groupInOrder`, `nextStory`, `previousStory`, `firstUnseen`, `shrinkWidth`), `booking.ts` (`MAX_TICKETS_PER_BOOKING`, `MAX_PER_TIER`, `tierAvailability`, `stepQuantity`, `formatCountdown`, `bookingSection`), `slugify`. Tests: `utils.test.ts`, `booking.test.ts` |
+| `@nikl/utils` | `money.ts` (`formatPaise`, `priceSummary`, `BOOKING_FEE_BPS` = 4%, `cartTotals`), `phone.ts` (`normalizeIndianPhone`, `formatIndianPhone`), `dates.ts` (`formatEventDay/Time/When` in IST, `formatTimeAgo`), `categories.ts` (`CATEGORIES`, `BBSR_AREAS`, map centres), `windows.ts` (`TIME_FILTERS`, `inTimeWindow`), `geo.ts` (`stackBySpot`, `stackOffsetPx`), `stories.ts` (`groupInOrder`, `nextStory`, `previousStory`, `firstUnseen`, `shrinkWidth`), `booking.ts` (`MAX_TICKETS_PER_BOOKING`, `MAX_PER_TIER`, `tierAvailability`, `stepQuantity`, `formatCountdown`, `bookingSection`), `tickets.ts` (`ticketQrPayload`, `parseTicketScan`: mirrors `check_in`'s code rules for offline checks; `qrSvgPath`: uses `qrcode-generator`), `slugify`. Tests: `utils.test.ts`, `booking.test.ts`, `tickets.test.ts` |
 | `@nikl/validation` | Zod: `phoneSchema`, `otpSchema`, `usernameSchema`, `profileSetupSchema`, `clubFormSchema`, `eventFormSchema`, `ticketTierSchema`. Tests: `validation.test.ts` |
 | `@nikl/supabase` | `createNiklClient`, `isConfigured`, `sendPhoneOtp` / `verifyPhoneOtp`, `friendlyAuthError`, and `database.types.ts` (generated: never edit by hand) |
 
@@ -165,7 +171,7 @@ Key modules in `src/lib/` and `src/components/`:
 
 - `config.toml`: local settings (phone sign-up on, test OTP numbers, analytics off).
 - `config.toml` also sets `[functions.payments] verify_jwt = false` (the pay token and Razorpay signatures prove requests instead).
-- `migrations/`: applied in filename order (9 files).
+- `migrations/`: applied in filename order (12 files).
 
 | Migration | What it adds |
 |---|---|
@@ -178,8 +184,11 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261127000000_social_feed.sql` | `post-media` bucket, `set_follow_club`, `set_like`, `set_save`, `create_club_post`, `home_feed` v1, `suggested_clubs` |
 | `20261127010000_stories_user_posts_moderation.sql` | `app_settings` and the review switch; private follow and like lists with count functions; following and blocking people; `user_profile`; people's posts; club and "Your plans" stories; the automatic event story trigger; `story_feed`; `home_feed` v2; reports and the admin moderation functions; admin storage rules on `post-media` |
 | `20261128000000_bookings.sql` | `promo_codes`; booking columns (`subtotal_paise`, `discount_paise`, `promo_code_id`, `pay_token`, `confirmed_at`), `tickets.admits`, `payment_events`; pricing, hold, confirm, expiry and payment functions; `my_bookings`; the `nikl-expire-holds` pg_cron job |
+| `20261129000000_public_lists_women_only.sql` | Follow and like rows public again (P19 revised); `bookings.women_only_declared`; `hold_booking` gains `p_women_only_ok` (P28) |
+| `20261129000100_booking_cancelled_status.sql` | `booking_status` value `cancelled` (its own file: a new enum value can't be used in the transaction that adds it) |
+| `20261129000200_checkin_refunds_money.sql` | `tickets.tier_id` (back-filled for single-type bookings) and `checked_in_device`; `bookings.cancelled_at` / `cancel_reason`; refund columns (`requested_by`, `sent_at`, `attempts`, `last_error`, `processed_at`) and one live refund per payment; `confirm_booking` v2; `void_booking`, `cancel_rsvp`, `refund_booking`; the `occurrence_cancelled` and `event_cancelled` triggers; `payment_captured` v2; `guest_list`, `check_in`, `undo_check_in`, `my_checkin_dates`; `add_club_member`, `remove_club_member`; `club_money`; `admin_refunds`, `retry_refund`, `claim_refunds`, `refund_result`; `my_bookings` v2 |
 
-- `tests/`: pgTAP, 121 tests (`club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 26).
+- `tests/`: pgTAP, 172 tests (`club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
 - `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments (both Deno Edge Functions).
 - `seed.sql`: fictional Bhubaneswar clubs, venues, events, tiers, posts and stories with fixed IDs. On every reset the sample week moves to the coming Saturday (IST), and the sample stories, plus the automatic ones the trigger makes for sample events, last 14 days.
 
@@ -263,16 +272,30 @@ Edge Function payments: pay token or Razorpay signature → service role → pay
 | `ticket_code()` | invoker | nobody | `NKL-` + 6 characters from a 32-letter alphabet (no 0/O, 1/I), from `gen_random_bytes`; retries on a clash. |
 | `confirm_booking(booking)` | definer | nobody | Sets `confirmed` and `confirmed_at`, clears the hold, issues one ticket per ticket bought (`admits` = the tier's `seats_per_ticket`), bumps the promo's `used`. Repeats do nothing. |
 | `release_booking(booking, status)` | definer | nobody | Gives back `sold` and `seats_taken` of an unpaid booking (`held`, `payment_pending`, `failed`) and sets the status. |
-| `hold_booking(occurrence, items, promo, idempotency_key)` | definer | authenticated | P24. Needs a username and a birth year (18+). A known key returns the same booking (not someone else's, not an expired one). Locks the date, then its tiers; releases expired holds on that date and the caller's own unpaid hold; prices with `price_selection`; inserts the booking and items and takes the seats. Paid: `held` for 10 minutes with a 36-hex `pay_token`. Free: confirmed at once, no token. |
+| `hold_booking(occurrence, items, promo, idempotency_key, women_only_ok)` | definer | authenticated | P24. Needs a username and a birth year (18+). Women-only events need `women_only_ok = true` (P28), saved as `women_only_declared`. A known key returns the same booking (not someone else's, not an expired one). Locks the date, then its tiers; releases expired holds on that date and the caller's own unpaid hold; prices with `price_selection`; inserts the booking and items and takes the seats. Paid: `held` for 10 minutes with a 36-hex `pay_token`. Free: confirmed at once, no token. |
 | `cancel_hold(booking)` | definer | authenticated | Your own unpaid booking only; releases it as `expired`. |
 | `expire_holds()` | definer | nobody | Releases unpaid holds past `hold_expires_at` (skips locked rows). Run every minute by the pg_cron job `nikl-expire-holds` (T31). |
 | `booking_for_payment(token)` | definer | anon, authenticated | The pay page's booking by token: event, items, prices, hold time and a ticket **count** (never codes). |
 | `start_payment(token, provider, order_id)` | definer | service_role only | Records the provider order (`payments`, `created`) and sets `payment_pending`; the first time, extends the hold to 10 minutes from now but never past 20 minutes from creation. Refuses expired holds. |
 | `open_order_for(token)` | definer | service_role only | The booking's latest `created` or `failed` order, so a retry reuses it. |
-| `payment_captured(order, payment, method, amount, raw)` | definer | service_role only | Amount must match. Idempotent (an already captured payment returns the booking status). Unpaid hold: `paid`, then confirmed. Expired: re-takes the seats if they fit (`late_paid`, confirmed), else `late_paid` plus a full `pending` refund (P27). |
+| `payment_captured(order, payment, method, amount, raw)` | definer | service_role only | Amount must match. Idempotent (an already captured payment returns the booking status). Unpaid hold: `paid`, then confirmed. Expired: re-takes the seats if they fit and the date is still scheduled (`late_paid`, confirmed), else `late_paid` plus a full `pending` refund (P27). A payment for a cancelled or refunded booking queues a refund too (week 7). |
 | `payment_failed(order, payment, raw)` | definer | service_role only | Marks the payment `failed` and a `payment_pending` booking `failed`; the hold stays until it runs out. |
 | `claim_payment_event(event_id, type)` | definer | service_role only | Inserts into `payment_events`; false if the webhook was seen before. |
-| `my_bookings()` | definer | authenticated | The caller's bookings with event, club, venue, items and tickets (codes, admits, status); live unpaid holds with their `pay_token`; expired holds left out. Soonest first. |
+| `my_bookings()` | definer | authenticated | The caller's bookings with event, club, venue, `occurrence_id` and its status, items and tickets (code, admits, status, tier, `checked_in_at`), the latest refund's status and the refunded amount, `cancel_reason`; live unpaid holds with their `pay_token`; expired holds left out. Soonest first. |
+| `void_booking(booking, reason)` | definer | nobody | Cancels a `confirmed` / `checked_in` booking: gives back `sold` and `seats_taken`, voids its tickets, gives back the promo use, queues a full `pending` refund for each captured payment (`on conflict do nothing`: one live refund per payment), sets `refunded` (paid) or `cancelled` (free). |
+| `cancel_rsvp(booking)` | definer | authenticated | Your own free, confirmed booking before the date starts (P30). Paid ones: "Paid bookings can only be refunded by the club." |
+| `refund_booking(booking, reason)` | definer | authenticated | The event club's owners and admins, or a Nikl admin. Not after check-in (Nikl admins can). Calls `void_booking`, notifies the guest (`booking_refunded` / `booking_cancelled`), writes `audit_log`. Returns the new status. |
+| `guest_list(occurrence)` | definer | authenticated | Club staff (`can_staff_occurrence`, so door staff too). Every ticket of the date with its code, type, status, check-in time and who, the booking, the guest's name and username; `total_paise` only for owners and admins. |
+| `check_in(occurrence, code, scanned_at, device)` | definer | authenticated | Club staff. Accepts the QR text `NIKL:<date id>:<code>` or a typed code (any case, with or without `NKL-`). Locks the ticket; first scan wins. Returns `ok`, `already` (with when and by whom), `void`, `wrong_date` (only if the caller staffs that date too) or `not_found`. `scanned_at` (offline scans) is kept within the last day. A booking with a used ticket becomes `checked_in`. |
+| `undo_check_in(ticket)` | definer | authenticated | Club staff. Makes a used ticket valid again; the booking goes back to `confirmed` when none of its tickets is used. |
+| `my_checkin_dates()` | definer | authenticated | Scheduled dates of published events in clubs where the caller is active staff, from 12 hours after the end to 7 days ahead, with ticket and check-in counts and the caller's role. |
+| `add_club_member(club, username, role)` | definer | authenticated | Owners and admins add door staff (`checkin`); only the owner adds admins; never a second owner. Notifies the person (`club_team`). |
+| `remove_club_member(club, user)` | definer | authenticated | Owners remove anyone but the owner; admins remove door staff; anyone can leave. |
+| `club_money(club)` | definer | authenticated | Owners and admins (or Nikl admins). Per non-draft date: bookings, tickets, check-ins, sales (subtotal − discount of confirmed bookings), fees, refunds, and the payout state `upcoming` / `holding` (ended under 24 h ago) / `ready` / `cancelled` with `payout_after` (P31). |
+| `admin_refunds()` | definer | authenticated | Nikl admins. Up to 200 refunds, unfinished first, with the event, guest, provider, tries and last error. |
+| `retry_refund(refund)` | definer | authenticated | Nikl admins. A `failed` refund is sent again as a **new** refund row (new id, so a new Razorpay idempotency key), unless the payment already has a live refund; the failed row stays as history; writes `audit_log`. |
+| `claim_refunds(limit)` | definer | service_role only | Up to 50 `pending` refunds without a provider id, fewer than 5 tries, not sent in the last 30 minutes; marks them sent (`sent_at`, `attempts + 1`, `skip locked`) and returns the provider, payment id and amount. |
+| `refund_result(refund, provider_refund_id, status, error, provider_payment_id)` | definer | service_role only | `processed` (payment → `refunded`, guest notified `refund_processed`), `pending` (accepted; saves the provider id), `failed`, or `retry` (couldn't reach the provider; `failed` after the 5th try). Finds the refund by id, by provider refund id, or (webhooks) by the payment's pending refund. Returns `unknown` if none. |
 
 Triggers:
 
@@ -281,6 +304,8 @@ Triggers:
 | `on_auth_user_created` (after insert on `auth.users`) | `handle_new_user()` | Creates the `profiles` and `profiles_private` rows; adds `+` to the phone (S3) |
 | `on_club_created` (after insert on `clubs`) | `handle_new_club()` | Makes the creator the club's owner in `club_members` |
 | `on_rejected_club_edited` (before update on `clubs`) | `resubmit_rejected_club()` | When the team edits a rejected club, it goes back to `pending` |
+| `occurrence_cancelled` (after update of `status` on `event_occurrences`) | `occurrence_cancelled()` | When a date that hasn't started is cancelled: releases unpaid holds, `void_booking` for every confirmed booking (refunds queued), notifies each guest (`event_cancelled`) |
+| `event_cancelled` (after update of `status` on `events`) | `event_cancelled()` | Cancelling an event cancels its scheduled future dates (which fires the trigger above) |
 | `events_auto_story` (after insert or update of `status` on `events`) | `event_auto_story()` | The first time a public event is published (inserted as published, or updated while `published_at` was still empty), adds an approved club story of kind `event_auto`, template `{"kicker": "New"}`. Skipped if one was made in the last 20 hours. Restoring or re-publishing doesn't repeat it. |
 | `set_updated_at` (before update, 15 tables) | `set_updated_at()` | Keeps `updated_at` current |
 
@@ -295,6 +320,13 @@ Triggers:
 | `app_settings` | "admins read settings" | Nikl admins read; no write policies (only `set_moderation_mode` writes) |
 
 The schema v1 policies for inserting pending posts and stories, deleting your own (or your club's) posts and stories, filing reports and blocking still apply.
+
+### Policies changed in week 7
+
+| Table | Policy | Who |
+|---|---|---|
+| `follows` | "follows are public" (replaces "people see their own follows and followers") | Anyone (P19 revised) |
+| `likes` | "likes are public" (replaces "people see their own likes") | Anyone |
 
 ### Policies added in week 6
 
@@ -330,17 +362,18 @@ All money steps (T30). Runs with `verify_jwt = false`: the pay token (`^[0-9a-f]
 - `POST { action: "start", token }`: reuses the open order or creates one (Razorpay `/v1/orders`, or `order_mock_…`), then `start_payment`. Returns `{ mode, orderId, keyId?, amount, currency, title }`, or `{ status: "confirmed" }` if already paid.
 - `POST { action: "verify", token, razorpay_order_id, razorpay_payment_id, razorpay_signature }`: Razorpay mode only. Uses the order from `open_order_for`, never the browser's; HMAC-SHA256 of `order|payment` with the key secret, compared in constant time; then `payment_captured`.
 - `POST { action: "mock_pay", token, outcome }`: mock mode only; `success` → `payment_captured`, `failure` → `payment_failed`.
-- **Webhooks** (header `X-Razorpay-Signature`): HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET`, de-duplicated by `X-Razorpay-Event-Id` through `claim_payment_event`. `payment.captured` / `order.paid` → `payment_captured`; `payment.failed` → `payment_failed`. Only a small summary goes in `raw_webhook`, never card or bank details. Unknown orders and wrong amounts are acknowledged and logged as "PAYMENT NEEDS A LOOK".
+- `POST { action: "process_refunds" }` (T32): needs a signed-in user's token (checked with `auth.getUser`). `claim_refunds`, then per refund: mock payments are `processed` at once; Razorpay ones go to `POST /v1/payments/<payment id>/refund` with `{ amount, speed: "normal" }` and the header `X-Refund-Idempotency: <refund id>`; then `refund_result`. HTTP 409, 429 and 5xx (or no connection) → `retry`; other errors → `failed` and a "REFUND NEEDS A LOOK" log. When payments are off it sends nothing.
+- **Webhooks** (header `X-Razorpay-Signature`): HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET`, de-duplicated by `X-Razorpay-Event-Id` through `claim_payment_event`. `payment.captured` / `order.paid` → `payment_captured`; `payment.failed` → `payment_failed`; `refund.processed` / `refund.failed` → `refund_result` (an unknown refund is logged as "REFUND NEEDS A LOOK"). **When setting up the Razorpay webhook, tick `refund.processed` and `refund.failed` as well as the payment events:** a refund Razorpay accepts as pending is finished only by that webhook (there is no polling yet). Only a small summary goes in `raw_webhook`, never card or bank details. Unknown orders and wrong amounts are acknowledged and logged as "PAYMENT NEEDS A LOOK".
 - `PAYMENTS_MODE`: `mock` or `razorpay`; anything else or unset = off ("Payments aren't switched on yet"). Friendly database errors (`22023`) go to the payer; others are logged and answered vaguely (HTTP 500).
 
 ### Tables at a glance
 
-35 tables in `public`. Several exist ahead of their features (`payouts`, `waitlist`, `post_tags`, badges; `refunds` only gets queued rows). `notifications` gets moderation messages but has no screen yet (week 8).
+35 tables in `public`. Several exist ahead of their features (`payouts`, `waitlist`, `post_tags`, badges). `notifications` gets moderation, refund, cancellation and team messages but has no screen yet (week 8).
 
 - **People:** `profiles` (public), `profiles_private` (owner-only), `platform_admins`.
 - **Clubs and places:** `clubs`, `club_members` (`owner` / `admin` / `checkin`), `club_payout_settings`, `venues` (PostGIS `location`, plus generated `lat` / `lng`).
 - **Events:** `events` (the series; `published_at` is set on publish), `event_occurrences` (one row per date), `ticket_tiers` (per date).
-- **Money, server-only:** `bookings` (status, prices in paise, `promo_code_id`, `hold_expires_at`, unique `idempotency_key` and `pay_token`, `confirmed_at`), `booking_items`, `payments` (unique `provider_order_id`), `refunds`, `payouts`, `tickets` (`code`, `admits`), `waitlist`, `payment_events` (webhook IDs). Plus `promo_codes` (club admins, under RLS).
+- **Money, server-only:** `bookings` (status, prices in paise, `promo_code_id`, `hold_expires_at`, unique `idempotency_key` and `pay_token`, `confirmed_at`), `booking_items`, `payments` (unique `provider_order_id`), `refunds` (one `pending` or `processed` per payment; `sent_at`, `attempts`, `last_error`), `payouts`, `tickets` (`code`, `admits`, `tier_id`, `checked_in_at` / `_by` / `_device`), `waitlist`, `payment_events` (webhook IDs). Plus `promo_codes` (club admins, under RLS).
 - **Social:** `follows` (clubs and people), `posts` (`author_type` club or user; `visibility` public or friends; `moderation_status`; `moderation_note`, up to 300 characters, the reason shown to the author), `post_media`, `post_tags`, `likes`, `saves`, `stories` (`kind` `event_auto` / `custom` / `your_plan`; `template` jsonb with `kicker` and `note`; `expires_at` 24 hours; `moderation_note`), `story_views`, `notifications`.
 - **Safety, passport, system:** `reports` (unique index `reports_one_open_per_target` on reporter, target type and target ID while `status = 'open'`), `blocks`, `badges`, `user_badges`, `audit_log`, `poster_ai_usage`, `app_settings` (key/value jsonb; `moderation_mode` = `"review"` or `"publish"`; Nikl admins read it).
 
@@ -415,7 +448,7 @@ All money steps (T30). Runs with `verify_jwt = false`: the pay token (`^[0-9a-f]
 | What | Tool | Where | Run |
 |---|---|---|---|
 | Unit tests | Vitest | `packages/utils`, `packages/validation` | `pnpm test` |
-| Database rules | pgTAP | `supabase/tests` (121 tests) | `pnpm db:test` (database running) |
+| Database rules | pgTAP | `supabase/tests` (172 tests) | `pnpm db:test` (database running) |
 | Types and lint | tsc, ESLint | every workspace | `pnpm typecheck`, `pnpm lint` |
 | Web build | `next build` | `apps/web` | `pnpm build` |
 | App health | Expo Doctor, Android bundle | `apps/mobile` | `npx expo-doctor`, `npx expo export --platform android` |
@@ -430,6 +463,8 @@ There are no end-to-end tests yet (Maestro and Playwright are planned in DEV_PLA
 3. Book a paid event. The pay page shows "Test mode" with **Pretend it worked** / **Pretend it failed**. Check `/tickets` for the codes.
 4. App: set `EXPO_PUBLIC_WEB_URL` in `apps/mobile/.env` to `http://<PC's LAN IP>:3000` so the phone can open the pay page.
 5. Expiry without waiting: set a booking's `hold_expires_at` in the past in Studio, then `select public.expire_holds();`.
+6. Check-in and refunds: open your club's event in `/organizer`, then **Guest list and check-in →**. Type a ticket code from `/tickets` to check it in; **Refund** sends a pretend refund straight away (see `/admin/refunds`). To try someone else's club, make your test account an admin of it in Studio (`club_members`).
+7. Phone on another network: if the computer's IP changes (new Wi-Fi), update `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_WEB_URL` in `apps/mobile/.env`, restart `pnpm dev:mobile:go` and scan the new QR code. Guest Wi-Fi that keeps devices apart won't work; use a phone hotspot.
 
 Razorpay test mode needs the founder's test keys ([NEXT_STEPS.md](../NEXT_STEPS.md) 2.4): `PAYMENTS_MODE=razorpay` plus the three `RAZORPAY_*` values.
 

@@ -19,7 +19,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 
 ---
 
-## Try it yourself (weeks 2–6 are done)
+## Try it yourself (weeks 2–7 are done)
 
 1. Make sure **Docker Desktop** is running.
 2. In PowerShell in the project folder, run `pnpm dev:web`.
@@ -30,18 +30,22 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 7. On your phone (1.2): **Home** is the social feed: tap a story circle to watch stories, tap **+** to post photos or share your plans, use ⋯ on a post to report or block. Your posts (and whether they're still being checked) are under **You**. Explore shows the list in Expo Go (the map needs the test build, 1.7).
 8. Post a photo from the phone, then approve it at http://localhost:3000/admin/moderation: it appears for people who follow you.
 9. **Book something**: on an event, tap **Book** (or **RSVP** for free ones), pick tickets, pay with **Pretend it worked** on the pay page (test mode, no money moves), then open **Tickets**. Organizers can add promo codes on an event's page. (Payments need `pnpm exec supabase functions serve --env-file supabase/functions/.env` running.)
+10. **Your ticket's QR code** is on **Tickets** (website and app). As an organizer, open your event in http://localhost:3000/organizer and press **Guest list and check-in →** under a date: type a ticket code to check it in, try it twice, press **Undo**, then **Refund** a booking and see it on http://localhost:3000/admin/refunds and on the guest's Tickets page.
+11. **Door check-in on the phone**: add a second test account to your club's **Team** (dashboard, bottom) as door staff, log in with it on the phone, then You → **Door check-in** → pick the date → scan the QR code shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later.
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).
 
-## What Claude needs next (weeks 6–7)
+## What Claude needs next (weeks 7–8)
 
 | # | What | Blocking? |
 |---|---|---|
-| 1 | **Razorpay test keys** (2.4) to switch booking from pretend payments to real test payments. | No: everything works with pretend payments meanwhile. |
-| 2 | **Test on your phone** with Expo Go (1.2): book an event, try a pretend payment, see Tickets. | No. |
-| 2 | **Restrict your Mapbox token** (1.5, last step). | No, but do it before sharing links widely. |
-| 3 | Decide the **domain** (2.5), since public event links will look like `nikl.app/e/...`. | No, the links can change later. |
-| 4 | **Anthropic key** (1.6): on hold, as you asked. | No. |
+| 1 | **Razorpay test keys** (2.4) to switch booking and refunds from pretend payments to real test payments. | No: everything works with pretend payments meanwhile. |
+| 2 | **Test on your phone** with Expo Go (1.2): book an event, see the QR code, and try the door scanner (steps 10–11 above). | No. |
+| 3 | **Register the business** (2.1): payouts to clubs (Razorpay Route) can't start without it. | Payouts only. Everything else keeps going. |
+| 4 | Two **open questions** in DECISIONS.md: who pays Razorpay's fee on refunds, and whether guests may cancel paid bookings. | No: today Nikl absorbs the fee and only clubs refund. |
+| 5 | **Restrict your Mapbox token** (1.5, last step). | No, but do it before sharing links widely. |
+| 6 | Decide the **domain** (2.5), since public event links will look like `nikl.app/e/...`. | No, the links can change later. |
+| 7 | **Anthropic key** (1.6): on hold, as you asked. | No. |
 
 *Making yourself an admin on the hosted project comes later: phone login there waits for MSG91 (2.3). Then run this once in Supabase → SQL Editor, with your number: `insert into public.platform_admins (user_id) select id from auth.users where phone = '91XXXXXXXXXX';`*
 
@@ -195,7 +199,7 @@ Indian rules (TRAI) require every business that sends SMS to register on a DLT p
 - [ ] **Test the prototype** with 10–15 students and 5 organizers: https://claude.ai/artifact/UbPm4BPf2FcFVg8JyzELv9 (share it from the page's Share menu first). Claude can write the test script and questions.
 - [ ] **Line up 30–50 launch partners** (run clubs, studios, cafés, comedy and music collectives, trek groups, college clubs). Claude can write the pitch one-pager, WhatsApp/DM messages and an organizer FAQ.
 - [ ] **Decide who builds:** a hired team as in DEV_PLAN §7, or mostly Claude with a smaller team.
-- [ ] **Decide the open questions** in [DECISIONS.md](DECISIONS.md#open-questions), starting with payout timing and company structure.
+- [ ] **Decide the open questions** in [DECISIONS.md](DECISIONS.md#open-questions), starting with company structure (payout timing is now decided: 24 hours after each date, P31).
 
 ## 5. What Claude can start right now, without waiting for you
 

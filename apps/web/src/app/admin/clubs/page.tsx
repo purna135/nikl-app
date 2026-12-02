@@ -18,6 +18,7 @@ export default function AdminClubsPage() {
             Club pages
           </Link>
           <Link href="/admin/moderation">Moderation</Link>
+          <Link href="/admin/refunds">Refunds</Link>
         </nav>
         <h1>Club pages</h1>
         <Suspense fallback={<DashSkeleton />}>

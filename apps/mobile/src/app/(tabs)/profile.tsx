@@ -1,18 +1,20 @@
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { categoryById, formatIndianPhone } from '@nikl/utils';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { categoryById, formatEventWhen, formatIndianPhone } from '@nikl/utils';
 import { EventCard } from '@/components/event-card';
 import { PersonPostGrid, ProfileHeader } from '@/components/people';
 import { Button, EmptyState, Screen, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { fetchCheckinDates } from '@/lib/checkin';
 import { useExploreEvents } from '@/lib/explore';
+import { useFocusData } from '@/lib/focus-data';
 import { usePersonProfile } from '@/lib/people';
 import { isProfileComplete, useMyProfile, type MyProfile } from '@/lib/profile';
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
-import { radius, space, useNiklTheme } from '@/theme';
+import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 export default function ProfileScreen() {
   const { loading, session } = useAuth();
@@ -93,11 +95,44 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
   return (
     <Screen>
       <T variant="title">You</T>
+      <DoorCheckinRow userId={userId} />
       {profile?.username ? <MyProfileAndPosts profile={profile} username={profile.username} details={details} /> : null}
       <SavedEvents />
       <T variant="muted">Your plans, memories and City Passport will live here.</T>
       <Button label="Log out" kind="secondary" onPress={() => supabase?.auth.signOut()} />
     </Screen>
+  );
+}
+
+/**
+ * For a club's team (owner, admins, door staff): opens door check-in. Shown only while they have
+ * a date to work, from a week before it until just after it ends.
+ */
+function DoorCheckinRow({ userId }: { userId: string }) {
+  const t = useNiklTheme();
+  const load = useCallback(() => fetchCheckinDates(userId), [userId]);
+  const door = useFocusData(`checkin:${userId}`, load);
+  const dates = door.data?.dates ?? [];
+  if (dates.length === 0) return null;
+
+  const first = dates[0];
+  const summary = dates.length === 1 ? `${first.event_title} · ${formatEventWhen(first.starts_at)}` : `${first.event_title} and ${dates.length - 1} more`;
+  return (
+    <Pressable
+      onPress={() => router.push('/checkin')}
+      accessibilityRole="button"
+      accessibilityLabel={`Door check-in. ${summary}`}
+      accessibilityHint="Opens the ticket scanner for your club’s dates"
+      style={({ pressed }) => [styles.doorRow, { backgroundColor: t.surface2, opacity: pressed ? 0.85 : 1 }]}>
+      <Text style={styles.doorEmoji}>🎟️</Text>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T style={{ fontWeight: '700' }}>Door check-in</T>
+        <T variant="small" numberOfLines={1}>
+          {summary}
+        </T>
+      </View>
+      <Text style={[styles.chevron, { color: t.muted }]}>›</Text>
+    </Pressable>
   );
 }
 
@@ -215,4 +250,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginVertical: space.xs },
   chip: { paddingHorizontal: space.sm + 2, paddingVertical: space.xs + 2, borderRadius: radius.pill },
   section: { gap: space.md },
+  doorRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md, minHeight: touchTarget + 12 },
+  doorEmoji: { fontSize: 24 },
+  chevron: { fontSize: fontSize.xxl, fontWeight: '600' },
 });

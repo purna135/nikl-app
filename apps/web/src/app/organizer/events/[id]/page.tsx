@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { formatEventWhen, formatPaise } from "@nikl/utils";
 import { requireUser } from "@/lib/auth";
 import { DashSkeleton, OrganizerHeader, Pill, eventStatusLabel } from "@/components/organizer-ui";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { deleteDraftAction, setEventStatusAction, setOccurrenceStatusAction, setPromoActiveAction } from "../../actions";
 import { PromoForm } from "./promo-form";
 import { EditEventForm } from "./edit-event-form";
@@ -63,15 +64,22 @@ async function ManageEvent({ params, searchParams }: Props) {
   const status = eventStatusLabel(event.status, clubLive);
   const dates = [...event.event_occurrences].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 
-  const statusButton = (value: "published" | "draft" | "cancelled", label: string, kind = "btn") => (
+  const statusButton = (value: "published" | "draft" | "cancelled", label: string, kind = "btn", confirm?: string) => (
     <form action={setEventStatusAction}>
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="status" value={value} />
-      <button className={kind} type="submit">
-        {label}
-      </button>
+      {confirm ? (
+        <ConfirmSubmit className={kind} message={confirm}>
+          {label}
+        </ConfirmSubmit>
+      ) : (
+        <button className={kind} type="submit">
+          {label}
+        </button>
+      )}
     </form>
   );
+  const bookedDates = dates.filter((o) => o.status === "scheduled" && !isPast(o.starts_at) && o.seats_taken > 0).length;
 
   return (
     <div className="stack">
@@ -105,7 +113,16 @@ async function ManageEvent({ params, searchParams }: Props) {
         <div className="actions-row">
           {event.status === "draft" && statusButton("published", "Publish", "btn primary")}
           {event.status === "published" && statusButton("draft", "Move back to draft")}
-          {event.status !== "cancelled" && event.status !== "draft" && statusButton("cancelled", "Cancel event", "btn danger")}
+          {event.status !== "cancelled" &&
+            event.status !== "draft" &&
+            statusButton(
+              "cancelled",
+              "Cancel event",
+              "btn danger",
+              bookedDates > 0
+                ? "Cancel this event? Everyone who booked an upcoming date gets a full refund and a message. Their bookings can't be brought back."
+                : "Cancel this event? Its upcoming dates are cancelled.",
+            )}
           {event.status === "cancelled" && statusButton("published", "Restore event")}
           {event.status === "draft" && (
             <form action={deleteDraftAction}>
@@ -130,7 +147,7 @@ async function ManageEvent({ params, searchParams }: Props) {
               .
             </>
           )}{" "}
-          Cancelling notifies and refunds ticket holders once bookings are live.
+          Cancelling refunds everyone who booked an upcoming date in full (booking fee included) and tells them.
         </p>
       </section>
 
@@ -178,6 +195,11 @@ async function ManageEvent({ params, searchParams }: Props) {
                     {o.seats_taken} going{o.capacity ? ` of ${o.capacity}` : ""} ·{" "}
                     {tiers.map((t) => `${t.name} ${formatPaise(t.price_paise)}${t.quantity ? ` (${t.sold}/${t.quantity})` : ""}`).join(" · ")}
                   </span>
+                  {event.status !== "draft" && (
+                    <Link href={`/organizer/events/${event.id}/guests/${o.id}`} className="link small">
+                      Guest list and check-in →
+                    </Link>
+                  )}
                 </div>
                 {o.status === "cancelled" ? (
                   <span className="date-side">
@@ -198,11 +220,17 @@ async function ManageEvent({ params, searchParams }: Props) {
                 ) : (
                   <form action={setOccurrenceStatusAction}>
                     <input type="hidden" name="occurrenceId" value={o.id} />
-                        <input type="hidden" name="eventId" value={event.id} />
+                    <input type="hidden" name="eventId" value={event.id} />
                     <input type="hidden" name="status" value="cancelled" />
-                    <button className="link danger-link" type="submit">
+                    <ConfirmSubmit
+                      className="link danger-link"
+                      message={
+                        o.seats_taken > 0
+                          ? `Cancel ${formatEventWhen(o.starts_at)}? All ${o.seats_taken} people who booked get a full refund and a message. Their bookings can't be brought back.`
+                          : `Cancel ${formatEventWhen(o.starts_at)}?`
+                      }>
                       Cancel this date
-                    </button>
+                    </ConfirmSubmit>
                   </form>
                 )}
               </li>

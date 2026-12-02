@@ -358,3 +358,36 @@ a.post-tile:hover { filter: brightness(.95); }
 .ticket { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
 .ticket-codes { display: flex; gap: 8px; flex-wrap: wrap; }
 .ticket-code { font-family: ui-monospace, Consolas, monospace; font-size: 18px; font-weight: 700; letter-spacing: .08em; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
+
+/* Week 7: tickets with QR codes, guest list and check-in, money, refunds */
+.inline-row { display: flex; gap: 8px; align-items: center; }
+.inline-row .input { flex: 1; }
+.field-label { font-size: 13px; font-weight: 600; }
+.checkin-result { display: grid; gap: 2px; padding: 14px 16px; border-radius: 14px; font-size: 15px; }
+.checkin-result strong { font-size: 18px; }
+.checkin-result.tone-good { background: color-mix(in srgb, var(--good) 16%, var(--surface)); }
+.checkin-result.tone-warn { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
+.checkin-result.tone-bad { background: color-mix(in srgb, var(--like) 14%, var(--surface)); }
+.guest-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.guest-list > li { padding: 12px 0; border-top: 1px solid var(--hair); display: grid; gap: 8px; }
+.guest-list > li:first-child { border-top: 0; }
+.guest-list > li.is-cancelled { opacity: .6; }
+.guest-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.guest-tickets { list-style: none; margin: 0; padding: 0 0 0 12px; display: grid; gap: 6px; }
+.guest-tickets li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.qr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.qr-ticket { display: grid; justify-items: center; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: #111; }
+.qr-ticket .muted { color: #555; }
+.qr-ticket .ticket-code { background: none; padding: 0; font-size: 16px; }
+.qr-ticket.is-used .ticket-qr { opacity: .35; }
+.ticket-qr { display: block; }
+.ticket.is-off { opacity: .85; }
+.notice-muted { background: var(--surface-2); color: var(--ink-2, var(--ink)); }
+.money-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
+.money-totals div { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.money-totals dt { font-size: 12.5px; color: var(--muted); }
+.money-totals dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+@media (max-width: 520px) {
+  .guest-tickets li { grid-template-columns: 1fr auto; }
+  .guest-tickets li .muted { grid-column: 1; }
+}

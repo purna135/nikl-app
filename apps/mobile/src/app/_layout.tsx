@@ -28,6 +28,8 @@ export default function RootLayout() {
             <Stack.Screen name="club/[handle]" />
             <Stack.Screen name="u/[username]" />
             <Stack.Screen name="post/[id]" />
+            <Stack.Screen name="checkin/index" />
+            <Stack.Screen name="checkin/[occurrenceId]" />
             <Stack.Screen
               name="stories"
               options={{ presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' }, gestureEnabled: false }}

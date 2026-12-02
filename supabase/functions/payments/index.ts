@@ -5,8 +5,11 @@
 //   POST { action: "verify", token, razorpay_order_id, razorpay_payment_id, razorpay_signature }
 //                                                         → { status }  (checkout's success handler)
 //   POST { action: "mock_pay", token, outcome }           → { status }  (local "mock" mode only)
+//   POST { action: "process_refunds" }  (any signed-in person's token, e.g. right after a club refunds)
+//                                                         → { processed, pending, failed, retry }
 // Razorpay calls the same URL with a webhook (header X-Razorpay-Signature): payment.captured,
-// order.paid and payment.failed. Every path is safe to repeat; the database makes the final call.
+// order.paid, payment.failed, refund.processed and refund.failed. Every path is safe to repeat; the
+// database makes the final call.
 //
 // Settings (Supabase secrets, or supabase/functions/.env locally; never in git):
 //   PAYMENTS_MODE=mock|razorpay   (mock: no money moves, local development only; unset = payments off)
@@ -154,6 +157,69 @@ async function mockPay(token: string, outcome: string) {
   return json({ status: data });
 }
 
+// -----------------------------------------------------------------------------
+// Refunds (DECISIONS.md P30): the database queues them; this sends them. Each refund is claimed before
+// it's sent, and Razorpay's idempotency header (the refund's own id) makes a retry safe.
+// -----------------------------------------------------------------------------
+type RefundOutcome = { status: "processed" | "pending" | "failed" | "retry"; id?: string; error?: string };
+type QueuedRefund = { refund_id: string; provider: string; provider_payment_id: string | null; amount_paise: number };
+
+async function sendRefund(r: QueuedRefund): Promise<RefundOutcome> {
+  // Pretend payments never moved money, so their refunds are done at once.
+  if (r.provider === "mock") return { status: "processed", id: `rfnd_mock_${r.refund_id.replaceAll("-", "").slice(0, 14)}` };
+  if (r.provider !== "razorpay") return { status: "failed", error: `Unknown payment provider ${r.provider}` };
+  if (!r.provider_payment_id) return { status: "failed", error: "The payment has no Razorpay payment id" };
+  try {
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(r.provider_payment_id)}/refund`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${btoa(`${KEY_ID}:${KEY_SECRET}`)}`,
+        "Content-Type": "application/json",
+        "X-Refund-Idempotency": r.refund_id,
+      },
+      body: JSON.stringify({ amount: r.amount_paise, speed: "normal", notes: { refund_id: r.refund_id } }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && typeof body.id === "string") {
+      const status = body.status === "processed" ? "processed" : body.status === "failed" ? "failed" : "pending";
+      return { status, id: body.id };
+    }
+    const description = String(body?.error?.description ?? `HTTP ${res.status}`).slice(0, 300);
+    // 409: the same refund is still being processed; 429/5xx: try again later. Anything else needs a person.
+    if (res.status === 409 || res.status === 429 || res.status >= 500) return { status: "retry", error: description };
+    return { status: "failed", error: description };
+  } catch {
+    return { status: "retry", error: "Couldn't reach Razorpay" };
+  }
+}
+
+async function processRefunds(req: Request) {
+  // Only signed-in people can nudge the queue (it only sends refunds the database already approved).
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: who } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
+  if (!who?.user) return fail("auth", "Log in first.", 401);
+  if (MODE === "off" || (MODE === "razorpay" && (!KEY_ID || !KEY_SECRET))) {
+    return json({ processed: 0, pending: 0, failed: 0, retry: 0, note: "Payments are off, so refunds wait in the queue." });
+  }
+  const { data: rows, error } = await admin.rpc("claim_refunds", { p_limit: 20 });
+  if (error) return dbProblem(error);
+  const counts = { processed: 0, pending: 0, failed: 0, retry: 0 };
+  for (const r of (rows ?? []) as QueuedRefund[]) {
+    const outcome = await sendRefund(r);
+    const { data: saved, error: saveError } = await admin.rpc("refund_result", {
+      p_refund_id: r.refund_id,
+      p_provider_refund_id: outcome.id ?? null,
+      p_status: outcome.status,
+      p_error: outcome.error ?? null,
+    });
+    if (saveError) console.error("REFUND NEEDS A LOOK: couldn't save the result", r.refund_id, outcome, saveError.message);
+    if (outcome.status === "failed") console.error("REFUND NEEDS A LOOK:", r.refund_id, outcome.error);
+    const key = (typeof saved === "string" && saved in counts ? saved : outcome.status) as keyof typeof counts;
+    counts[key]++;
+  }
+  return json(counts);
+}
+
 async function webhook(req: Request, rawBody: string) {
   if (!WEBHOOK_SECRET) return new Response("not configured", { status: 503 });
   const signature = req.headers.get("x-razorpay-signature") ?? "";
@@ -161,7 +227,9 @@ async function webhook(req: Request, rawBody: string) {
   if (!sameText(expected, signature)) return new Response("bad signature", { status: 400 });
 
   const event = JSON.parse(rawBody);
-  const eventId = req.headers.get("x-razorpay-event-id") ?? `${event.event}:${event.payload?.payment?.entity?.id ?? ""}`;
+  const eventId =
+    req.headers.get("x-razorpay-event-id") ??
+    `${event.event}:${event.payload?.refund?.entity?.id ?? event.payload?.payment?.entity?.id ?? ""}`;
   const { data: firstTime } = await admin.rpc("claim_payment_event", { p_event_id: eventId, p_event_type: String(event.event) });
   if (firstTime === false) return new Response("ok (seen)", { status: 200 });
 
@@ -185,6 +253,19 @@ async function webhook(req: Request, rawBody: string) {
   } else if (event.event === "payment.failed" && payment?.order_id) {
     const { error } = await admin.rpc("payment_failed", { p_order_id: payment.order_id, p_payment_id: payment.id, p_raw: raw });
     if (error) return new Response("retry", { status: 500 });
+  } else if ((event.event === "refund.processed" || event.event === "refund.failed") && event.payload?.refund?.entity?.id) {
+    const refund = event.payload.refund.entity;
+    const { data, error } = await admin.rpc("refund_result", {
+      p_refund_id: null,
+      p_provider_refund_id: String(refund.id),
+      p_status: event.event === "refund.processed" ? "processed" : "failed",
+      p_error: event.event === "refund.failed" ? "Razorpay couldn't process this refund" : null,
+      p_provider_payment_id: refund.payment_id ? String(refund.payment_id) : null,
+    });
+    if (error) return new Response("retry", { status: 500 });
+    // A refund made in the Razorpay dashboard, or one we don't know: logged for reconciliation.
+    if (data === "unknown") console.error("REFUND NEEDS A LOOK: unknown refund", { refund: refund.id, payment: refund.payment_id });
+    if (event.event === "refund.failed") console.error("REFUND NEEDS A LOOK: Razorpay refund failed", { refund: refund.id });
   }
   return new Response("ok", { status: 200 });
 }
@@ -201,6 +282,14 @@ Deno.serve(async (req) => {
     body = JSON.parse(rawBody);
   } catch {
     return fail("bad_request", "Couldn't read that request.", 400);
+  }
+  if (body.action === "process_refunds") {
+    try {
+      return await processRefunds(req);
+    } catch (e) {
+      console.error("refunds error:", e instanceof Error ? e.message : e);
+      return fail("server", "Something went wrong on our side. Please try again in a minute.", 500);
+    }
   }
   const token = typeof body.token === "string" ? body.token : "";
   if (!TOKEN_RE.test(token)) return fail("not_found", "This payment link doesn't work any more.");

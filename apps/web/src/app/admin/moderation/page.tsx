@@ -31,6 +31,7 @@ export default function ModerationPage() {
           <Link href="/admin/moderation" aria-current="page">
             Moderation
           </Link>
+          <Link href="/admin/refunds">Refunds</Link>
         </nav>
         <h1>Moderation</h1>
         <Suspense fallback={<DashSkeleton />}>
