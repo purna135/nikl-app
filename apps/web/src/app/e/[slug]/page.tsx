@@ -29,8 +29,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: ev.title,
     description,
-    openGraph: { title: ev.title, description, type: "website", images: ev.poster_url ? [{ url: ev.poster_url }] : undefined },
-    twitter: { card: ev.poster_url ? "summary_large_image" : "summary", title: ev.title, description },
+    // The preview image is opengraph-image.tsx next to this page (poster, date, place, club).
+    openGraph: { title: ev.title, description, type: "website" },
+    twitter: { card: "summary_large_image", title: ev.title, description },
   };
 }
 

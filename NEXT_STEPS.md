@@ -19,7 +19,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 
 ---
 
-## Try it yourself (weeks 2–7 are done)
+## Try it yourself (weeks 2–8 are done)
 
 **Starting everything** (PowerShell, in the project folder; one tab each):
 
@@ -40,7 +40,9 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 8. Post a photo from the phone, then approve it at http://localhost:3000/admin/moderation: it appears for people who follow you.
 9. **Book something**: on an event, tap **Book** (or **RSVP** for free ones), pick tickets, pay with **Pretend it worked** on the pay page (test mode, no money moves), then open **Tickets**. Organizers can add promo codes on an event's page. (Payments need `pnpm dev:payments` running.)
 10. **Your ticket's QR code** is on **Tickets** (website and app). As an organizer, open your event in http://localhost:3000/organizer and press **Guest list and check-in →** under a date: type a ticket code to check it in, try it twice, press **Undo**, then **Refund** a booking and see it on http://localhost:3000/admin/refunds and on the guest's Tickets page.
-11. **Door check-in on the phone**: add a second test account to your club's **Team** (dashboard, bottom) as door staff, log in with it on the phone, then You → **Door check-in** → pick the date → scan the QR code shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later.
+11. **Activity**: tap the heart at the top of Home. Follow your test account from a second test number, like its post or book an event as its friend, and see it arrive. Settings: You → **Notifications**.
+12. **Waitlist**: when a date is full, **Join the waitlist**; free a spot (cancel an RSVP) and the first in line is told in Activity.
+13. **Door check-in on the phone**: add a second test account to your club's **Team** (dashboard, bottom) as door staff, log in with it on the phone, then You → **Door check-in** → pick the date → scan the QR code shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later.
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).
 
@@ -51,6 +53,7 @@ The poster button is hidden while AI poster reading is on hold (your call, 21 No
 | 1 | **Razorpay test keys** (2.4) to switch booking and refunds from pretend payments to real test payments. | No: everything works with pretend payments meanwhile. |
 | 2 | **Test on your phone** with Expo Go (1.2): book an event, see the QR code, and try the door scanner (steps 10–11 above). | No. |
 | 3 | **Register the business** (2.1): payouts to clubs (Razorpay Route) can't start without it. | Payouts only. Everything else keeps going. |
+| 3b | **Firebase for push notifications** (1.8), when you want real pushes on your phone. | No: Activity works without it. |
 | 4 | Two **open questions** in DECISIONS.md: who pays Razorpay's fee on refunds, and whether guests may cancel paid bookings. | No: today Nikl absorbs the fee and only clubs refund. |
 | 5 | **Restrict your Mapbox token** (1.5, last step). | No, but do it before sharing links widely. |
 | 6 | Decide the **domain** (2.5), since public event links will look like `nikl.app/e/...`. | No, the links can change later. |
@@ -141,6 +144,15 @@ The phone map uses Mapbox's native code, which Expo Go can't run, so you install
 - [ ] Open the build link (or scan the QR code) **on your Android phone** → **Install** → download the APK and open it. Android asks to allow installs from your browser: allow it for this once.
 - [ ] On your PC (Docker Desktop running, phone on the same Wi-Fi): run `pnpm dev:mobile` in the project folder. Open the **Nikl** app on the phone; it finds your PC, or scan the QR code from the terminal with the phone's camera.
 - [ ] Open **Explore**: it starts on the map. Tap a pin for the event card, or switch to **List**.
+- [ ] **Week 7–8 added the camera scanner and notifications**, so a test build made before 2 Dec 2026 must be built and installed again (Expo Go already has both, except push notifications).
+
+### 1.8 Push notifications on your phone (Firebase, about 20 min) — *when you want real pushes*
+*Activity already works everywhere. Real push notifications need the Nikl test build (not Expo Go) and a free Firebase project, because Android delivers pushes through Google's Firebase.*
+- [ ] Go to **console.firebase.google.com** → **Create a project** → name it **Nikl** (Google Analytics: off is fine).
+- [ ] In the project: **Add app → Android**. Package name: **`app.nikl`** (exactly). Nickname: Nikl. Skip the other fields → **Register app** → **Download google-services.json**. Put that file in the project folder at **`apps\mobile\google-services.json`** (it's kept out of GitHub). Skip the remaining Firebase steps.
+- [ ] **Project settings (⚙) → Service accounts → Generate new private key → Generate key.** A JSON file downloads: this one is **secret**. Don't send it in chat, don't put it in the project folder.
+- [ ] Give that key to Expo: in PowerShell, in `apps\mobile`, run `npx eas-cli@latest credentials` → **Android** → **development** → **Google Service Account** → **Manage your Google Service Account Key for Push Notifications (FCM V1)** → **Set up** → **Upload a new service account key** → pick the downloaded file. Then delete the file from your Downloads folder.
+- [ ] Tell Claude "Firebase done". Claude then connects the app to it, switches push on for the hosted project, and asks you to make a new test build (1.7).
 
 ---
 

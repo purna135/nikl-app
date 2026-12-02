@@ -157,17 +157,22 @@ export function VerifiedTick({ size = 14 }: { size?: number }) {
 const SMALL_HEIGHT = 34;
 const smallSlop = (touchTarget - SMALL_HEIGHT) / 2;
 
-/** Follow / Following. Accent when you can follow, quiet once you do. `name` is the club or person. */
+/**
+ * Follow / Following. Accent when you can follow, quiet once you do. `name` is the club or person.
+ * `label` replaces "Follow" (e.g. "Follow back").
+ */
 export function FollowButton({
   following,
   onPress,
   name,
   size = 'md',
+  label = 'Follow',
 }: {
   following: boolean;
   onPress: () => void;
   name: string;
   size?: 'sm' | 'md';
+  label?: string;
 }) {
   const t = useNiklTheme();
   return (
@@ -175,14 +180,14 @@ export function FollowButton({
       onPress={onPress}
       hitSlop={size === 'sm' ? { top: smallSlop, bottom: smallSlop } : undefined}
       accessibilityRole="togglebutton"
-      accessibilityLabel={`Follow ${name}`}
+      accessibilityLabel={`${label} ${name}`}
       accessibilityState={{ checked: following }}
       style={({ pressed }) => [
         size === 'sm' ? styles.followSm : styles.followMd,
         { backgroundColor: following ? t.surface2 : t.accent, opacity: pressed ? 0.85 : 1 },
       ]}>
       <Text style={[styles.followText, size === 'sm' && styles.followTextSm, { color: following ? t.ink : t.onAccent }]}>
-        {following ? 'Following' : 'Follow'}
+        {following ? 'Following' : label}
       </Text>
     </Pressable>
   );

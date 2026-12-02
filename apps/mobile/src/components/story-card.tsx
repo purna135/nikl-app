@@ -121,7 +121,9 @@ function Kicker({ text, small }: { text: string; small: boolean }) {
   const t = useNiklTheme();
   return (
     <View style={[styles.kicker, { backgroundColor: t.accent }, small && styles.kickerSmall]}>
-      <Text style={[styles.kickerText, { color: t.onAccent, fontSize: small ? 9 : 12 }]}>{text.toUpperCase()}</Text>
+      <Text style={[styles.kickerText, { color: t.onAccent, fontSize: small ? 9 : 12 }]} numberOfLines={1}>
+        {text.toUpperCase()}
+      </Text>
     </View>
   );
 }
@@ -134,7 +136,8 @@ const styles = StyleSheet.create({
   poster: { aspectRatio: 4 / 5, ...shadow },
   emoji: { alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '800', letterSpacing: -0.8, textAlign: 'center' },
-  kicker: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 5 },
+  // Any kicker ("New", "Going", "Today", "Last few spots") stays on one line inside the card.
+  kicker: { alignSelf: 'flex-start', maxWidth: '100%', borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 5 },
   kickerSmall: { paddingHorizontal: space.sm, paddingVertical: 3 },
   kickerText: { fontWeight: '800', letterSpacing: 1 },
   stickers: { alignItems: 'center', alignSelf: 'stretch' },

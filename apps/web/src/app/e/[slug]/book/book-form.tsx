@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatEventDay, formatEventTime, formatPaise } from "@nikl/utils";
 import { getSupabase } from "@/lib/supabase/client";
+import { WaitlistBox } from "./waitlist-box";
 
 export type BookTier = {
   id: string;
@@ -51,6 +52,9 @@ export function BookForm({
     [date, qty],
   );
   const totalTickets = items.reduce((n, i) => n + i.qty, 0);
+  // Full: no spots left on the date, or every ticket type on sale is sold out (then the waitlist shows).
+  const full =
+    date.spotsLeft === 0 || (date.tiers.length > 0 && date.tiers.every((t) => t.quantity != null && t.sold >= t.quantity));
 
   // Live price, a moment after the last change.
   useEffect(() => {
@@ -157,105 +161,111 @@ export function BookForm({
         </p>
       )}
 
-      <div>
-        {date.tiers.length === 0 && <p className="muted">No tickets on sale for this date right now.</p>}
-        {date.tiers.map((t) => {
-          const left = t.quantity == null ? null : Math.max(t.quantity - t.sold, 0);
-          const n = qty[t.id] ?? 0;
-          const soldOut = left === 0 || date.spotsLeft === 0;
-          return (
-            <div key={t.id} className="tier-pick">
-              <div>
-                <strong>{t.name}</strong>
-                <span className="muted small">
-                  {formatPaise(t.price_paise)}
-                  {t.seats_per_ticket > 1 ? ` · admits ${t.seats_per_ticket}` : ""}
-                  {soldOut ? " · Sold out" : left !== null && left <= 10 ? ` · ${left} left` : ""}
-                </span>
+      {full ? (
+        <WaitlistBox key={date.id} occurrenceId={date.id} />
+      ) : (
+        <>
+        <div>
+          {date.tiers.length === 0 && <p className="muted">No tickets on sale for this date right now.</p>}
+          {date.tiers.map((t) => {
+            const left = t.quantity == null ? null : Math.max(t.quantity - t.sold, 0);
+            const n = qty[t.id] ?? 0;
+            const soldOut = left === 0 || date.spotsLeft === 0;
+            return (
+              <div key={t.id} className="tier-pick">
+                <div>
+                  <strong>{t.name}</strong>
+                  <span className="muted small">
+                    {formatPaise(t.price_paise)}
+                    {t.seats_per_ticket > 1 ? ` · admits ${t.seats_per_ticket}` : ""}
+                    {soldOut ? " · Sold out" : left !== null && left <= 10 ? ` · ${left} left` : ""}
+                  </span>
+                </div>
+                <div className="stepper">
+                  <button type="button" onClick={() => change(t, -1)} disabled={n === 0 || busy} aria-label={`One fewer ${t.name}`}>
+                    −
+                  </button>
+                  <output aria-live="polite" aria-label={`${n} ${t.name}`}>
+                    {n}
+                  </output>
+                  <button
+                    type="button"
+                    onClick={() => change(t, 1)}
+                    disabled={busy || soldOut || n >= MAX_EACH || totalTickets >= MAX_TOTAL || (left !== null && n >= left)}
+                    aria-label={`One more ${t.name}`}
+                  >
+                    +
+                  </button>
+                </div>
               </div>
-              <div className="stepper">
-                <button type="button" onClick={() => change(t, -1)} disabled={n === 0 || busy} aria-label={`One fewer ${t.name}`}>
-                  −
-                </button>
-                <output aria-live="polite" aria-label={`${n} ${t.name}`}>
-                  {n}
-                </output>
-                <button
-                  type="button"
-                  onClick={() => change(t, 1)}
-                  disabled={busy || soldOut || n >= MAX_EACH || totalTickets >= MAX_TOTAL || (left !== null && n >= left)}
-                  aria-label={`One more ${t.name}`}
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
 
-      {!free && (
-        <form
-          className="actions-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setCode(codeInput.trim().toUpperCase() || null);
-          }}
-        >
-          <label className="sr-only" htmlFor="promo">
-            Promo code
-          </label>
-          <input
-            id="promo"
-            className="input"
-            style={{ flex: 1, border: "1px solid var(--line)", borderRadius: 12, height: 44 }}
-            placeholder="Promo code"
-            value={codeInput}
-            maxLength={20}
-            onChange={(e) => setCodeInput(e.target.value.replace(/[^a-z0-9]/gi, ""))}
-          />
-          <button type="submit" className="btn" disabled={!codeInput.trim()}>
-            Apply
-          </button>
-          {code && <span className="pill pill-good">{code} applied</span>}
-        </form>
-      )}
+        {!free && (
+          <form
+            className="actions-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setCode(codeInput.trim().toUpperCase() || null);
+            }}
+          >
+            <label className="sr-only" htmlFor="promo">
+              Promo code
+            </label>
+            <input
+              id="promo"
+              className="input"
+              style={{ flex: 1, border: "1px solid var(--line)", borderRadius: 12, height: 44 }}
+              placeholder="Promo code"
+              value={codeInput}
+              maxLength={20}
+              onChange={(e) => setCodeInput(e.target.value.replace(/[^a-z0-9]/gi, ""))}
+            />
+            <button type="submit" className="btn" disabled={!codeInput.trim()}>
+              Apply
+            </button>
+            {code && <span className="pill pill-good">{code} applied</span>}
+          </form>
+        )}
 
-      {quote && items.length > 0 && (
-        <ul className="pay-lines" aria-live="polite">
-          <li>
-            <span>Tickets</span>
-            <span>{formatPaise(quote.subtotal_paise)}</span>
-          </li>
-          {quote.discount_paise > 0 && (
+        {quote && items.length > 0 && (
+          <ul className="pay-lines" aria-live="polite">
             <li>
-              <span>Discount</span>
-              <span>− {formatPaise(quote.discount_paise, { zeroAsFree: false })}</span>
+              <span>Tickets</span>
+              <span>{formatPaise(quote.subtotal_paise)}</span>
             </li>
-          )}
-          {quote.fee_paise > 0 && (
-            <li className="muted">
-              <span>Booking fee (4%)</span>
-              <span>{formatPaise(quote.fee_paise, { zeroAsFree: false })}</span>
+            {quote.discount_paise > 0 && (
+              <li>
+                <span>Discount</span>
+                <span>− {formatPaise(quote.discount_paise, { zeroAsFree: false })}</span>
+              </li>
+            )}
+            {quote.fee_paise > 0 && (
+              <li className="muted">
+                <span>Booking fee (4%)</span>
+                <span>{formatPaise(quote.fee_paise, { zeroAsFree: false })}</span>
+              </li>
+            )}
+            <li className="pay-total">
+              <span>Total</span>
+              <span>{formatPaise(quote.total_paise)}</span>
             </li>
-          )}
-          <li className="pay-total">
-            <span>Total</span>
-            <span>{formatPaise(quote.total_paise)}</span>
-          </li>
-        </ul>
-      )}
+          </ul>
+        )}
 
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
 
-      <button type="button" className="btn primary block" disabled={busy || items.length === 0 || !quote || (event.womenOnly && !womanOk)} onClick={submit}>
-        {busy ? "Holding your seats…" : free ? "RSVP" : quote ? `Continue to pay ${formatPaise(quote.total_paise, { zeroAsFree: false })}` : "Pick your tickets"}
-      </button>
-      {!free && <p className="hint" style={{ margin: 0, textAlign: "center" }}>We hold your seats for 10 minutes while you pay.</p>}
+        <button type="button" className="btn primary block" disabled={busy || items.length === 0 || !quote || (event.womenOnly && !womanOk)} onClick={submit}>
+          {busy ? "Holding your seats…" : free ? "RSVP" : quote ? `Continue to pay ${formatPaise(quote.total_paise, { zeroAsFree: false })}` : "Pick your tickets"}
+        </button>
+        {!free && <p className="hint" style={{ margin: 0, textAlign: "center" }}>We hold your seats for 10 minutes while you pay.</p>}
+        </>
+      )}
     </div>
   );
 }

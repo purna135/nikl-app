@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityButton } from '@/components/activity';
 import { CaughtUp, PostCard, StoriesRow, SuggestedClubs } from '@/components/feed';
 import { ContentMenu, useContentMenu } from '@/components/safety';
 import { Sheet, SheetRow, SheetTitle } from '@/components/sheet';
 import { IconButton } from '@/components/social';
 import { EmptyState, Wordmark } from '@/components/ui';
+import { useUnreadActivity } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
 import { useHomeFeed, type FeedPost, type HomeData } from '@/lib/feed';
 import { useHidden } from '@/lib/safety';
@@ -37,6 +39,7 @@ export default function HomeScreen() {
   const { seen } = useStoryState();
   const [creating, setCreating] = useState(false);
   const menu = useContentMenu();
+  const unread = useUnreadActivity();
 
   const openCreate = () => {
     if (authLoading) return;
@@ -53,6 +56,7 @@ export default function HomeScreen() {
       <Wordmark />
       <View style={styles.grow} />
       {connected && <IconButton icon="plus" label="Create" hint="Make a post or share your plans" onPress={openCreate} />}
+      {connected && <ActivityButton unread={unread} />}
     </View>
   );
 

@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatCountdown, formatEventWhen, formatPaise, stepQuantity, tierAvailability, type TierAvailability } from '@nikl/utils';
 import { Button, EmptyState, T } from '@/components/ui';
+import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
 import { useAuth } from '@/lib/auth';
 import {
   BookingError,
@@ -21,6 +22,8 @@ import {
 import { upcomingDates, useEventDetail, type EventDate, type EventDetail } from '@/lib/event-detail';
 import { invalidate, useFocusData } from '@/lib/focus-data';
 import { showFlash } from '@/lib/flash';
+import { askForPushAfterBooking } from '@/lib/push';
+import { isFull, spotOffered, useWaitlistStatuses } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 type Tier = EventDate['ticket_tiers'][number];
@@ -31,14 +34,17 @@ function close() {
 }
 
 function goToTickets() {
-  invalidate('bookings:');
+  invalidate('bookings:', 'waitlist:');
   router.navigate('/tickets');
 }
 
-/** Pick a date and tickets, see the price, then RSVP (free) or pay on the website (paid). */
+/**
+ * Pick a date and tickets, see the price, then RSVP (free) or pay on the website (paid). A full date
+ * offers its waitlist instead. `date` (optional) picks a date to start on, e.g. one with a spot for you.
+ */
 export default function BookScreen() {
   const t = useNiklTheme();
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, date: startDate } = useLocalSearchParams<{ slug: string; date?: string }>();
   const { status, event, loadedAt, retry } = useEventDetail(slug);
   const { loading: authLoading, session } = useAuth();
 
@@ -48,7 +54,7 @@ export default function BookScreen() {
       <EmptyState emoji="🎟️" title="Log in to book" body="Your tickets are saved to your account." action={{ label: 'Log in', onPress: () => router.push('/login') }} />
     );
   } else if (status === 'ready' && event && loadedAt && session) {
-    body = <Booking event={event} now={loadedAt} userId={session.user.id} />;
+    body = <Booking event={event} now={loadedAt} userId={session.user.id} startDate={startDate ?? null} />;
   } else if (status === 'loading' || authLoading) {
     body = <ActivityIndicator color={t.muted} accessibilityLabel="Loading" style={{ marginTop: space.xl }} />;
   } else {
@@ -81,10 +87,10 @@ export default function BookScreen() {
   );
 }
 
-function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId: string }) {
+function Booking({ event, now, userId, startDate }: { event: EventDetail; now: Date; userId: string; startDate: string | null }) {
   const t = useNiklTheme();
   const dates = useMemo(() => upcomingDates(event, now), [event, now]);
-  const [dateId, setDateId] = useState(dates[0]?.id ?? null);
+  const [dateId, setDateId] = useState(dates.find((d) => d.id === startDate)?.id ?? dates[0]?.id ?? null);
   const date = dates.find((d) => d.id === dateId) ?? dates[0] ?? null;
   const [qty, setQty] = useState<Record<string, number>>({});
   const [promoText, setPromoText] = useState('');
@@ -103,6 +109,11 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
   const liveHold = bookings.data?.find(
     (b) => b.event_id === event.id && b.pay_token && b.hold_expires_at && new Date(b.hold_expires_at).getTime() > clock.getTime(),
   );
+
+  // A full date offers its waitlist; a spot offered to you from it is shown at the top.
+  const waitlist = useWaitlistStatuses(dates.filter((d) => d.ticket_tiers.length > 0).map((d) => d.id));
+  const status = date ? waitlist.data?.[date.id] : undefined;
+  const dateFull = date ? isFull(date, status, clock) : false;
 
   const tiers = date?.ticket_tiers ?? [];
   const items: Selection = tiers.filter((tier) => (qty[tier.id] ?? 0) > 0).map((tier) => ({ tier_id: tier.id, qty: qty[tier.id] }));
@@ -151,6 +162,7 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
     if (b && b.tickets.length > 0) {
       showFlash('Paid. You’re going! 🎉');
       goToTickets();
+      void askForPushAfterBooking();
     } else if (b?.pay_token) {
       setError('Payment isn’t finished yet. Your tickets stay on hold for a few minutes, so you can finish paying.');
     } else if (!b) {
@@ -192,8 +204,9 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
     try {
       const hold = await holdBooking(date.id, items, promo, attempt.current.key, womenOnly && womanOk);
       if (hold.status === 'confirmed') {
-        invalidate('bookings:');
+        invalidate('bookings:', 'waitlist:');
         setGoing(true);
+        void askForPushAfterBooking();
         return;
       }
       await openPayPage(hold.pay_token ?? '');
@@ -222,6 +235,7 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
   return (
     <>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {spotOffered(status) && <SpotOpenedNote />}
         {liveHold && (
           <View style={[styles.card, { borderColor: t.accent, backgroundColor: t.surface }]}>
             <T style={{ fontWeight: '700' }}>You have tickets on hold</T>
@@ -277,7 +291,7 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
           </T>
           {tiers.length === 0 && <T variant="muted">No tickets needed for this one. Just turn up!</T>}
           {tiers.map((tier) => (
-            <TierRow key={tier.id} tier={tier} qty={qty[tier.id] ?? 0} avail={tierAvailability(tier, clock)} full={count >= 10} onStep={step} />
+            <TierRow key={tier.id} tier={tier} qty={qty[tier.id] ?? 0} avail={tierAvailability(tier, clock)} full={count >= 10 || dateFull} onStep={step} />
           ))}
           {count >= 10 && <T variant="small">Up to 10 tickets per booking.</T>}
         </View>
@@ -333,7 +347,11 @@ function Booking({ event, now, userId }: { event: EventDetail; now: Date; userId
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={[styles.footer, { backgroundColor: t.app, borderTopColor: t.hair }]}>
-        <Button label={mainLabel} onPress={book} busy={busy} disabled={count === 0 || Boolean(quote.error) || quote.loading || (womenOnly && !womanOk)} />
+        {dateFull && status ? (
+          <WaitlistBox occurrenceId={date.id} status={status} onChanged={waitlist.refresh} />
+        ) : (
+          <Button label={mainLabel} onPress={book} busy={busy} disabled={count === 0 || Boolean(quote.error) || quote.loading || (womenOnly && !womanOk)} />
+        )}
       </SafeAreaView>
     </>
   );

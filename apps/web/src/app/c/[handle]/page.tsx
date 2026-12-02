@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return { title: "Club not found" };
   const { club } = data;
   const description = club.bio ?? `${club.kind ?? "Club"} in ${club.area ?? "Bhubaneswar"} on Nikl.`;
-  return { title: `${club.name} (@${club.handle})`, description, openGraph: { title: club.name, description } };
+  return { title: `${club.name} (@${club.handle})`, description, openGraph: { title: club.name, description }, twitter: { card: "summary_large_image" } };
 }
 
 export default function ClubPage({ params }: Props) {

@@ -75,10 +75,12 @@ async function Guests({ params, searchParams }: Props) {
     .maybeSingle();
   if (!occ?.events) notFound();
 
-  const [{ data: rows, error: listError }, { data: membership }] = await Promise.all([
+  const [{ data: rows, error: listError }, { data: membership }, { data: wait }] = await Promise.all([
     supabase.rpc("guest_list", { p_occurrence_id: occurrenceId }),
     supabase.from("club_members").select("role").eq("club_id", occ.events.club_id).eq("user_id", user.id).eq("status", "active").maybeSingle(),
+    supabase.rpc("waitlist_status", { p_occurrence_id: occurrenceId }),
   ]);
+  const waiting = wait?.[0]?.waiting ?? 0;
   const back = (
     <Link href={`/organizer/events/${id}`} className="back-link">
       ← {occ.events.title}
@@ -122,6 +124,7 @@ async function Guests({ params, searchParams }: Props) {
         </div>
         <p className="muted small" style={{ margin: 0 }}>
           {live.length} ticket{live.length === 1 ? "" : "s"} · {people(live)} {people(live) === 1 ? "person" : "people"} · {people(used)} checked in
+          {waiting > 0 ? ` · ${waiting} on the waitlist` : ""}
         </p>
         {error && (
           <p className="notice notice-bad" role="alert">

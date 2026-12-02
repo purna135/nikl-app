@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "cancel_reason": string | null,"cancelled_at": string | null,"confirmed_at": string | null,"created_at": string,"discount_paise": number,"fee_paise": number,"going_solo": boolean,"hold_expires_at": string | null,"id": string,"idempotency_key": string,"occurrence_id": string,"pay_token": string | null,"promo_code_id": string | null,"squad_id": string | null,"status": Database["public"]['Enums']["booking_status"],"subtotal_paise": number,"total_paise": number,"updated_at": string,"user_id": string,"women_only_declared": boolean
+                    "cancel_reason": string | null,"cancelled_at": string | null,"confirmed_at": string | null,"created_at": string,"discount_paise": number,"fee_paise": number,"going_solo": boolean,"hold_expires_at": string | null,"id": string,"idempotency_key": string,"occurrence_id": string,"pay_token": string | null,"promo_code_id": string | null,"reminded_day_at": string | null,"reminded_soon_at": string | null,"squad_id": string | null,"status": Database["public"]['Enums']["booking_status"],"subtotal_paise": number,"total_paise": number,"updated_at": string,"user_id": string,"women_only_declared": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key": string,"occurrence_id": string,"pay_token"?: string | null,"promo_code_id"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id": string,"women_only_declared"?: boolean
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key": string,"occurrence_id": string,"pay_token"?: string | null,"promo_code_id"?: string | null,"reminded_day_at"?: string | null,"reminded_soon_at"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id": string,"women_only_declared"?: boolean
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"occurrence_id"?: string,"pay_token"?: string | null,"promo_code_id"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id"?: string,"women_only_declared"?: boolean
+                    "cancel_reason"?: string | null,"cancelled_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"discount_paise"?: number,"fee_paise"?: number,"going_solo"?: boolean,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"occurrence_id"?: string,"pay_token"?: string | null,"promo_code_id"?: string | null,"reminded_day_at"?: string | null,"reminded_soon_at"?: string | null,"squad_id"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"subtotal_paise"?: number,"total_paise"?: number,"updated_at"?: string,"user_id"?: string,"women_only_declared"?: boolean
                   }
                   Relationships: [
                     {
@@ -327,14 +327,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "actor_id": string | null,"actor_type": Database["public"]['Enums']["author_type"] | null,"created_at": string,"data": NonNullable<Json>,"id": string,"push_sent_at": string | null,"read_at": string | null,"target_id": string | null,"target_type": string | null,"type": string,"user_id": string
+                    "actor_id": string | null,"actor_type": Database["public"]['Enums']["author_type"] | null,"created_at": string,"data": NonNullable<Json>,"id": string,"push_after": string | null,"push_attempts": number,"push_claimed_at": string | null,"push_error": string | null,"push_sent_at": string | null,"read_at": string | null,"target_id": string | null,"target_type": string | null,"type": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"actor_type"?: Database["public"]['Enums']["author_type"] | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"push_sent_at"?: string | null,"read_at"?: string | null,"target_id"?: string | null,"target_type"?: string | null,"type": string,"user_id": string
+                    "actor_id"?: string | null,"actor_type"?: Database["public"]['Enums']["author_type"] | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"push_after"?: string | null,"push_attempts"?: number,"push_claimed_at"?: string | null,"push_error"?: string | null,"push_sent_at"?: string | null,"read_at"?: string | null,"target_id"?: string | null,"target_type"?: string | null,"type": string,"user_id": string
                   }
                   Update: {
-                    "actor_id"?: string | null,"actor_type"?: Database["public"]['Enums']["author_type"] | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"push_sent_at"?: string | null,"read_at"?: string | null,"target_id"?: string | null,"target_type"?: string | null,"type"?: string,"user_id"?: string
+                    "actor_id"?: string | null,"actor_type"?: Database["public"]['Enums']["author_type"] | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"push_after"?: string | null,"push_attempts"?: number,"push_claimed_at"?: string | null,"push_error"?: string | null,"push_sent_at"?: string | null,"read_at"?: string | null,"target_id"?: string | null,"target_type"?: string | null,"type"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -533,14 +533,14 @@ isOneToOne: false
                   ]
                 },"profiles_private": {
                   Row: {
-                    "created_at": string,"dob_year": number | null,"id": string,"phone": string | null,"updated_at": string
+                    "created_at": string,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"share_going": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"dob_year"?: number | null,"id": string,"phone"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"dob_year"?: number | null,"id"?: string,"phone"?: string | null,"updated_at"?: string
+                    "created_at"?: string,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -580,6 +580,26 @@ isOneToOne: false
       columns: ["event_id"]
 isOneToOne: false
       referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"push_tokens": {
+                  Row: {
+                    "created_at": string,"platform": string,"token": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"platform": string,"token": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_tokens_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -860,6 +880,9 @@ isOneToOne: false
 "are_friends":
 { Args: { "a": string,"b": string }; Returns: boolean
                            },
+"auto_stories":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "blocked_with_me":
 { Args: { "other": string }; Returns: boolean
                            },
@@ -900,10 +923,18 @@ isOneToOne: false
 "claim_payment_event":
 { Args: { "p_event_id": string,"p_event_type": string }; Returns: boolean
                            },
+"claim_pushes":
+{ Args: { "p_limit"?: number }; Returns: {
+              "badge": number,"body": string,"notification_id": string,"path": string,"title": string,"tokens": (string)[]
+            }[]
+                           },
 "claim_refunds":
 { Args: { "p_limit"?: number }; Returns: {
               "amount_paise": number,"provider": string,"provider_payment_id": string,"refund_id": string
             }[]
+                           },
+"cleanup_old":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "club_is_live":
 { Args: { "club": string }; Returns: boolean
@@ -954,6 +985,9 @@ isOneToOne: false
 "following_count":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"free_spots":
+{ Args: { "p_occurrence_id": string }; Returns: number
+                           },
 "guest_list":
 { Args: { "p_occurrence_id": string }; Returns: {
               "admits": number,"booked_at": string,"booking_id": string,"booking_status": string,"checked_in_at": string,"checked_in_by_name": string,"guest_id": string,"guest_name": string,"guest_username": string,"ticket_code": string,"ticket_id": string,"ticket_status": string,"tier_name": string,"total_paise": number
@@ -996,8 +1030,23 @@ isOneToOne: false
 "is_valid_category":
 { Args: { "c": string }; Returns: boolean
                            },
+"ist_when":
+{ Args: { "t": string }; Returns: string
+                           },
+"join_waitlist":
+{ Args: { "p_occurrence_id": string }; Returns: number
+                           },
+"kick_push":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"leave_waitlist":
+{ Args: { "p_occurrence_id": string }; Returns: undefined
+                           },
 "like_count":
 { Args: { "p_post_id": string }; Returns: number
+                           },
+"mark_activity_read":
+{ Args: { "p_ids"?: (string)[] }; Returns: undefined
                            },
 "mark_stories_seen":
 { Args: { "p_story_ids": (string)[] }; Returns: undefined
@@ -1013,6 +1062,11 @@ isOneToOne: false
               "author_handle": string,"author_id": string,"author_name": string,"author_type": string,"caption": string,"created_at": string,"event_title": string,"media_paths": (string)[],"reasons": (string)[],"report_count": number,"status": string,"target_id": string,"target_type": string
             }[]
                            },
+"my_activity":
+{ Args: { "p_before"?: string,"p_limit"?: number }; Returns: {
+              "actor_avatar": string,"actor_category": string,"actor_handle": string,"actor_id": string,"actor_name": string,"actor_type": string,"body": string,"created_at": string,"i_follow_actor": boolean,"id": string,"image_url": string,"is_read": boolean,"path": string,"title": string,"type": string
+            }[]
+                           },
 "my_bookings":
 { Args: Record<PropertyKey, never>; Returns: {
               "area": string,"booking_id": string,"cancel_reason": string,"category": string,"club_name": string,"created_at": string,"ends_at": string,"event_id": string,"event_slug": string,"event_title": string,"hold_expires_at": string,"items": Json,"occurrence_id": string,"occurrence_status": string,"pay_token": string,"poster_url": string,"refund_paise": number,"refund_status": string,"starts_at": string,"status": string,"tickets": Json,"total_paise": number,"venue_name": string
@@ -1023,8 +1077,29 @@ isOneToOne: false
               "checked_in_count": number,"club_id": string,"club_name": string,"ends_at": string,"event_id": string,"event_title": string,"occurrence_id": string,"role": string,"starts_at": string,"ticket_count": number,"venue_name": string
             }[]
                            },
+"my_notification_settings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "prefs": Json,"share_going": boolean
+            }[]
+                           },
+"my_waitlist":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "category": string,"club_name": string,"event_slug": string,"event_title": string,"free": number,"my_position": number,"occurrence_id": string,"offered_at": string,"poster_url": string,"starts_at": string
+            }[]
+                           },
+"notification_text":
+{ Args: { "p_actor_id": string,"p_actor_type": Database["public"]['Enums']["author_type"],"p_data": Json,"p_target_id": string,"p_target_type": string,"p_type": string }; Returns: {
+              "body": string,"path": string,"title": string
+            }[]
+                           },
 "occurrence_visible":
 { Args: { "occ": string }; Returns: boolean
+                           },
+"offer_waitlist":
+{ Args: { "p_occurrence_id": string }; Returns: number
+                           },
+"offer_waitlists":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "open_order_for":
 { Args: { "p_token": string }; Returns: string
@@ -1045,6 +1120,9 @@ isOneToOne: false
               "discount_paise": number,"fee_paise": number,"promo_code_id": string,"seats": number,"subtotal_paise": number,"tickets": number,"total_paise": number
             }[]
                            },
+"push_result":
+{ Args: { "p_dead_tokens"?: (string)[],"p_error"?: string,"p_notification_id": string,"p_ok": boolean }; Returns: undefined
+                           },
 "quote_booking":
 { Args: { "p_items": Json,"p_occurrence_id": string,"p_promo_code"?: string }; Returns: {
               "discount_paise": number,"fee_paise": number,"subtotal_paise": number,"total_paise": number
@@ -1055,6 +1133,9 @@ isOneToOne: false
                            },
 "refund_result":
 { Args: { "p_error"?: string,"p_provider_payment_id"?: string,"p_provider_refund_id": string,"p_refund_id": string,"p_status": string }; Returns: string
+                           },
+"register_push_token":
+{ Args: { "p_platform": string,"p_token": string }; Returns: undefined
                            },
 "release_booking":
 { Args: { "p_booking_id": string,"p_status": Database["public"]['Enums']["booking_status"] }; Returns: undefined
@@ -1101,6 +1182,15 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"run_scheduled":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"rupees":
+{ Args: { "p": number }; Returns: string
+                           },
+"send_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "set_block":
 { Args: { "p_on": boolean,"p_user_id": string }; Returns: undefined
                            },
@@ -1118,6 +1208,9 @@ isOneToOne: false
                            },
 "set_moderation_mode":
 { Args: { "p_mode": string }; Returns: undefined
+                           },
+"set_notification_settings":
+{ Args: { "p_prefs": Json,"p_share_going"?: boolean }; Returns: undefined
                            },
 "set_save":
 { Args: { "p_event_id": string,"p_on": boolean }; Returns: undefined
@@ -1143,6 +1236,12 @@ isOneToOne: false
 "undo_check_in":
 { Args: { "p_ticket_id": string }; Returns: undefined
                            },
+"unread_activity_count":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"unregister_push_token":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
 "user_profile":
 { Args: { "p_username": string }; Returns: {
               "area": string,"avatar_url": string,"bio": string,"blocked_by_me": boolean,"followers": number,"following": number,"follows_me": boolean,"i_follow": boolean,"is_me": boolean,"name": string,"user_id": string,"username": string
@@ -1153,6 +1252,11 @@ isOneToOne: false
                            },
 "void_booking":
 { Args: { "p_booking_id": string,"p_reason": string }; Returns: string
+                           },
+"waitlist_status":
+{ Args: { "p_occurrence_id": string }; Returns: {
+              "free": number,"my_position": number,"offered_at": string,"waiting": number
+            }[]
                            }
           }
           Enums: {

@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { categoryById, formatEventWhen, formatIndianPhone } from '@nikl/utils';
@@ -11,9 +11,10 @@ import { useExploreEvents } from '@/lib/explore';
 import { useFocusData } from '@/lib/focus-data';
 import { usePersonProfile } from '@/lib/people';
 import { isProfileComplete, useMyProfile, type MyProfile } from '@/lib/profile';
+import { logOut } from '@/lib/push';
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
-import { supabase, supabaseConfigured } from '@/lib/supabase';
+import { supabaseConfigured } from '@/lib/supabase';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 export default function ProfileScreen() {
@@ -69,7 +70,7 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
         <T variant="title">You</T>
         <EmptyState emoji="✍️" title="Finish setting up" body="Add your name, a username and what you're into, so we can show you plans you'll like." />
         <Button label="Set up my profile" onPress={() => router.push('/profile-setup')} />
-        <Button label="Log out" kind="secondary" onPress={() => supabase?.auth.signOut()} />
+        <LogOutButton />
       </Screen>
     );
   }
@@ -99,8 +100,51 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
       {profile?.username ? <MyProfileAndPosts profile={profile} username={profile.username} details={details} /> : null}
       <SavedEvents />
       <T variant="muted">Your plans, memories and City Passport will live here.</T>
-      <Button label="Log out" kind="secondary" onPress={() => supabase?.auth.signOut()} />
+      <SettingsRow
+        emoji="🔔"
+        title="Notifications"
+        sub="Reminders, friends going, new events"
+        hint="Opens your notification settings"
+        onPress={() => router.push('/settings/notifications')}
+      />
+      <LogOutButton />
     </Screen>
+  );
+}
+
+/** Logs out (this phone's push notifications stop first). */
+function LogOutButton() {
+  const [busy, setBusy] = useState(false);
+  const press = async () => {
+    setBusy(true);
+    try {
+      await logOut();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <Button label="Log out" kind="secondary" onPress={press} busy={busy} />;
+}
+
+/** A row that opens a settings screen. */
+function SettingsRow({ emoji, title, sub, hint, onPress }: { emoji: string; title: string; sub: string; hint: string; onPress: () => void }) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${sub}`}
+      accessibilityHint={hint}
+      style={({ pressed }) => [styles.doorRow, { backgroundColor: t.surface2, opacity: pressed ? 0.85 : 1 }]}>
+      <Text style={styles.doorEmoji}>{emoji}</Text>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T style={{ fontWeight: '700' }}>{title}</T>
+        <T variant="small" numberOfLines={1}>
+          {sub}
+        </T>
+      </View>
+      <Text style={[styles.chevron, { color: t.muted }]}>›</Text>
+    </Pressable>
   );
 }
 

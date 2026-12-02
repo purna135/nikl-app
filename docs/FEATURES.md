@@ -1,7 +1,7 @@
 # Nikl: what works today
 
 > A plain-English tour of every feature that exists right now: what it does, where to find it and who can use it.
-> Checked against the code at the end of **week 7 (29 Nov 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
+> Checked against the code at the end of **week 8 (2 Dec 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
 > This guide is updated with every chunk of work, before it is committed (see DEVELOPING.md, "Team routine").
 
 ## What Nikl is
@@ -31,12 +31,12 @@ Four tabs along the bottom:
 
 | Tab | What's there |
 |---|---|
-| **Home** | Stories (with **Your plans** first), the feed of club posts and posts from people you follow, "Clubs you might like". A **+** button at the top makes a post or shares your plans. |
+| **Home** | Stories (with **Your plans** first), the feed of club posts and posts from people you follow, "Clubs you might like". A **+** button at the top makes a post or shares your plans; the **heart** opens Activity (with a count of new items). |
 | **Explore** | Everything on in the next 60 days, on a map or as a list, with filters and search. |
-| **Tickets** | Your bookings: **In progress** (unpaid, with a countdown), **Upcoming** with QR codes, **Cancelled and refunded**, and **Past**. |
-| **You** | Log in, your profile with your counts, your posts, your Saved events, **Door check-in** (only for club teams and door staff), log out. |
+| **Tickets** | Your bookings: **In progress** (unpaid, with a countdown), **Upcoming** with QR codes, **Waitlist**, **Refunds and cancellations**, and **Past**. |
+| **You** | Log in, your profile with your counts, your posts, your Saved events, **Door check-in** (only for club teams and door staff), **Notifications** (settings), log out. |
 
-Other screens open on top of the tabs: **Log in**, **Set up your profile**, an **event** screen, **Book** (pick tickets), a **club** profile, a **person's** profile, a single **post**, the full-screen **story viewer**, the two composers, **New post** and **Share your plans**, and for club teams the **Door check-in** list and scanner.
+Other screens open on top of the tabs: **Log in**, **Set up your profile**, an **event** screen, **Book** (pick tickets), a **club** profile, a **person's** profile, a single **post**, the full-screen **story viewer**, the two composers, **New post** and **Share your plans**, **Activity**, **Notification settings**, and for club teams the **Door check-in** list and scanner.
 
 While the app is being built, there are two ways to run it on a phone:
 
@@ -212,6 +212,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 - **Blocks are private**, and so are **saves**, your phone number and your birth year.
 - **People's stories** go to their followers only. **Friends-only posts** go to friends only.
 - **Guest lists** are seen only by the club's team and door staff. Door staff don't see what people paid.
+- **Friends going** (decision P34): when you book a public event, your friends (people who follow each other) are told, unless you switch off **Let friends see when I'm going** in the app's notification settings. Nobody else sees your bookings.
 
 ### 14. Report, block and delete (app)
 
@@ -395,6 +396,52 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **Who:** Nikl admin.
 - **Today:** Tried in the browser (a pretend refund, sent and shown as Refunded).
 
+### 33. Activity (app)
+
+- **What it does** (decision P33): the heart at the top of Home opens **Activity**, with a dot or count for anything new. It lists, newest first (Today, This week, Earlier):
+  - new followers (with **Follow back**) and likes (gathered per post: "Asha and 3 others liked your post");
+  - new events from clubs you follow, and friends going to events;
+  - reminders, a waitlist spot opening, a paid booking confirmed, refunds and cancelled events;
+  - Nikl's checks of your posts, and being added to a club's team.
+- Tapping an item opens the event, person, post or your tickets. Opening Activity marks everything as read. It keeps 90 days.
+- **Who:** Logged in.
+- **Today:** Built, not yet tested on a phone. The messages themselves are covered by the automatic tests.
+
+### 34. Push notifications and settings (app)
+
+- **What it does:** most Activity items also arrive as a notification on your phone, with rules (P33):
+  - **Quiet hours, 10 PM to 8 AM:** held until 8 AM, except "starting soon", a waitlist spot and a cancelled event.
+  - At most 3 "friends going" notifications a day; a club's new events reach your phone at most twice a week (P10).
+- **Settings:** You → **Notifications**. Switch off reminders, friends going, new events, follows or likes (ticket, refund and safety messages stay on), and **Let friends see when I'm going**.
+- **Who:** Logged in, on the Nikl app build. **Expo Go can't receive push notifications**; Activity still works there.
+- **Today:** The sending side is tested on a computer (it prints the notification instead of sending it). **Real notifications on a phone need Firebase** ([NEXT_STEPS.md](../NEXT_STEPS.md) 1.8) and a new test build.
+
+### 35. Reminders
+
+- **What it does** (P35): for every date you booked, a reminder the day before ("Tomorrow: Indie Night · 8:30 PM at Skyline Terrace") and about 2 hours before ("Starting soon … Have your QR code ready"). Not if you booked just before.
+- **Today:** Covered by the automatic tests; shows in Activity. Phone notifications need 1.8.
+
+### 36. Waitlist
+
+- **What it does** (P36): when a date is full, **Book** becomes **Join the waitlist** and you see your place ("You're #3 on the waitlist") and how many are waiting. When spots open (a hold runs out, a refund, a cancelled RSVP, more capacity), the next people in line are told, as many as there are spots. Booking is then first come, first served; an offer counts for 2 hours, then the next person is told. Booking takes you off the list; **Leave** any time.
+- **Where:** Website booking page; in the app on the event and Book screens and in Tickets (**Waitlist**). Organizers see "12 on the waitlist" on the guest list.
+- **Today:** Website: tried in the browser (join, your place, a freed spot telling the first in line). App: built, not yet tested on a phone.
+
+### 37. More automatic stories
+
+- **What it does** (P37): besides "New" when an event is published, clubs automatically get a **"Today"** story on the day of a date (from 8 AM) and a **"Last few spots"** story when a date in the next week is nearly full (at most a tenth, or 3, spots left).
+- **Today:** Covered by the automatic tests ("Last few spots").
+
+### 38. Link previews
+
+- **What it does** (T35): links to event and club pages show a wide preview card in WhatsApp, Instagram and other apps: the poster (or a soft category tile), title, next date, place and club, and the Nikl name.
+- **Today:** Tried on a computer (the image renders). Emoji in titles show as empty boxes in the card for now.
+
+### 39. Links that open the app
+
+- **What it does** (T34): tapping a notification opens the right screen in the app. Website-style links (`/e/<event>`, `/c/<club>`) also open the matching app screen. Links shared on WhatsApp will open the app directly once Nikl's domain is bought (NEXT_STEPS 2.5).
+- **Today:** Built, not yet tested on a phone.
+
 ## Try it yourself
 
 The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, log in with **98765 43210** or **99999 99999** and the code **123456**. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
@@ -405,9 +452,8 @@ From the timeline in [DEV_PLAN.md](../DEV_PLAN.md) §7:
 
 | When (planned) | What |
 |---|---|
-| Week 7 (left over) | A waitlist for full events. Payouts through Razorpay Route (needs the company's live Razorpay account and each club's payout account). |
-| Week 8 | Notifications and an Activity screen (where approval and removal messages will show), reminders, links that open the app. "Today" and "Last few spots" automatic stories. |
-| Week 9 | Refunds and featured events for Nikl admins. Analytics. Profile page and City Passport basics. |
+| Waiting on the founder | Payouts through Razorpay Route (the company's live Razorpay account and each club's payout account); real push notifications (Firebase, NEXT_STEPS 1.8); "open in the app" links from WhatsApp (the domain). |
+| Week 9 | Featured events for Nikl admins. Analytics. Profile page (photo, bio, followers) and City Passport basics. |
 | Weeks 10 to 12 | Testing on cheap Android phones, a closed beta, then the Play Store and website launch. |
 | Weeks 13 to 15 | The iPhone app. |
 | After launch | Squads (group chat, everyone pays their own share), comments, Moments (short videos), memberships, reviews. |

@@ -425,3 +425,7 @@ enabled = true
 # login. The booking's random pay token and Razorpay's signatures prove each request instead.
 [functions.payments]
 verify_jwt = false
+
+# Called by the database's push timer with a shared secret (x-cron-secret), not a user login.
+[functions.push]
+verify_jwt = false

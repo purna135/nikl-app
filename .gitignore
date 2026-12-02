@@ -39,3 +39,7 @@ Thumbs.db
 coverage/
 .vscode/*
 !.vscode/extensions.json
+
+# Firebase config for push notifications (kept out of the public repo; given to EAS builds separately)
+apps/mobile/google-services.json
+apps/mobile/GoogleService-Info.plist

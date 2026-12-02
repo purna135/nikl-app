@@ -5,12 +5,14 @@ import { bookingSection, formatCountdown, formatEventTime, formatEventWhen, form
 import { PosterTile } from '@/components/event-card';
 import { TicketQr } from '@/components/ticket-qr';
 import { Button, EmptyState, Screen, T } from '@/components/ui';
+import { confirmLeaveWaitlist } from '@/components/waitlist';
 import { useAuth } from '@/lib/auth';
 import { BookingError, cancelHold, cancelRsvp, fetchWallet, openPayPage, useNow, type MyBooking, type Ticket, type Wallet } from '@/lib/booking';
 import { placeLabel } from '@/lib/explore';
 import { invalidate, useFocusData } from '@/lib/focus-data';
 import { showFlash } from '@/lib/flash';
 import { formatSavedAt } from '@/lib/offline';
+import { fetchMyWaitlist, type MyWaitlistEntry } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 function openEvent(slug: string) {
@@ -20,6 +22,7 @@ function openEvent(slug: string) {
 const itemsLabel = (b: MyBooking) => b.items.map((i) => `${i.qty} × ${i.name}`).join(', ');
 
 const NO_WALLET: Wallet = { bookings: [], savedAt: null };
+const NO_WAITLIST: MyWaitlistEntry[] = [];
 
 /** "Refund of ₹499 on its way (5–7 working days)", "Refunded ₹499" or "Refund delayed, we’re on it". */
 function refundLine(b: MyBooking): string | null {
@@ -42,13 +45,21 @@ function cancelledNotes(b: MyBooking): string[] {
   return [what, refundLine(b)].filter((line): line is string => Boolean(line));
 }
 
-/** Ticket wallet: unpaid holds, upcoming tickets with their QR codes, refunds and past events. */
+/** Ticket wallet: unpaid holds, upcoming tickets with their QR codes, waitlists, refunds and past events. */
 export default function TicketsScreen() {
   const t = useNiklTheme();
   const { loading: authLoading, session } = useAuth();
   const userId = session?.user.id ?? null;
   const load = useCallback(() => (userId ? fetchWallet(userId) : Promise.resolve(NO_WALLET)), [userId]);
   const wallet = useFocusData(userId ? `bookings:${userId}` : null, load);
+  const loadWaitlist = useCallback(() => (userId ? fetchMyWaitlist() : Promise.resolve(NO_WAITLIST)), [userId]);
+  const waitlist = useFocusData(userId ? `waitlist:${userId}:mine` : null, loadWaitlist);
+  const waiting = waitlist.data ?? NO_WAITLIST;
+  const { refresh: refreshWallet } = wallet;
+  const { refresh: refreshWaitlist } = waitlist;
+  const refresh = useCallback(async () => {
+    await Promise.all([refreshWallet(), refreshWaitlist()]);
+  }, [refreshWallet, refreshWaitlist]);
   const rows = wallet.data?.bookings ?? [];
   const savedAt = wallet.data?.savedAt ?? null;
   const now = useNow(rows.some((b) => b.pay_token));
@@ -75,10 +86,10 @@ export default function TicketsScreen() {
     sections[section].push(b);
   }
   sections.past.reverse();
-  const nothing = rows.length === 0;
+  const nothing = rows.length === 0 && waiting.length === 0;
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={wallet.refreshing} onRefresh={wallet.refresh} tintColor={t.muted} />}>
+    <Screen refreshControl={<RefreshControl refreshing={wallet.refreshing || waitlist.refreshing} onRefresh={refresh} tintColor={t.muted} />}>
       <T variant="title">Tickets</T>
       {savedAt && (
         <View style={[styles.notice, { backgroundColor: t.surface2 }]} accessibilityRole="alert">
@@ -119,6 +130,14 @@ export default function TicketsScreen() {
               </>
             )}
           </Section>
+          {waiting.length > 0 && (
+            <Section title="Waitlist">
+              {waiting.map((w) => (
+                <WaitlistCard key={w.occurrence_id} entry={w} onChange={waitlist.refresh} />
+              ))}
+              <T variant="small">When a spot opens up, the next people in line hear first. Booking is first come, first served.</T>
+            </Section>
+          )}
           {sections.other.length > 0 && (
             <Section title="Refunds and cancellations" quiet>
               {sections.other.map((b) => (
@@ -170,6 +189,54 @@ function EventLine({ booking: b }: { booking: MyBooking }) {
         <Text style={[styles.meta, { color: t.muted }]}>{b.club_name}</Text>
       </View>
     </Pressable>
+  );
+}
+
+/** A date you're waiting for: your place in line, or a spot that opened up for you. */
+function WaitlistCard({ entry: w, onChange }: { entry: MyWaitlistEntry; onChange: () => Promise<void> }) {
+  const t = useNiklTheme();
+  const [busy, setBusy] = useState(false);
+  const offered = Boolean(w.offered_at && w.free > 0);
+  const when = formatEventWhen(w.starts_at);
+
+  const leave = async () => {
+    setBusy(true);
+    if (await confirmLeaveWaitlist(w.occurrence_id)) await onChange();
+    setBusy(false);
+  };
+  const bookNow = () => router.push({ pathname: '/book/[slug]', params: { slug: w.event_slug, date: w.occurrence_id } });
+
+  return (
+    <View style={[styles.card, { borderColor: offered ? t.accent : t.hair, backgroundColor: t.surface }]}>
+      <Pressable
+        onPress={() => openEvent(w.event_slug)}
+        accessibilityRole="button"
+        accessibilityLabel={[w.event_title, when, w.club_name].join(', ')}
+        accessibilityHint="Opens the event"
+        style={({ pressed }) => [styles.eventLine, { opacity: pressed ? 0.8 : 1 }]}>
+        <PosterTile posterUrl={w.poster_url} category={w.category} recyclingKey={w.occurrence_id} style={styles.poster} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.when, { color: t.muted }]}>{when}</Text>
+          <Text style={[styles.title, { color: t.ink }]} numberOfLines={2}>
+            {w.event_title}
+          </Text>
+          <Text style={[styles.meta, { color: t.muted }]}>{w.club_name}</Text>
+        </View>
+      </Pressable>
+      <T style={{ fontWeight: '700' }} accessibilityLiveRegion="polite">
+        {offered ? 'A spot opened! Book now' : `#${w.my_position} in line`}
+      </T>
+      <View style={styles.buttons}>
+        <View style={{ flex: 1 }}>
+          <Button label="Leave" kind="secondary" onPress={leave} busy={busy} />
+        </View>
+        {offered && (
+          <View style={{ flex: 1.4 }}>
+            <Button label="Book now" onPress={bookNow} disabled={busy} />
+          </View>
+        )}
+      </View>
+    </View>
   );
 }
 

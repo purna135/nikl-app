@@ -6,10 +6,12 @@ import { PosterTile } from '@/components/event-card';
 import { openClub } from '@/components/feed';
 import { IconButton, VerifiedTick } from '@/components/social';
 import { Button, EmptyState, T } from '@/components/ui';
+import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
 import { useAuth } from '@/lib/auth';
 import { spotsLabel, upcomingDates, useEventDetail, type EventDate, type EventDetail } from '@/lib/event-detail';
 import { categoryLook } from '@/lib/explore';
 import { shareEvent, useSavedEventIds, useSocial } from '@/lib/social';
+import { isFull, spotOffered, useWaitlistStatuses, waitingLabel, type WaitlistStatus } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 function goBack() {
@@ -98,11 +100,20 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
   // Free events with free ticket types take an RSVP (a free booking); events without ticket types need nothing.
   const noTickets = dates.length > 0 && dates.every((d) => d.ticket_tiers.length === 0);
   const allFree = dates.every((d) => d.ticket_tiers.every((tier) => tier.price_paise === 0));
-  const book = () => {
+  const book = (dateId?: string) => {
     if (authLoading) return;
     if (!session) router.push('/login');
-    else router.push({ pathname: '/book/[slug]', params: { slug: event.slug } });
+    else router.push({ pathname: '/book/[slug]', params: dateId ? { slug: event.slug, date: dateId } : { slug: event.slug } });
   };
+
+  // Full dates get a waitlist instead of Book. With one date it's right here; with several, the
+  // Book screen picks the date.
+  const waitlist = useWaitlistStatuses(dates.filter((d) => d.ticket_tiers.length > 0).map((d) => d.id));
+  const statuses = waitlist.data ?? {};
+  const only = dates.length === 1 ? dates[0] : null;
+  const onlyStatus = only ? statuses[only.id] : undefined;
+  const allFull = dates.length > 0 && dates.every((d) => isFull(d, statuses[d.id], now));
+  const offered = dates.find((d) => spotOffered(statuses[d.id]));
 
   const openMaps = () => {
     if (!venue || venue.lat == null || venue.lng == null) return;
@@ -156,7 +167,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
           {dates.length === 0 ? (
             <T variant="muted">No upcoming dates right now. Check back later.</T>
           ) : (
-            dates.map((d) => <DateCard key={d.id} date={d} />)
+            dates.map((d) => <DateCard key={d.id} date={d} status={statuses[d.id]} full={isFull(d, statuses[d.id], now)} />)
           )}
         </View>
 
@@ -189,23 +200,45 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
           <T variant="muted" style={styles.footerNote}>
             Free entry. No booking needed, just turn up.
           </T>
+        ) : only && onlyStatus && allFull ? (
+          <WaitlistBox occurrenceId={only.id} status={onlyStatus} onChanged={waitlist.refresh} />
+        ) : allFull ? (
+          <Button label="Join the waitlist" onPress={() => book()} />
         ) : (
-          <Button label={allFree ? 'RSVP' : 'Book'} onPress={book} />
+          <View style={styles.footerStack}>
+            {offered && <SpotOpenedNote />}
+            <Button label={allFree ? 'RSVP' : 'Book'} onPress={() => book(offered?.id)} />
+          </View>
         )}
       </SafeAreaView>
     </>
   );
 }
 
-function DateCard({ date }: { date: EventDate }) {
+/** Your place on a date's waitlist, how many are waiting, or that a spot opened up for you. */
+function waitlistLine(status: WaitlistStatus | undefined, full: boolean): string | null {
+  if (!status) return null;
+  if (spotOffered(status)) return 'A spot opened up. Book it now';
+  if (!full) return null;
+  if (status.my_position !== null) return `You’re #${status.my_position} on the waitlist`;
+  return waitingLabel(status.waiting);
+}
+
+function DateCard({ date, status, full }: { date: EventDate; status: WaitlistStatus | undefined; full: boolean }) {
   const t = useNiklTheme();
-  const spots = spotsLabel(date.capacity, date.seats_taken);
+  const spots = full ? 'Full' : spotsLabel(date.capacity, date.seats_taken);
+  const line = waitlistLine(status, full);
   return (
     <View style={[styles.dateCard, { borderColor: t.hair, backgroundColor: t.surface }]}>
       <View style={styles.dateHead}>
         <T style={{ fontWeight: '700', flex: 1 }}>{formatEventWhen(date.starts_at)}</T>
         {spots && <T variant="small" style={{ color: spots === 'Full' ? t.warn : t.muted, fontWeight: '600' }}>{spots}</T>}
       </View>
+      {line && (
+        <T variant="small" style={{ color: t.ink, fontWeight: '600' }}>
+          {line}
+        </T>
+      )}
       {date.ticket_tiers.length === 0 ? (
         <T variant="muted">Free entry</T>
       ) : (
@@ -245,6 +278,7 @@ const styles = StyleSheet.create({
   tierRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   footerNote: { textAlign: 'center', paddingVertical: space.sm },
+  footerStack: { gap: space.sm },
   pad: { padding: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
 });

@@ -344,6 +344,16 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Not yet: story replies, "Join me", friend tags, private accounts / follow requests, "Today" and "Last few spots" automatic stories (need a scheduler), activity screen (week 8) | ⏳ |
 | Known: Expo Doctor flags a few Expo patch versions newer than our 2-week package age rule (e.g. expo 58.1.0, expo-crypto 58.0.9); update with `npx expo install --fix` once they're old enough | ⏳ |
 
+### Week 8 status (2 Dec 2026): Activity, push notifications, reminders, waitlist, link previews
+
+| Item | Status |
+|---|---|
+| Database: Activity texts and routes, push rules (settings, quiet hours, limits), push queue, follow / like / new-event / friends-going / booking-confirmed notifications, reminders, waitlist with offers, "Today" and "Last few spots" stories, pg_cron jobs | ✅ Migration `20261202000000`; 39 new database tests (211 in total) |
+| `push` server function (Expo push service; `log` mode locally) | ✅ Tested end to end on this computer (database → timer → function → "sent"). **Real pushes need Firebase (NEXT_STEPS 1.8) and a new test build** |
+| Web: waitlist on the booking page, waitlist size on the guest list, link preview images for events and clubs | ✅ Tried in the browser (join, place in line, a freed spot told to the first in line; preview images render) |
+| App: Activity (heart on Home), notification settings, push registration and taps (app builds only), links opening the right screen, waitlist on event, Book and Tickets | ✅ Typecheck, lint, Android bundle. **Not yet seen on a phone.** |
+| Not yet: "open in the app" links from WhatsApp (needs the domain), Thursday "Your weekend" picks, broadcasts by clubs (P1) | ⏳ |
+
 ### Week 7 status (29 Nov 2026): tickets, check-in, refunds and money
 
 | Item | Status |
