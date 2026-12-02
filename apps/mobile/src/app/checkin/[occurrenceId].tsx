@@ -21,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventTime, formatEventWhen, parseTicketScan } from '@nikl/utils';
 import { Button, EmptyState, T } from '@/components/ui';
+import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useNow } from '@/lib/booking';
 import {
@@ -217,6 +218,11 @@ function Door({ userId, occurrenceId }: { userId: string; occurrenceId: string }
       outcome = { kind: 'error', message: 'Something went wrong. Try again.' };
     }
     const next = describe(outcome);
+    track('ticket_scanned', {
+      result: outcome.kind === 'result' ? outcome.scan.result : outcome.kind,
+      offline: outcome.kind === 'result' ? outcome.offline : outcome.kind === 'no_list',
+      camera: source === 'camera',
+    });
     busyRef.current = false;
     setBusy(null);
     setCard(next);

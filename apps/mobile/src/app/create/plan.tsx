@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } fro
 import { ComposerFrame, ComposerGate, composerStyles, EventChoice, leaveComposer, Section } from '@/components/composer';
 import { StoryCard, type StoryEvent } from '@/components/story-card';
 import { Button } from '@/components/ui';
+import { track } from '@/lib/analytics';
 import { useExploreEvents, type ExploreEvent } from '@/lib/explore';
 import { invalidate } from '@/lib/focus-data';
 import { showFlash } from '@/lib/flash';
@@ -90,6 +91,7 @@ function PlanComposer({ userId, initialEvent }: { userId: string; initialEvent: 
     }
     const { data: made } = await client.from('stories').select('moderation_status').eq('id', storyId).maybeSingle();
     invalidate('home:');
+    track('story_shared', { event_id: chosen.event_id, with_photo: path !== null, with_note: Boolean(trimmed) });
     showFlash(
       made?.moderation_status === 'approved' || !reviewed
         ? 'Added to your plans. It’s up for 24 hours.'

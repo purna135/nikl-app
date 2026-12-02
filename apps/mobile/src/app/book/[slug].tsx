@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatCountdown, formatEventWhen, formatPaise, stepQuantity, tierAvailability, type TierAvailability } from '@nikl/utils';
 import { Button, EmptyState, T } from '@/components/ui';
 import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
+import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import {
   BookingError,
@@ -102,6 +103,12 @@ function Booking({ event, now, userId, startDate }: { event: EventDetail; now: D
   const womenOnly = Boolean(event.women_only);
   const attempt = useRef<{ sig: string; key: string } | null>(null);
 
+  // Once each time the Book screen opens for an event.
+  const eventId = event.id;
+  useEffect(() => {
+    track('book_started', { event_id: eventId });
+  }, [eventId]);
+
   // A live unpaid hold for this event (from an earlier try) can be paid instead of starting over.
   const loadBookings = useCallback(() => fetchMyBookings(), []);
   const bookings = useFocusData(`bookings:${userId}`, loadBookings);
@@ -160,6 +167,7 @@ function Booking({ event, now, userId, startDate }: { event: EventDetail; now: D
     const b = latest?.find((x) => x.booking_id === bookingId);
     await bookings.refresh();
     if (b && b.tickets.length > 0) {
+      track('booking_confirmed', { event_id: event.id, paid: true });
       showFlash('Paid. You’re going! 🎉');
       goToTickets();
       void askForPushAfterBooking();
@@ -204,6 +212,7 @@ function Booking({ event, now, userId, startDate }: { event: EventDetail; now: D
     try {
       const hold = await holdBooking(date.id, items, promo, attempt.current.key, womenOnly && womanOk);
       if (hold.status === 'confirmed') {
+        track('booking_confirmed', { event_id: event.id, paid: false });
         invalidate('bookings:', 'waitlist:');
         setGoing(true);
         void askForPushAfterBooking();
@@ -348,7 +357,7 @@ function Booking({ event, now, userId, startDate }: { event: EventDetail; now: D
 
       <SafeAreaView edges={['bottom']} style={[styles.footer, { backgroundColor: t.app, borderTopColor: t.hair }]}>
         {dateFull && status ? (
-          <WaitlistBox occurrenceId={date.id} status={status} onChanged={waitlist.refresh} />
+          <WaitlistBox occurrenceId={date.id} eventId={event.id} status={status} onChanged={waitlist.refresh} />
         ) : (
           <Button label={mainLabel} onPress={book} busy={busy} disabled={count === 0 || Boolean(quote.error) || quote.loading || (womenOnly && !womanOk)} />
         )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/analytics";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
@@ -64,6 +66,7 @@ export function FollowButton({ clubId, handle }: { clubId: string; handle: strin
     setFollowers((n) => (n === null ? n : Math.max(0, n + (next ? 1 : -1))));
     const { error: err } = await supabase.rpc("set_follow_club", { p_club_id: clubId, p_on: next });
     setBusy(false);
+    if (!err && next) track("club_followed", { club_id: clubId });
     if (err) {
       setFollowing(!next);
       setFollowers((n) => (n === null ? n : Math.max(0, n + (next ? -1 : 1))));
@@ -134,6 +137,7 @@ export function SaveButton({ eventId, slug }: { eventId: string; slug: string })
     setSaved(next);
     const { error: err } = await supabase.rpc("set_save", { p_event_id: eventId, p_on: next });
     setBusy(false);
+    if (!err && next) track("event_saved", { event_id: eventId });
     if (err) {
       setSaved(!next);
       setError("That didn't work. Try again.");

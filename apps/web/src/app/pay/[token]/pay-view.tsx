@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatEventWhen, formatPaise } from "@nikl/utils";
 import { PosterArt } from "@/components/event-card";
 import { getSupabase, supabaseConfigured } from "@/lib/supabase/client";
+import { track } from "@/lib/analytics";
 
 type Booking = {
   booking_id: string;
@@ -145,6 +146,7 @@ export function PayView({ token, returnTo }: { token: string; returnTo: string |
           try {
             const result = await call({ action: "verify", ...r });
             if (result.error) setMessage({ tone: "bad", text: result.message ?? "We couldn't confirm that payment yet." });
+            else if (result.status === "confirmed") track("booking_confirmed", { paid: true });
           } catch {
             setMessage({ tone: "warn", text: "Payment done. We're confirming it; refresh in a moment." });
           } finally {
@@ -172,6 +174,7 @@ export function PayView({ token, returnTo }: { token: string; returnTo: string |
       const result = await call({ action: "mock_pay", outcome });
       if (result.error) setMessage({ tone: "bad", text: result.message ?? "That didn't work." });
       else if (outcome === "failure") setMessage({ tone: "bad", text: "Payment failed (pretend). You can try again." });
+      else if (result.status === "confirmed") track("booking_confirmed", { paid: true });
       await load();
     } catch {
       setMessage({ tone: "bad", text: "Something went wrong. Try again." });

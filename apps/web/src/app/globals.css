@@ -391,3 +391,9 @@ a.post-tile:hover { filter: brightness(.95); }
   .guest-tickets li { grid-template-columns: 1fr auto; }
   .guest-tickets li .muted { grid-column: 1; }
 }
+.feature-form { gap: 8px; }
+.feature-form .input { width: auto; height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; font-size: 14px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; }
+.stats-grid div { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.stats-grid dt { font-size: 12.5px; color: var(--muted); }
+.stats-grid dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }

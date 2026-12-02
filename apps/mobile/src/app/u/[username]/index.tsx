@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CityPassport } from '@/components/passport';
 import { PersonPostGrid, ProfileHeader } from '@/components/people';
 import { ContentMenu, useContentMenu } from '@/components/safety';
 import { FollowButton, Icon } from '@/components/social';
@@ -152,6 +153,9 @@ function PersonBody({
             </T>
           )}
         </ProfileHeader>
+        <View style={styles.passport}>
+          <CityPassport username={profile.username} own={profile.is_me} />
+        </View>
       </View>
 
       <View style={[styles.rule, { backgroundColor: t.hair }]} />
@@ -203,6 +207,7 @@ const styles = StyleSheet.create({
   more: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingBottom: space.xxl },
   headPad: { paddingHorizontal: space.lg, paddingBottom: space.lg },
+  passport: { marginTop: space.lg },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1 },
   followsYou: { minHeight: touchTarget, borderRadius: radius.md, paddingHorizontal: space.md, justifyContent: 'center' },

@@ -1,7 +1,7 @@
 # Nikl: what works today
 
 > A plain-English tour of every feature that exists right now: what it does, where to find it and who can use it.
-> Checked against the code at the end of **week 8 (2 Dec 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
+> Checked against the code at the end of **week 9 (3 Dec 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
 > This guide is updated with every chunk of work, before it is committed (see DEVELOPING.md, "Team routine").
 
 ## What Nikl is
@@ -64,8 +64,9 @@ While the app is being built, there are two ways to run it on a phone:
 | `/organizer/posts/new` | New club post. | Club team |
 | `/organizer/stories/new` | New club story. | Club team |
 | `/admin/clubs` | Review new club pages. | Nikl admin |
-| `/admin/moderation` | The review switch, posts and stories to check, and reports. | Nikl admin |
+| `/admin/moderation` | The review switch, posts and stories to check, profile photos and bios to check, and reports. | Nikl admin |
 | `/admin/refunds` | Every refund and its state; send waiting ones; retry failed ones. | Nikl admin |
+| `/admin/featured` | Feature events on Home for some days; stop featuring. | Nikl admin |
 
 The website has no social feed, no stories and no posts by people. Those live in the app (decision D9 in [DECISIONS.md](../DECISIONS.md)).
 
@@ -442,6 +443,31 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **What it does** (T34): tapping a notification opens the right screen in the app. Website-style links (`/e/<event>`, `/c/<club>`) also open the matching app screen. Links shared on WhatsApp will open the app directly once Nikl's domain is bought (NEXT_STEPS 2.5).
 - **Today:** Built, not yet tested on a phone.
 
+### 40. Featured events
+
+- **What it does** (decision P38): Nikl admins pick events to feature for 3, 7, 14 or 30 days at `/admin/featured`. They show in a **Featured** row at the top of Home, on the website and in the app, until the time is up. Clubs can't feature themselves.
+- **Today:** Website: tried in the browser (featured an event; it showed on Home). App row: built, not yet tested on a phone.
+
+### 41. Your profile: photo, bio and follower lists (app)
+
+- **What it does** (P39): **Edit profile** on your profile changes your photo, name, username, bio (up to 300 characters), area and interests. Profiles show the photo and bio. **A new photo or bio is checked by a Nikl admin first** (like posts, P20): until then others see the old one and you see "waiting for a quick check"; admins approve or decline it at `/admin/moderation` (**Profile photos and bios to check**). Removing a photo is immediate. Tap the **followers** or **following** count (people and clubs) to see who; follow or unfollow from the list.
+- **Today:** Built, not yet tested on a phone. The rules are covered by the automatic tests.
+
+### 42. City Passport (app)
+
+- **What it does** (P40): your profile (and other people's) shows how many events and clubs you've been to, a stamp for each kind of event you've tried, and badges: **First night out, Regular, Explorer, All-rounder, Club hopper, Early bird, Night owl, Weekend warrior**. You earn them by going: a ticket checked in at the door. New badges show in Activity. Locked badges say how to earn them.
+- **Today:** Earning badges is covered by the automatic tests; the profile section is built, not yet tested on a phone.
+
+### 43. How an event is doing (organizers)
+
+- **What it does** (T37): on each event's manage page, **How it's doing** shows views (each phone or browser counted once a day), views in the last 7 days, saves, bookings and check-ins, and how many views became bookings.
+- **Today:** Tried in the browser.
+
+### 44. Usage data and privacy
+
+- **What it does** (T36): Nikl records anonymous usage (for example "an event was viewed", "a booking was confirmed") to learn what works. It never includes names, phone numbers or anything you type, and uses a random id per phone or browser. Switch it off with **Share anonymous usage data** (website: account page; app: settings). Then event views aren't counted either.
+- **Today:** Built; nothing is sent until Nikl's PostHog account is connected (no key yet). Event views for organizers work already.
+
 ## Try it yourself
 
 The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, log in with **98765 43210** or **99999 99999** and the code **123456**. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
@@ -453,7 +479,6 @@ From the timeline in [DEV_PLAN.md](../DEV_PLAN.md) §7:
 | When (planned) | What |
 |---|---|
 | Waiting on the founder | Payouts through Razorpay Route (the company's live Razorpay account and each club's payout account); real push notifications (Firebase, NEXT_STEPS 1.8); "open in the app" links from WhatsApp (the domain). |
-| Week 9 | Featured events for Nikl admins. Analytics. Profile page (photo, bio, followers) and City Passport basics. |
 | Weeks 10 to 12 | Testing on cheap Android phones, a closed beta, then the Play Store and website launch. |
 | Weeks 13 to 15 | The iPhone app. |
 | After launch | Squads (group chat, everyone pays their own share), comments, Moments (short videos), memberships, reviews. |
@@ -467,7 +492,6 @@ Not on the timeline yet, or waiting on the founder:
 - Venue search with Google (needs a Google key).
 - Automatic image and text checks, to replace the hand check (needs AWS and Anthropic keys).
 - Replies to stories, tagging friends in posts, a "Join me" button, private accounts and follow requests.
-- A profile photo and bio, and screens listing followers.
 - Reporting a club or an event from the app.
 - Editing a club page and adding a logo.
 - Guests cancelling paid bookings themselves (open question), and partial refunds.

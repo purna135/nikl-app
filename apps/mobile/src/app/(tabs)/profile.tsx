@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { categoryById, formatEventWhen, formatIndianPhone } from '@nikl/utils';
 import { EventCard } from '@/components/event-card';
+import { CityPassport } from '@/components/passport';
 import { PersonPostGrid, ProfileHeader } from '@/components/people';
 import { Button, EmptyState, Screen, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -43,6 +44,13 @@ export default function ProfileScreen() {
         <T variant="title">You</T>
         <EmptyState emoji="👋" title="Log in to Nikl" body="Use your phone number. We'll text you a 6-digit code, no password needed." />
         <Button label="Log in with your phone" onPress={() => router.push('/login')} />
+        <SettingsRow
+          emoji="🔒"
+          title="Privacy"
+          sub="Anonymous usage data on this phone"
+          hint="Opens your settings"
+          onPress={() => router.push('/settings/notifications')}
+        />
       </Screen>
     );
   }
@@ -90,6 +98,7 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
         })}
       </View>
       <T variant="small">Phone (only you can see this): {phoneText}</T>
+      <Button label="Edit profile" kind="secondary" onPress={() => router.push('/settings/profile')} />
     </>
   );
 
@@ -99,12 +108,11 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
       <DoorCheckinRow userId={userId} />
       {profile?.username ? <MyProfileAndPosts profile={profile} username={profile.username} details={details} /> : null}
       <SavedEvents />
-      <T variant="muted">Your plans, memories and City Passport will live here.</T>
       <SettingsRow
-        emoji="🔔"
-        title="Notifications"
-        sub="Reminders, friends going, new events"
-        hint="Opens your notification settings"
+        emoji="⚙️"
+        title="Settings"
+        sub="Notifications, reminders, privacy"
+        hint="Opens your settings"
         onPress={() => router.push('/settings/notifications')}
       />
       <LogOutButton />
@@ -231,6 +239,7 @@ function MyProfileAndPosts({ profile, username, details }: { profile: MyProfile;
   return (
     <>
       {header}
+      <CityPassport username={username} own />
       <View style={styles.section}>
         <T variant="heading" accessibilityRole="header">
           Your posts

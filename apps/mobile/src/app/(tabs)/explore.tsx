@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,11 +7,15 @@ import { FilterChip } from '@/components/chip';
 import { EventCard } from '@/components/event-card';
 import { EventsMap, type MapPoint } from '@/components/events-map';
 import { EmptyState, T } from '@/components/ui';
+import { searchLengthBucket, track } from '@/lib/analytics';
 import { matchesQuery, useExploreEvents } from '@/lib/explore';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const parseCategory = (raw?: string): CategoryId | null => (raw && categoryById(raw) ? (raw as CategoryId) : null);
 const parseWhen = (raw?: string): TimeFilter => TIME_FILTERS.find((f) => f.id === raw)?.id ?? 'any';
+
+/** A search counts once the person stops typing for this long. */
+const SEARCH_SETTLE_MS = 1500;
 
 /**
  * Explore: everything on in the next 60 days, with search and filters.
@@ -67,6 +71,18 @@ export default function ExploreScreen() {
     [rows, category, freeOnly, when, fetchedAt, query],
   );
   const filtering = Boolean(category || freeOnly || when !== 'any' || query.trim());
+
+  // One "search_used" once typing pauses: only roughly how long the search was, never the words.
+  const lastSearch = useRef('');
+  useEffect(() => {
+    const q = query.trim();
+    if (!q || q === lastSearch.current) return;
+    const timer = setTimeout(() => {
+      lastSearch.current = q;
+      track('search_used', { length: searchLengthBucket(q) });
+    }, SEARCH_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   // Pins for events with a venue pin; events at the same spot get fanned out.
   const points: MapPoint[] = useMemo(

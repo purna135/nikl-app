@@ -247,6 +247,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_views": {
+                  Row: {
+                    "day": string,"event_id": string,"source": string,"viewer": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day"?: string,"event_id": string,"source": string,"viewer": string
+                  }
+                  Update: {
+                    "day"?: string,"event_id"?: string,"source"?: string,"viewer"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_views_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"events": {
                   Row: {
                     "age_limit": number | null,"category": string,"club_id": string,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"poster_url": string | null,"published_at": string | null,"recurrence_rule": string | null,"refund_policy": string | null,"slug": string,"status": Database["public"]['Enums']["event_status"],"tags": (string)[],"title": string,"updated_at": string,"venue_id": string | null,"visibility": Database["public"]['Enums']["visibility"],"women_only": boolean
@@ -276,6 +296,32 @@ isOneToOne: false
       columns: ["venue_id"]
 isOneToOne: false
       referencedRelation: "venues"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"featured_events": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"event_id": string,"note": string | null,"until": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"event_id": string,"note"?: string | null,"until": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"event_id"?: string,"note"?: string | null,"until"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "featured_events_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "featured_events_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: true
+      referencedRelation: "events"
       referencedColumns: ["id"]
     }
                   ]
@@ -533,14 +579,14 @@ isOneToOne: false
                   ]
                 },"profiles_private": {
                   Row: {
-                    "created_at": string,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"share_going": boolean,"updated_at": string
+                    "created_at": string,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"profile_pending": Json | null,"profile_pending_at": string | null,"share_going": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"share_going"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"share_going"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -872,6 +918,11 @@ isOneToOne: false
             "add_club_member":
 { Args: { "p_club_id": string,"p_role"?: Database["public"]['Enums']["club_role"],"p_username": string }; Returns: string
                            },
+"admin_featured":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "club_name": string,"event_id": string,"live": boolean,"note": string,"slug": string,"title": string,"until": string
+            }[]
+                           },
 "admin_refunds":
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_paise": number,"attempts": number,"booking_id": string,"created_at": string,"event_title": string,"guest_username": string,"last_error": string,"processed_at": string,"provider": string,"provider_refund_id": string,"reason": string,"refund_id": string,"sent_at": string,"status": string
@@ -882,6 +933,9 @@ isOneToOne: false
                            },
 "auto_stories":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"award_badges":
+{ Args: { "p_user_id": string }; Returns: number
                            },
 "blocked_with_me":
 { Args: { "other": string }; Returns: boolean
@@ -918,6 +972,11 @@ isOneToOne: false
 "check_in":
 { Args: { "p_code": string,"p_device"?: string,"p_occurrence_id": string,"p_scanned_at"?: string }; Returns: {
               "admits": number,"checked_in_at": string,"checked_in_by_name": string,"guest_name": string,"other_starts_at": string,"result": string,"ticket_code": string,"ticket_id": string,"tier_name": string
+            }[]
+                           },
+"city_passport":
+{ Args: { "p_username": string }; Returns: {
+              "badges": Json,"categories": (string)[],"clubs": number,"events": number
             }[]
                            },
 "claim_payment_event":
@@ -968,6 +1027,11 @@ isOneToOne: false
 "create_user_story":
 { Args: { "p_event_id": string,"p_media_path"?: string,"p_note"?: string }; Returns: string
                            },
+"event_stats":
+{ Args: { "p_event_id": string }; Returns: {
+              "app_views": number,"bookings": number,"checked_in": number,"saves": number,"tickets": number,"views": number,"views_7d": number,"web_views": number
+            }[]
+                           },
 "event_visible":
 { Args: { "ev": string }; Returns: boolean
                            },
@@ -979,11 +1043,27 @@ isOneToOne: false
               "area": string,"category": string,"club_handle": string,"club_name": string,"club_verified": boolean,"ends_at": string,"event_id": string,"going": number,"is_free": boolean,"lat": number,"lng": number,"min_price_paise": number,"more_dates": number,"occurrence_id": string,"poster_url": string,"slug": string,"spots_left": number,"starts_at": string,"tags": (string)[],"title": string,"venue_name": string
             }[]
                            },
+"feature_event":
+{ Args: { "p_days": number,"p_event_id": string,"p_note"?: string }; Returns: undefined
+                           },
+"featured_event_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "follower_count":
 { Args: { "p_target_id": string,"p_target_type": Database["public"]['Enums']["follow_target"] }; Returns: number
                            },
+"follower_list":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_target_id": string,"p_target_type": Database["public"]['Enums']["follow_target"] }; Returns: {
+              "avatar_url": string,"followed_at": string,"i_follow": boolean,"is_me": boolean,"name": string,"user_id": string,"username": string
+            }[]
+                           },
 "following_count":
 { Args: { "p_user_id": string }; Returns: number
+                           },
+"following_list":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_user_id": string }; Returns: {
+              "avatar_url": string,"category": string,"followed_at": string,"handle": string,"i_follow": boolean,"is_me": boolean,"name": string,"target_id": string,"target_type": string
+            }[]
                            },
 "free_spots":
 { Args: { "p_occurrence_id": string }; Returns: number
@@ -1054,6 +1134,9 @@ isOneToOne: false
 "moderate_content":
 { Args: { "p_decision": Database["public"]['Enums']["moderation_status"],"p_note"?: string,"p_target_id": string,"p_target_type": string }; Returns: (string)[]
                            },
+"moderate_profile":
+{ Args: { "p_decision": string,"p_note"?: string,"p_user_id": string }; Returns: string
+                           },
 "moderation_default":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Enums']["moderation_status"]
                            },
@@ -1115,6 +1198,11 @@ isOneToOne: false
 "payment_failed":
 { Args: { "p_order_id": string,"p_payment_id": string,"p_raw"?: Json }; Returns: string
                            },
+"pending_profiles":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "avatar_url": string,"bio": string,"name": string,"new_avatar": string,"new_bio": string,"since": string,"user_id": string,"username": string
+            }[]
+                           },
 "price_selection":
 { Args: { "p_items": Json,"p_occurrence_id": string,"p_promo_code": string,"p_user_id": string }; Returns: {
               "discount_paise": number,"fee_paise": number,"promo_code_id": string,"seats": number,"subtotal_paise": number,"tickets": number,"total_paise": number
@@ -1127,6 +1215,9 @@ isOneToOne: false
 { Args: { "p_items": Json,"p_occurrence_id": string,"p_promo_code"?: string }; Returns: {
               "discount_paise": number,"fee_paise": number,"subtotal_paise": number,"total_paise": number
             }[]
+                           },
+"record_event_view":
+{ Args: { "p_event_id": string,"p_source": string,"p_viewer": string }; Returns: undefined
                            },
 "refund_booking":
 { Args: { "p_booking_id": string,"p_reason"?: string }; Returns: string
@@ -1212,6 +1303,9 @@ isOneToOne: false
 "set_notification_settings":
 { Args: { "p_prefs": Json,"p_share_going"?: boolean }; Returns: undefined
                            },
+"set_profile_photo":
+{ Args: { "p_path": string }; Returns: string
+                           },
 "set_save":
 { Args: { "p_event_id": string,"p_on": boolean }; Returns: undefined
                            },
@@ -1236,11 +1330,17 @@ isOneToOne: false
 "undo_check_in":
 { Args: { "p_ticket_id": string }; Returns: undefined
                            },
+"unfeature_event":
+{ Args: { "p_event_id": string }; Returns: undefined
+                           },
 "unread_activity_count":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "unregister_push_token":
 { Args: { "p_token": string }; Returns: undefined
+                           },
+"update_profile":
+{ Args: { "p_area": string,"p_bio": string,"p_interests": (string)[],"p_name": string,"p_username": string }; Returns: string
                            },
 "user_profile":
 { Args: { "p_username": string }; Returns: {

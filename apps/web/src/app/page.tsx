@@ -2,14 +2,14 @@ import Link from "next/link";
 import { CATEGORIES } from "@nikl/utils";
 import { SiteHeader } from "@/components/site-header";
 import { EventCard } from "@/components/event-card";
-import { getWeekendPicks } from "@/lib/public-data";
+import { getFeatured, getWeekendPicks } from "@/lib/public-data";
 
 /**
  * Home. Prerendered with cached event data (refreshes every few minutes, and right away when an organizer
  * changes an event), so shared links open instantly.
  */
 export default async function Home() {
-  const picks = await getWeekendPicks();
+  const [picks, featured] = await Promise.all([getWeekendPicks(), getFeatured()]);
   return (
     <>
       <SiteHeader />
@@ -30,6 +30,23 @@ export default async function Home() {
             </Link>
           </div>
         </section>
+
+        {featured.length > 0 && (
+          <section className="section" aria-labelledby="featured-title">
+            <div className="section-head" style={{ marginBottom: 14 }}>
+              <h2 id="featured-title" style={{ margin: 0 }}>
+                Featured
+              </h2>
+            </div>
+            <ul className="rail">
+              {featured.map((r) => (
+                <li key={r.event_id}>
+                  <EventCard row={r} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="section" aria-labelledby="week-title">
           <div className="section-head" style={{ marginBottom: 14 }}>

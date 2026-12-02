@@ -340,7 +340,7 @@ export function PostCard({
           onPress={() => social.setLike(post.post_id, !liked)}
         />
         {slug && eventOn && <IconButton icon="comment" label="Comments" hint="Opens the event" onPress={() => openEvent(slug)} />}
-        {slug && eventOn && <IconButton icon="share" label="Share" hint="Shares a link to the event" onPress={() => shareEvent(title, slug)} />}
+        {slug && eventOn && <IconButton icon="share" label="Share" hint="Shares a link to the event" onPress={() => shareEvent(title, slug, eventId)} />}
         <View style={styles.grow} />
         {eventId && (
           <IconButton

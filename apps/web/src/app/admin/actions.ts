@@ -33,10 +33,23 @@ export async function moderateAction(_prev: ActionResult | null, fd: FormData): 
   const targetId = fd.get("targetId");
   const decision = fd.get("decision");
   const note = (fd.get("note") as string | null)?.trim() || undefined;
-  if ((targetType !== "post" && targetType !== "story") || typeof targetId !== "string") return { ok: false, message: "Missing item." };
+  if ((targetType !== "post" && targetType !== "story" && targetType !== "profile") || typeof targetId !== "string") {
+    return { ok: false, message: "Missing item." };
+  }
   if (decision !== "approved" && decision !== "rejected") return { ok: false, message: "Approve or remove." };
   if (decision === "rejected" && !note) return { ok: false, message: "Add a short reason for the person who posted it." };
   const supabase = await createServerSupabase();
+  if (targetType === "profile") {
+    // A new profile photo or bio (P20, P39). A declined photo's file is deleted.
+    const { data: declined, error } = await supabase.rpc("moderate_profile", { p_user_id: targetId, p_decision: decision, p_note: note });
+    if (error) return { ok: false, message: dbErrorMessage(error) };
+    if (typeof declined === "string" && POST_MEDIA_PATH.test(declined)) {
+      const { error: rmError } = await supabase.storage.from("post-media").remove([declined]);
+      if (rmError) console.error("declined profile photo cleanup failed:", rmError.message);
+    }
+    refresh();
+    return { ok: true, message: decision === "approved" ? "Approved. It's live." : "Declined. The person has been told why." };
+  }
   const { data: removedPaths, error } = await supabase.rpc("moderate_content", {
     p_target_type: targetType,
     p_target_id: targetId,
@@ -89,5 +102,28 @@ export async function retryRefundAction(fd: FormData): Promise<void> {
   const supabase = await createServerSupabase();
   const { error } = await supabase.rpc("retry_refund", { p_refund_id: refundId });
   if (!error) await kickRefunds(supabase);
+  refresh();
+}
+
+/** Feature an event on Home (website and app) for some days (DECISIONS.md P38). */
+export async function featureEventAction(fd: FormData): Promise<void> {
+  const eventId = fd.get("eventId");
+  const days = Number(fd.get("days"));
+  const note = (fd.get("note") as string | null)?.trim().slice(0, 200) || undefined;
+  if (typeof eventId !== "string" || !/^[0-9a-f-]{36}$/i.test(eventId) || !Number.isInteger(days)) return;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("feature_event", { p_event_id: eventId, p_days: days, p_note: note });
+  if (error) console.error("feature_event:", dbErrorMessage(error));
+  updateTag("events");
+  refresh();
+}
+
+export async function unfeatureEventAction(fd: FormData): Promise<void> {
+  const eventId = fd.get("eventId");
+  if (typeof eventId !== "string" || !/^[0-9a-f-]{36}$/i.test(eventId)) return;
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("unfeature_event", { p_event_id: eventId });
+  if (error) console.error("unfeature_event:", dbErrorMessage(error));
+  updateTag("events");
   refresh();
 }

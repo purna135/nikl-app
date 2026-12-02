@@ -6,6 +6,7 @@ import { ActivityRow } from '@/components/activity';
 import { Button, EmptyState, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { ACTIVITY_PAGE, fetchActivity, groupActivity, markAllActivityRead, type ActivityItem } from '@/lib/activity';
+import { track } from '@/lib/analytics';
 import { useFocusData } from '@/lib/focus-data';
 import { clearAppBadge } from '@/lib/push';
 import { useHidden } from '@/lib/safety';
@@ -30,6 +31,10 @@ export default function ActivityScreen() {
   const first = useFocusData(supabase && userId ? `activity:${userId}` : null, load);
   const [older, setOlder] = useState<Older | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    track('activity_opened');
+  }, []);
 
   // Each new load of the first page marks everything read, so the badge on Home goes away.
   // The items keep their "new" tint until the next load, so you can see what's new.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Database } from '@nikl/supabase';
 import { categoryById, priceSummary } from '@nikl/utils';
 import type { TintName } from '@nikl/tokens';
+import { useFocusData } from './focus-data';
 import { supabase } from './supabase';
 
 type ExploreRow = Database['public']['Functions']['explore_events']['Returns'][number];
@@ -97,4 +98,17 @@ export function matchesQuery(e: ExploreEvent, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [e.title, e.club_name, e.venue_name, e.area].some((field) => field?.toLowerCase().includes(q));
+}
+
+/** Ids of the events Nikl is featuring right now, newest first. Throws on failure. */
+async function fetchFeaturedIds(): Promise<string[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('featured_event_ids');
+  if (error) throw error;
+  return Array.isArray(data) ? data.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** Featured event ids (DECISIONS.md P38), reloaded when the screen comes back into focus. */
+export function useFeaturedEventIds() {
+  return useFocusData(supabase ? 'featured:' : null, fetchFeaturedIds);
 }

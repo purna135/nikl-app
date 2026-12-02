@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { formatPaise, formatTimeAgo } from "@nikl/utils";
 import { isPlatformAdmin, requireUser } from "@/lib/auth";
+import { AdminNav } from "@/components/admin-nav";
 import { DashSkeleton, OrganizerHeader, Pill } from "@/components/organizer-ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { retryRefundAction, sendRefundsAction } from "../actions";
@@ -14,13 +14,7 @@ export default function RefundsPage() {
     <>
       <OrganizerHeader section="Nikl admin" />
       <main className="wrap dash">
-        <nav className="club-switch" aria-label="Admin pages" style={{ marginBottom: 16 }}>
-          <Link href="/admin/clubs">Club pages</Link>
-          <Link href="/admin/moderation">Moderation</Link>
-          <Link href="/admin/refunds" aria-current="page">
-            Refunds
-          </Link>
-        </nav>
+        <AdminNav current="/admin/refunds" />
         <h1>Refunds</h1>
         <Suspense fallback={<DashSkeleton />}>
           <Refunds />

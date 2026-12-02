@@ -3,11 +3,12 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PosterTile } from '@/components/event-card';
+import { openFollowList } from '@/components/follow-list';
 import { PersonAvatar } from '@/components/social';
 import { T } from '@/components/ui';
 import { postPhotoPaths, type PersonPost, type PersonProfile } from '@/lib/people';
 import { postPhotoUrl } from '@/lib/social';
-import { fontSize, radius, space, useNiklTheme } from '@/theme';
+import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const GRID_GAP = 2;
 const count = (n: number) => n.toLocaleString('en-IN');
@@ -16,13 +17,31 @@ export function openPost(id: string) {
   router.push({ pathname: '/post/[id]', params: { id } });
 }
 
-function Stat({ value, label, spoken }: { value: string; label: string; spoken?: string }) {
+/** A count under the photo. With `onPress` (followers, following) it opens the list. */
+export function Stat({ value, label, spoken, onPress, hint }: { value: string; label: string; spoken?: string; onPress?: () => void; hint?: string }) {
   const t = useNiklTheme();
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={spoken ?? `${value} ${label}`}>
+  const inner = (
+    <>
       <Text style={[styles.statValue, { color: t.ink }]}>{value}</Text>
       <Text style={[styles.statLabel, { color: t.muted }]}>{label}</Text>
-    </View>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={styles.stat} accessible accessibilityLabel={spoken ?? `${value} ${label}`}>
+        {inner}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={spoken ?? `${value} ${label}`}
+      accessibilityHint={hint}
+      style={({ pressed }) => [styles.stat, styles.statTap, { opacity: pressed ? 0.6 : 1 }]}>
+      {inner}
+    </Pressable>
   );
 }
 
@@ -38,8 +57,19 @@ export function ProfileHeader({ profile, posts, followers, children }: { profile
         <PersonAvatar name={name} avatarUrl={profile.avatar_url} seed={profile.user_id} size={82} />
         <View style={styles.stats}>
           <Stat value={count(posts)} label={posts === 1 ? 'post' : 'posts'} />
-          <Stat value={count(followers)} label={followers === 1 ? 'follower' : 'followers'} />
-          <Stat value={count(profile.following)} label="following" spoken={`Following ${profile.following}`} />
+          <Stat
+            value={count(followers)}
+            label={followers === 1 ? 'follower' : 'followers'}
+            hint="Opens the list of followers"
+            onPress={() => openFollowList('user', profile.username, 'followers')}
+          />
+          <Stat
+            value={count(profile.following)}
+            label="following"
+            spoken={`Following ${profile.following}`}
+            hint="Opens the list of people and clubs followed"
+            onPress={() => openFollowList('user', profile.username, 'following')}
+          />
         </View>
       </View>
       <View style={styles.bio}>
@@ -130,6 +160,7 @@ const styles = StyleSheet.create({
   profRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   stats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
   stat: { alignItems: 'center' },
+  statTap: { minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: space.xs },
   statValue: { fontSize: fontSize.lg + 1, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: fontSize.sm },
   bio: { gap: 2 },

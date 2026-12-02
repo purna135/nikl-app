@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Button, T } from '@/components/ui';
+import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { BookingError } from '@/lib/booking';
 import { showFlash } from '@/lib/flash';
@@ -35,7 +36,17 @@ export function confirmLeaveWaitlist(occurrenceId: string): Promise<boolean> {
  * In place of Book / RSVP when a date is full: "Join the waitlist" (after logging in), then your
  * place in line with "Leave". `onChanged` reloads the status.
  */
-export function WaitlistBox({ occurrenceId, status, onChanged }: { occurrenceId: string; status: WaitlistStatus; onChanged: () => void }) {
+export function WaitlistBox({
+  occurrenceId,
+  eventId,
+  status,
+  onChanged,
+}: {
+  occurrenceId: string;
+  eventId: string;
+  status: WaitlistStatus;
+  onChanged: () => void;
+}) {
   const t = useNiklTheme();
   const { loading: authLoading, session } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -50,6 +61,7 @@ export function WaitlistBox({ occurrenceId, status, onChanged }: { occurrenceId:
     setBusy(true);
     try {
       const place = await joinWaitlist(occurrenceId);
+      track('waitlist_joined', { event_id: eventId });
       showFlash(place > 0 ? `You’re #${place} on the waitlist` : 'You’re on the waitlist');
     } catch (e) {
       Alert.alert('Couldn’t join the waitlist', e instanceof BookingError ? e.message : 'Try again.');

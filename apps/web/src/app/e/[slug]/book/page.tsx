@@ -68,7 +68,7 @@ async function Book({ params }: Props) {
   }
   return (
     <BookForm
-      event={{ title: event.title, slug: event.slug, clubName: event.clubs?.name ?? null, ageLimit: event.age_limit, womenOnly: event.women_only }}
+      event={{ id: event.id, title: event.title, slug: event.slug, clubName: event.clubs?.name ?? null, ageLimit: event.age_limit, womenOnly: event.women_only }}
       dates={dates}
     />
   );

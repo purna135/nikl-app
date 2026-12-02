@@ -35,6 +35,21 @@ export async function getUpcomingEvents(): Promise<ExploreRow[]> {
   return data ?? [];
 }
 
+/** Events Nikl admins are featuring now (DECISIONS.md P38), in the order they were featured. */
+export async function getFeatured(): Promise<ExploreRow[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("events");
+  const supabase = publicClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc("featured_event_ids");
+  if (error || !data?.length) return [];
+  const ids = data as string[];
+  const all = await getUpcomingEvents();
+  const byId = new Map(all.map((r) => [r.event_id, r]));
+  return ids.flatMap((id) => byId.get(id) ?? []).slice(0, 12);
+}
+
 /** This weekend's events, or the next 7 days when the weekend is empty. */
 export async function getWeekendPicks(): Promise<{ title: string; rows: ExploreRow[] }> {
   "use cache";

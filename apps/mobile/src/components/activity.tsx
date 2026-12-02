@@ -41,6 +41,7 @@ const SYSTEM_EMOJI: Record<string, string> = {
   moderation: '🛡️',
   club_team: '👥',
   new_event: '✨',
+  badge: '🏅',
 };
 
 const AVATAR = 44;

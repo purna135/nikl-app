@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ComposerFrame, ComposerGate, composerStyles, EventChoice, Section, Segmented } from '@/components/composer';
 import { Button } from '@/components/ui';
+import { track } from '@/lib/analytics';
 import { useExploreEvents } from '@/lib/explore';
 import { invalidate } from '@/lib/focus-data';
 import { showFlash } from '@/lib/flash';
@@ -100,6 +101,7 @@ function PostComposer({ userId }: { userId: string }) {
     // While Nikl reviews new posts (moderation switch on "review") it starts as pending.
     const { data: made } = await client.from('posts').select('moderation_status').eq('id', postId).maybeSingle();
     invalidate('home:', 'user:');
+    track('post_created', { photos: uploaded.length, with_event: Boolean(eventId), friends_only: audience === 'friends' });
     showFlash(made?.moderation_status === 'approved' ? 'Posted.' : 'Posted — it’ll appear for others once Nikl has checked it, usually within a few hours.');
     router.dismissTo('/');
   }

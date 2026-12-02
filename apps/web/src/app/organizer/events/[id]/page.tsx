@@ -59,6 +59,9 @@ async function ManageEvent({ params, searchParams }: Props) {
       .order("created_at", { ascending: false }),
   ]);
   const canEdit = membership?.role === "owner" || membership?.role === "admin";
+  // Views → saves → bookings (DECISIONS.md T37). Views are devices per day, not people.
+  const { data: statRows } = canEdit && event.status !== "draft" ? await supabase.rpc("event_stats", { p_event_id: event.id }) : { data: null };
+  const stats = statRows?.[0] ?? null;
 
   const clubLive = event.clubs?.review_status === "approved";
   const status = eventStatusLabel(event.status, clubLive);
@@ -150,6 +153,40 @@ async function ManageEvent({ params, searchParams }: Props) {
           Cancelling refunds everyone who booked an upcoming date in full (booking fee included) and tells them.
         </p>
       </section>
+
+      {stats && (
+        <section className="panel">
+          <h2>How it&apos;s doing</h2>
+          <dl className="stats-grid">
+            <div>
+              <dt>Views</dt>
+              <dd>{stats.views}</dd>
+            </div>
+            <div>
+              <dt>Last 7 days</dt>
+              <dd>{stats.views_7d}</dd>
+            </div>
+            <div>
+              <dt>Saves</dt>
+              <dd>{stats.saves}</dd>
+            </div>
+            <div>
+              <dt>Bookings</dt>
+              <dd>{stats.bookings}</dd>
+            </div>
+            <div>
+              <dt>Checked in</dt>
+              <dd>
+                {stats.checked_in} of {stats.tickets}
+              </dd>
+            </div>
+          </dl>
+          <p className="hint" style={{ margin: 0 }}>
+            Views count each phone or browser once a day ({stats.app_views} in the app, {stats.web_views} on the website).
+            {stats.views > 0 && stats.bookings <= stats.views ? ` ${Math.round((stats.bookings / stats.views) * 100)}% of views became bookings.` : ""}
+          </p>
+        </section>
+      )}
 
       <section className="panel">
         <h2>Details</h2>

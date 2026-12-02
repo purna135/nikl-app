@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, EmptyState, T } from '@/components/ui';
+import { setAnalyticsOn, useAnalyticsOn } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { showFlash } from '@/lib/flash';
 import { useFocusData } from '@/lib/focus-data';
@@ -26,7 +27,10 @@ const SWITCHES: { key: PushSwitch; label: string; sub?: string }[] = [
 
 type Changes = Partial<Record<PushSwitch | 'shareGoing', boolean>>;
 
-/** What Nikl sends to your phone, who sees your plans, and whether this phone allows notifications. */
+/**
+ * Settings: what Nikl sends to your phone, who sees your plans, anonymous usage data, and whether
+ * this phone allows notifications.
+ */
 export default function NotificationSettingsScreen() {
   const t = useNiklTheme();
   const { loading: authLoading, session } = useAuth();
@@ -92,10 +96,25 @@ export default function NotificationSettingsScreen() {
             on={changes.shareGoing ?? saved.shareGoing}
             onChange={(on) => flip('shareGoing', on)}
           />
+          <UsageDataRow />
         </Section>
 
         <Section title="This phone">
           <PushStatus />
+        </Section>
+      </>
+    );
+  }
+
+  // Usage data is a setting of this phone, so it can be changed without logging in.
+  const loadingAccount = Boolean(supabase) && (authLoading || (Boolean(userId) && settings.loading));
+  const accountShown = Boolean(supabase && userId && settings.data);
+  if (!loadingAccount && !accountShown) {
+    body = (
+      <>
+        {body}
+        <Section title="Privacy">
+          <UsageDataRow />
         </Section>
       </>
     );
@@ -112,7 +131,7 @@ export default function NotificationSettingsScreen() {
           <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
         </Pressable>
         <Text style={[styles.topTitle, { color: t.ink }]} accessibilityRole="header">
-          Notifications
+          Settings
         </Text>
       </View>
       <ScrollView contentContainerStyle={styles.content}>{body}</ScrollView>
@@ -158,6 +177,19 @@ function SwitchRow({ label, sub, on, onChange }: { label: string; sub?: string; 
         />
       </View>
     </Pressable>
+  );
+}
+
+/** "Share anonymous usage data": saved on this phone (it stays after logging out). */
+function UsageDataRow() {
+  const on = useAnalyticsOn();
+  return (
+    <SwitchRow
+      label="Share anonymous usage data"
+      sub="Helps us see which parts of Nikl people use. Never your name, number or anything you type."
+      on={on}
+      onChange={setAnalyticsOn}
+    />
   );
 }
 

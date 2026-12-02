@@ -344,6 +344,16 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Not yet: story replies, "Join me", friend tags, private accounts / follow requests, "Today" and "Last few spots" automatic stories (need a scheduler), activity screen (week 8) | ⏳ |
 | Known: Expo Doctor flags a few Expo patch versions newer than our 2-week package age rule (e.g. expo 58.1.0, expo-crypto 58.0.9); update with `npx expo install --fix` once they're old enough | ⏳ |
 
+### Week 9 status (3 Dec 2026): featured events, profiles, City Passport, analytics
+
+| Item | Status |
+|---|---|
+| Database: featured events (admin-only), profile editing and photos (checked first, P20), follower and following lists, City Passport (8 badges from check-ins), event view counts and organizer numbers | ✅ Migration `20261203000000`; 31 new database tests (242 in total) |
+| Shared anonymous analytics client (PostHog batch API; off without a key) | ✅ Unit tests |
+| Web: `/admin/featured`, Featured row on Home, "How it's doing" on events, profile changes in the moderation page, usage-data switch | ✅ Tried in the browser (featuring, Home row, view counting, numbers) |
+| App: Edit profile with photo, follower and following lists, City Passport on profiles, Featured row on Home, analytics and view counting, usage-data switch | ✅ Typecheck, lint, Android bundle. **Not yet seen on a phone.** |
+| Not yet: PostHog key (NEXT_STEPS 1.9), monthly passport recap, launch "City Hop" stamps | ⏳ |
+
 ### Week 8 status (2 Dec 2026): Activity, push notifications, reminders, waitlist, link previews
 
 | Item | Status |

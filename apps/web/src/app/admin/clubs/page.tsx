@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { categoryById, formatEventWhen } from "@nikl/utils";
 import { isPlatformAdmin, requireUser } from "@/lib/auth";
+import { AdminNav } from "@/components/admin-nav";
 import { DashSkeleton, OrganizerHeader, Pill, clubStatusLabel } from "@/components/organizer-ui";
 import { ReviewClubForm } from "./review-club-form";
 
@@ -13,13 +13,7 @@ export default function AdminClubsPage() {
     <>
       <OrganizerHeader section="Nikl admin" />
       <main className="wrap dash">
-        <nav className="club-switch" aria-label="Admin pages" style={{ marginBottom: 16 }}>
-          <Link href="/admin/clubs" aria-current="page">
-            Club pages
-          </Link>
-          <Link href="/admin/moderation">Moderation</Link>
-          <Link href="/admin/refunds">Refunds</Link>
-        </nav>
+        <AdminNav current="/admin/clubs" />
         <h1>Club pages</h1>
         <Suspense fallback={<DashSkeleton />}>
           <AdminClubs />

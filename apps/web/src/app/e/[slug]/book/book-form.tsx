@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { formatEventDay, formatEventTime, formatPaise } from "@nikl/utils";
 import { getSupabase } from "@/lib/supabase/client";
 import { WaitlistBox } from "./waitlist-box";
+import { track } from "@/lib/analytics";
 
 export type BookTier = {
   id: string;
@@ -29,7 +30,7 @@ export function BookForm({
   event,
   dates,
 }: {
-  event: { title: string; slug: string; clubName: string | null; ageLimit: number | null; womenOnly: boolean };
+  event: { id: string; title: string; slug: string; clubName: string | null; ageLimit: number | null; womenOnly: boolean };
   dates: BookDate[];
 }) {
   const router = useRouter();
@@ -93,6 +94,7 @@ export function BookForm({
     submitting.current = true;
     setBusy(true);
     setProblem(null);
+    track("book_started", { event_id: event.id });
     const { data, error } = await supabase.rpc("hold_booking", {
       p_occurrence_id: date.id,
       p_items: items,
@@ -111,7 +113,10 @@ export function BookForm({
       setProblem(error?.code === "22023" ? error.message : "That didn't work. Check your connection and try again.");
       return;
     }
-    if (booking.status === "confirmed") router.push("/tickets?booked=1");
+    if (booking.status === "confirmed") {
+      track("booking_confirmed", { event_id: event.id, paid: false });
+      router.push("/tickets?booked=1");
+    }
     else router.push(`/pay/${booking.pay_token}`);
   }
 

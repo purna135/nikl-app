@@ -54,6 +54,7 @@ The poster button is hidden while AI poster reading is on hold (your call, 21 No
 | 2 | **Test on your phone** with Expo Go (1.2): book an event, see the QR code, and try the door scanner (steps 10–11 above). | No. |
 | 3 | **Register the business** (2.1): payouts to clubs (Razorpay Route) can't start without it. | Payouts only. Everything else keeps going. |
 | 3b | **Firebase for push notifications** (1.8), when you want real pushes on your phone. | No: Activity works without it. |
+| 3c | **PostHog key** (1.9) for anonymous usage analytics. | No: nothing is sent until then. |
 | 4 | Two **open questions** in DECISIONS.md: who pays Razorpay's fee on refunds, and whether guests may cancel paid bookings. | No: today Nikl absorbs the fee and only clubs refund. |
 | 5 | **Restrict your Mapbox token** (1.5, last step). | No, but do it before sharing links widely. |
 | 6 | Decide the **domain** (2.5), since public event links will look like `nikl.app/e/...`. | No, the links can change later. |
@@ -153,6 +154,12 @@ The phone map uses Mapbox's native code, which Expo Go can't run, so you install
 - [ ] **Project settings (⚙) → Service accounts → Generate new private key → Generate key.** A JSON file downloads: this one is **secret**. Don't send it in chat, don't put it in the project folder.
 - [ ] Give that key to Expo: in PowerShell, in `apps\mobile`, run `npx eas-cli@latest credentials` → **Android** → **development** → **Google Service Account** → **Manage your Google Service Account Key for Push Notifications (FCM V1)** → **Set up** → **Upload a new service account key** → pick the downloaded file. Then delete the file from your Downloads folder.
 - [ ] Tell Claude "Firebase done". Claude then connects the app to it, switches push on for the hosted project, and asks you to make a new test build (1.7).
+
+### 1.9 Usage analytics (PostHog, 5 min) — *optional, before the beta*
+*Nikl already records anonymous usage (which screens and steps people use; never names or numbers). It needs a free PostHog account to send it to.*
+- [ ] Go to **posthog.com** → **Get started - free** → choose the **EU** cloud (data in Europe) → create an organisation and a project called **Nikl**.
+- [ ] Skip the install steps. In **Project settings**, copy the **Project API key** (starts with `phc_`; it's public, fine to send to Claude) and note the host shown (e.g. `https://eu.i.posthog.com`).
+- [ ] Send both to Claude; Claude adds them to the app and website settings.
 
 ---
 

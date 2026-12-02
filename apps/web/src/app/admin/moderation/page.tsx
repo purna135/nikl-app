@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { formatTimeAgo } from "@nikl/utils";
 import { isPlatformAdmin, requireUser } from "@/lib/auth";
+import { AdminNav } from "@/components/admin-nav";
 import { DashSkeleton, OrganizerHeader, Pill } from "@/components/organizer-ui";
 import { postMediaUrl } from "@/lib/media";
 import { resolveReportAction, setModerationModeAction } from "../actions";
@@ -26,13 +26,7 @@ export default function ModerationPage() {
     <>
       <OrganizerHeader section="Nikl admin" />
       <main className="wrap dash">
-        <nav className="club-switch" aria-label="Admin pages" style={{ marginBottom: 16 }}>
-          <Link href="/admin/clubs">Club pages</Link>
-          <Link href="/admin/moderation" aria-current="page">
-            Moderation
-          </Link>
-          <Link href="/admin/refunds">Refunds</Link>
-        </nav>
+        <AdminNav current="/admin/moderation" />
         <h1>Moderation</h1>
         <Suspense fallback={<DashSkeleton />}>
           <Moderation />
@@ -51,10 +45,11 @@ async function Moderation() {
     return <p className="notice notice-bad">Only Nikl admins can see this page.</p>;
   }
 
-  const [{ data: queue, error }, { data: reports }, { data: setting }] = await Promise.all([
+  const [{ data: queue, error }, { data: reports }, { data: setting }, { data: profiles }] = await Promise.all([
     supabase.rpc("moderation_queue"),
     supabase.rpc("open_reports"),
     supabase.from("app_settings").select("value").eq("key", "moderation_mode").maybeSingle(),
+    supabase.rpc("pending_profiles"),
   ]);
   const mode = setting?.value === "publish" ? "publish" : "review";
 
@@ -124,6 +119,42 @@ async function Moderation() {
                 <ModerateForm targetType={item.target_type === "story" ? "story" : "post"} targetId={item.target_id} />
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>
+          Profile photos and bios to check <span className="muted small">({profiles?.length ?? 0})</span>
+        </h2>
+        {(profiles ?? []).length === 0 ? (
+          <p className="muted">Nothing waiting. New profile photos and bios show up here while checking is on.</p>
+        ) : (
+          <ul className="review-list">
+            {(profiles ?? []).map((item) => {
+              const photo = postMediaUrl(item.new_avatar);
+              return (
+                <li key={item.user_id}>
+                  <div className="review-main">
+                    <div className="actions-row">
+                      <strong>{item.username ? `@${item.username}` : item.name ?? "someone"}</strong>
+                      <Pill tone="warn">Waiting</Pill>
+                    </div>
+                    <span className="muted small">{item.since ? ago(item.since) : ""}</span>
+                    {photo && (
+                      <div className="mod-photos">
+                        <a href={photo} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a profile photo under review, from Supabase Storage */}
+                          <img src={photo} alt="New profile photo under review" loading="lazy" />
+                        </a>
+                      </div>
+                    )}
+                    {item.new_bio && <p style={{ margin: 0 }}>New bio: {item.new_bio}</p>}
+                  </div>
+                  <ModerateForm targetType="profile" targetId={item.user_id} />
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

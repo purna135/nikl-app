@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { Alert, Platform, Share } from 'react-native';
 import { router } from 'expo-router';
 import type { NiklClient } from '@nikl/supabase';
+import { track } from './analytics';
 import { useAuth } from './auth';
 import { useFocusData } from './focus-data';
 import { supabase } from './supabase';
@@ -91,6 +92,13 @@ export function friendlyMessage(error: { code?: string; message?: string }): str
   return ours && message ? message : OFFLINE;
 }
 
+/** Anonymous analytics for a follow or save that went through (only ids of public clubs and events). */
+function trackTap(kind: Kind, id: string) {
+  if (kind === 'save') track('event_saved', { event_id: id });
+  else if (kind === 'follow') track('club_followed', { club_id: id });
+  else if (kind === 'followUser') track('person_followed');
+}
+
 async function run(client: NiklClient, kind: Kind, id: string, on: boolean) {
   const mySeq = ++seq;
   const myGeneration = generation;
@@ -106,6 +114,7 @@ async function run(client: NiklClient, kind: Kind, id: string, on: boolean) {
   if (myGeneration !== generation) return;
 
   const latest = taps[kind].get(id)?.pending?.seq === mySeq;
+  if (problem === null && on) trackTap(kind, id);
   if (problem === null) {
     update(kind, id, (entry) => ({
       pending: latest ? undefined : entry.pending,
@@ -215,7 +224,7 @@ const PUBLIC_SITE = (process.env.EXPO_PUBLIC_SITE_URL ?? '').replace(/\/+$/, '')
 export const eventLink = (slug: string): string | null => (/^https:\/\//.test(PUBLIC_SITE) ? `${PUBLIC_SITE}/e/${slug}` : null);
 
 /** Opens the phone's share sheet for an event (with its web link once the site is live). */
-export function shareEvent(title: string, slug: string) {
+export function shareEvent(title: string, slug: string, eventId?: string | null) {
   const url = eventLink(slug);
   const text = `${title} · on Nikl`;
   // iOS shares the link as a rich preview; Android only takes a text message.
@@ -224,5 +233,11 @@ export function shareEvent(title: string, slug: string) {
       ? { url, message: title }
       : { title, message: `${title}\n${url}` }
     : { title, message: text };
-  Share.share(content).catch(() => {});
+  Share.share(content).then(
+    (result) => {
+      // Android always reports "shared"; iPhone also tells us when the sheet was closed.
+      if (eventId && result.action === Share.sharedAction) track('link_shared', { event_id: eventId, with_link: url !== null });
+    },
+    () => {},
+  );
 }

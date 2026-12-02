@@ -20,19 +20,24 @@ function launch(max: number) {
   });
 }
 
+/** One photo, cropped to a square by the person (iPhone's crop is always square; Android follows `aspect`). */
+function launchSquare() {
+  return ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
+}
+
 /**
- * Opens the phone's photo picker for up to `max` photos. The system picker needs no permission on
- * current phones; if the phone still asks for one, we ask once and report a "no" as `denied`.
+ * The system picker needs no permission on current phones; if the phone still asks for one, we
+ * ask once and report a "no" as `denied`.
  */
-export async function pickPhotos(max: number): Promise<PickResult> {
+async function pick(open: () => Promise<ImagePicker.ImagePickerResult>, max: number): Promise<PickResult> {
   let result: ImagePicker.ImagePickerResult;
   try {
-    result = await launch(max);
+    result = await open();
   } catch {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) return { status: 'denied' };
-      result = await launch(max);
+      result = await open();
     } catch {
       return { status: 'failed' };
     }
@@ -42,6 +47,16 @@ export async function pickPhotos(max: number): Promise<PickResult> {
     status: 'picked',
     photos: result.assets.slice(0, max).map((a) => ({ uri: a.uri, width: a.width, height: a.height })),
   };
+}
+
+/** Opens the phone's photo picker for up to `max` photos. */
+export function pickPhotos(max: number): Promise<PickResult> {
+  return pick(() => launch(max), max);
+}
+
+/** Opens the photo picker for one photo with the phone's square crop (a profile photo). */
+export function pickSquarePhoto(): Promise<PickResult> {
+  return pick(launchSquare, 1);
 }
 
 /** Explains a failed pick. Cancelling says nothing. */
@@ -60,10 +75,23 @@ export function explainPickProblem(result: PickResult) {
 const MAX_WIDTH = 1080;
 const JPEG_QUALITY = 0.8;
 
-async function compress(photo: PickedPhoto): Promise<string> {
+export type UploadOptions = {
+  /** Shrink to at most this wide (default 1080). */
+  maxWidth?: number;
+  /** Cut the middle square out if the photo isn't square yet (profile photos). */
+  square?: boolean;
+};
+
+async function compress(photo: PickedPhoto, options: UploadOptions): Promise<string> {
   const context = ImageManipulator.manipulate(photo.uri);
   try {
-    const width = shrinkWidth(photo.width, MAX_WIDTH);
+    let fullWidth = photo.width;
+    if (options.square && photo.width > 0 && photo.height > 0 && photo.width !== photo.height) {
+      const side = Math.min(photo.width, photo.height);
+      context.crop({ originX: Math.floor((photo.width - side) / 2), originY: Math.floor((photo.height - side) / 2), width: side, height: side });
+      fullWidth = side;
+    }
+    const width = shrinkWidth(fullWidth, options.maxWidth ?? MAX_WIDTH);
     if (width !== null) context.resize({ width, height: null });
     const image = await context.renderAsync();
     try {
@@ -81,8 +109,8 @@ async function compress(photo: PickedPhoto): Promise<string> {
  * Shrinks a photo and uploads it to the person's own folder in "post-media".
  * Returns the storage path ("<user id>/<uuid>.jpg") that posts and stories point to. Throws on failure.
  */
-export async function uploadPhoto(client: NiklClient, userId: string, photo: PickedPhoto): Promise<string> {
-  const uri = await compress(photo);
+export async function uploadPhoto(client: NiklClient, userId: string, photo: PickedPhoto, options: UploadOptions = {}): Promise<string> {
+  const uri = await compress(photo, options);
   const body = await (await fetch(uri)).arrayBuffer();
   const path = `${userId.toLowerCase()}/${randomUUID().toLowerCase()}.jpg`;
   const { error } = await client.storage.from('post-media').upload(path, body, { contentType: 'image/jpeg', upsert: false });

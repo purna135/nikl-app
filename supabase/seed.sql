@@ -152,13 +152,7 @@ insert into public.stories (id, author_type, author_id, kind, event_id, template
   ('50000000-0000-4000-8000-000000000007', 'club', 'c0000000-0000-4000-8000-000000000011', 'event_auto', 'e0000000-0000-4000-8000-000000000011', '{"kicker": "Sunday 5 PM"}',   'approved', now() + interval '24 hours', null)
 on conflict (id) do nothing;
 
--- City Passport badges ------------------------------------------------------------
-insert into public.badges (id, name, description, icon) values
-  ('first_nikl',  'First Nikl',  'Booked your first plan',          '🎟️'),
-  ('early_bird',  'Early Bird',  'Went to 3 sunrise events',        '🌅'),
-  ('explorer',    'Explorer',    'Tried 6 different categories',    '🧭'),
-  ('squad_goals', 'Squad Goals', 'Planned 3 outings with friends',  '👯')
-on conflict (id) do nothing;
+-- City Passport badges come from the week 9 migration (DECISIONS.md P40), not sample data.
 
 -- Sample clubs were set up by Nikl, so they start approved (DECISIONS.md P15)
 update public.clubs set review_status = 'approved', reviewed_at = now() where review_status = 'pending';

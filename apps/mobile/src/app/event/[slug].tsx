@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +8,7 @@ import { openClub } from '@/components/feed';
 import { IconButton, VerifiedTick } from '@/components/social';
 import { Button, EmptyState, T } from '@/components/ui';
 import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
+import { recordEventView, track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { spotsLabel, upcomingDates, useEventDetail, type EventDate, type EventDetail } from '@/lib/event-detail';
 import { categoryLook } from '@/lib/explore';
@@ -27,6 +29,14 @@ export default function EventScreen() {
   const saves = useSavedEventIds();
   const social = useSocial();
   const saved = event ? social.isSaved(event.id, saves.data?.has(event.id) ?? false, saves.fetchedAt) : false;
+
+  // One view each time this screen opens (the database counts one per phone per day for the club).
+  const eventId = event?.id ?? null;
+  useEffect(() => {
+    if (!eventId) return;
+    recordEventView(eventId);
+    track('event_viewed', { event_id: eventId });
+  }, [eventId]);
 
   let body;
   if (status === 'ready' && event && loadedAt) {
@@ -189,7 +199,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
 
         <View style={styles.shareRow}>
           {dates.length > 0 && <Button label="Share to your plans" kind="secondary" onPress={shareToPlans} />}
-          <Button label="Share" kind="secondary" onPress={() => shareEvent(event.title, event.slug)} />
+          <Button label="Share" kind="secondary" onPress={() => shareEvent(event.title, event.slug, event.id)} />
         </View>
       </ScrollView>
 
@@ -201,7 +211,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
             Free entry. No booking needed, just turn up.
           </T>
         ) : only && onlyStatus && allFull ? (
-          <WaitlistBox occurrenceId={only.id} status={onlyStatus} onChanged={waitlist.refresh} />
+          <WaitlistBox occurrenceId={only.id} eventId={event.id} status={onlyStatus} onChanged={waitlist.refresh} />
         ) : allFull ? (
           <Button label="Join the waitlist" onPress={() => book()} />
         ) : (

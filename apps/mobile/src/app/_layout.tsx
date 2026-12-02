@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { palette } from '@nikl/tokens';
 import { FlashBanner } from '@/components/flash';
+import { trackAppOpened } from '@/lib/analytics';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { usePushNotifications } from '@/lib/push';
 
@@ -15,6 +17,10 @@ export default function RootLayout() {
     colors: { ...base.colors, primary: p.accent, background: p.app, card: p.app, text: p.ink, border: p.hair },
   };
 
+  useEffect(() => {
+    trackAppOpened();
+  }, []);
+
   return (
     <AuthProvider>
       <ThemeProvider value={theme}>
@@ -26,13 +32,18 @@ export default function RootLayout() {
             <Stack.Screen name="profile-setup" options={{ gestureEnabled: false }} />
             <Stack.Screen name="event/[slug]" />
             <Stack.Screen name="book/[slug]" options={{ animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="club/[handle]" />
-            <Stack.Screen name="u/[username]" />
+            <Stack.Screen name="club/[handle]/index" />
+            <Stack.Screen name="club/[handle]/followers" />
+            <Stack.Screen name="u/[username]/index" />
+            <Stack.Screen name="u/[username]/followers" />
+            <Stack.Screen name="u/[username]/following" />
             <Stack.Screen name="post/[id]" />
             <Stack.Screen name="checkin/index" />
             <Stack.Screen name="checkin/[occurrenceId]" />
             <Stack.Screen name="activity" />
             <Stack.Screen name="settings/notifications" />
+            {/* No swipe-back: it would lose unsaved changes (✕ and Android back ask first). */}
+            <Stack.Screen name="settings/profile" options={{ gestureEnabled: false }} />
             <Stack.Screen
               name="stories"
               options={{ presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' }, gestureEnabled: false }}

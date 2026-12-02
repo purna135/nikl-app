@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 
 /** Share sheet on phones, copy link on desktop, plus a direct WhatsApp share (how most plans spread in India). */
-export function ShareButtons({ title }: { title: string }) {
+export function ShareButtons({ title, eventId }: { title: string; eventId?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function share() {
     const url = window.location.href;
+    track("link_shared", { event_id: eventId, via: "share" });
     if (navigator.share) {
       try {
         await navigator.share({ title, url });
@@ -26,6 +28,7 @@ export function ShareButtons({ title }: { title: string }) {
   }
 
   function whatsapp() {
+    track("link_shared", { event_id: eventId, via: "whatsapp" });
     const text = `${title} ${window.location.href}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   }

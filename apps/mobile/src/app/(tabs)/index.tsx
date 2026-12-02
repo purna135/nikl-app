@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityButton } from '@/components/activity';
+import { FeaturedRow } from '@/components/featured';
 import { CaughtUp, PostCard, StoriesRow, SuggestedClubs } from '@/components/feed';
 import { ContentMenu, useContentMenu } from '@/components/safety';
 import { Sheet, SheetRow, SheetTitle } from '@/components/sheet';
@@ -10,6 +11,7 @@ import { IconButton } from '@/components/social';
 import { EmptyState, Wordmark } from '@/components/ui';
 import { useUnreadActivity } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
+import { useFeaturedEventIds } from '@/lib/explore';
 import { useHomeFeed, type FeedPost, type HomeData } from '@/lib/feed';
 import { useHidden } from '@/lib/safety';
 import { authorKey, ringFor, useStoryState, visibleStoryGroups } from '@/lib/stories';
@@ -40,6 +42,11 @@ export default function HomeScreen() {
   const [creating, setCreating] = useState(false);
   const menu = useContentMenu();
   const unread = useUnreadActivity();
+  const featured = useFeaturedEventIds();
+  const refreshAll = () => {
+    void refresh();
+    void featured.refresh();
+  };
 
   const openCreate = () => {
     if (authLoading) return;
@@ -103,10 +110,11 @@ export default function HomeScreen() {
             <SuggestedClubs clubs={data.suggestions} fetchedAt={fetchedAt} />
           )
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={t.muted} colors={[t.accent]} />}
         ListHeaderComponent={
           <>
             <StoriesRow groups={groups} seen={seen} me={data.me} signedIn={signedIn} />
+            <FeaturedRow ids={featured.data ?? []} />
             {failed && (
               <Text style={[styles.note, { color: t.warn }]} accessibilityLiveRegion="polite">
                 Couldn’t refresh. Showing your last feed.

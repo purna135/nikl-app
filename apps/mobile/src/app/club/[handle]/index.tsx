@@ -5,6 +5,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EventCard, PosterTile } from '@/components/event-card';
 import { openEvent } from '@/components/feed';
+import { openFollowList } from '@/components/follow-list';
+import { Stat } from '@/components/people';
 import { ClubAvatar, FollowButton, VerifiedTick } from '@/components/social';
 import { EmptyState, T } from '@/components/ui';
 import { firstPhotoPath, useClubProfile, type ClubData, type ClubPost, type ClubProfile } from '@/lib/club';
@@ -135,7 +137,12 @@ function ClubBody({
           <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={82} />
           <View style={styles.stats}>
             <Stat value={explore.loading ? '–' : count(events.length)} label="upcoming" spoken={`${events.length} upcoming ${events.length === 1 ? 'event' : 'events'}`} />
-            <Stat value={count(followers)} label={followers === 1 ? 'follower' : 'followers'} />
+            <Stat
+              value={count(followers)}
+              label={followers === 1 ? 'follower' : 'followers'}
+              hint="Opens the list of followers"
+              onPress={() => openFollowList('club', club.handle, 'followers')}
+            />
             {rated ? (
               <Stat value={`${club.rating_avg?.toFixed(1)}★`} label="rating" spoken={`Rated ${club.rating_avg?.toFixed(1)} out of 5`} />
             ) : (
@@ -208,16 +215,6 @@ function ClubBody({
   );
 }
 
-function Stat({ value, label, spoken }: { value: string; label: string; spoken?: string }) {
-  const t = useNiklTheme();
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={spoken ?? `${value} ${label}`}>
-      <Text style={[styles.statValue, { color: t.ink }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: t.muted }]}>{label}</Text>
-    </View>
-  );
-}
-
 /** Three photos or posters per row, edge to edge. Posts about an event open it. */
 function PostGrid({ posts }: { posts: ClubPost[] }) {
   const t = useNiklTheme();
@@ -283,9 +280,6 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.lg },
   profRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   stats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
-  stat: { alignItems: 'center' },
-  statValue: { fontSize: fontSize.lg + 1, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: fontSize.sm },
   bio: { gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 1 },
   bioText: { marginTop: space.xs, lineHeight: 21 },

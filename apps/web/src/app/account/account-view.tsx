@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatIndianPhone } from "@nikl/utils";
 import { getSupabase, supabaseConfigured } from "@/lib/supabase/client";
+import { analyticsAllowed, setAnalyticsAllowed } from "@/lib/analytics";
 
 type View = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; id: string; phone: string | null };
 
@@ -80,9 +81,28 @@ export function AccountView() {
       <Link className="btn dark block" href="/organizer">
         Organizer dashboard
       </Link>
+      <UsageToggle />
       <button className="btn block" onClick={signOut}>
         Log out
       </button>
     </div>
+  );
+}
+
+/** "Share anonymous usage data" for this browser (DECISIONS.md T36). Shown only after the account loads. */
+function UsageToggle() {
+  const [on, setOn] = useState(() => analyticsAllowed());
+  return (
+    <label className="check">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          setOn(e.target.checked);
+          setAnalyticsAllowed(e.target.checked);
+        }}
+      />
+      Share anonymous usage data (helps us improve Nikl; never your name or number)
+    </label>
   );
 }

@@ -20,26 +20,34 @@ export function leaveComposer() {
  * The frame for "New post" and "Share your plans": ✕, a title, the form and a big button at the
  * bottom. ✕ asks before throwing away a draft.
  */
+/** What ✕ (and Android's back button) asks before throwing away unsaved work. */
+export type DiscardCopy = { title: string; body: string; confirm: string };
+
+const DRAFT: DiscardCopy = { title: 'Throw away this draft?', body: 'What you’ve added so far won’t be saved.', confirm: 'Throw away' };
+
 export function ComposerFrame({
   title,
   dirty,
   busy,
   children,
   footer,
+  discard = DRAFT,
 }: {
   title: string;
   dirty: boolean;
   busy: boolean;
   children: ReactNode;
   footer: ReactNode;
+  discard?: DiscardCopy;
 }) {
   const t = useNiklTheme();
+  const { title: askTitle, body: askBody, confirm } = discard;
   const cancel = () => {
     if (busy) return;
     if (!dirty) return leaveComposer();
-    Alert.alert('Throw away this draft?', 'What you’ve added so far won’t be saved.', [
+    Alert.alert(askTitle, askBody, [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Throw away', style: 'destructive', onPress: leaveComposer },
+      { text: confirm, style: 'destructive', onPress: leaveComposer },
     ]);
   };
   // Android's back button asks too, instead of silently throwing the draft away.
@@ -47,14 +55,14 @@ export function ComposerFrame({
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (busy) return true;
       if (!dirty) return false;
-      Alert.alert('Throw away this draft?', 'What you’ve added so far won’t be saved.', [
+      Alert.alert(askTitle, askBody, [
         { text: 'Keep editing', style: 'cancel' },
-        { text: 'Throw away', style: 'destructive', onPress: leaveComposer },
+        { text: confirm, style: 'destructive', onPress: leaveComposer },
       ]);
       return true;
     });
     return () => sub.remove();
-  }, [dirty, busy]);
+  }, [dirty, busy, askTitle, askBody, confirm]);
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, { backgroundColor: t.app }]}>
       <View style={[styles.topBar, { borderBottomColor: t.hair }]}>

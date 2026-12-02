@@ -43,7 +43,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Nikl uses your photos only when you pick them for a post or your plans.",
+          "photosPermission": "Nikl uses your photos only when you pick them for a post, your plans or your profile photo.",
           "cameraPermission": "Club teams use the camera to scan tickets at the door.",
           "microphonePermission": false
         }
