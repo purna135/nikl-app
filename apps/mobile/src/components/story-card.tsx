@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatEventDay, formatEventTime, priceSummary } from '@nikl/utils';
 import { categoryLook } from '@/lib/explore';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
+import { onDevMachine } from '@/lib/dev-host';
 
 /** The event a story is about, as far as the card needs it. */
 export type StoryEvent = {
@@ -99,7 +100,7 @@ export function StoryCard({
       {kicker ? <Kicker text={kicker} small={small} /> : null}
       <View style={styles.middle}>
         {event?.posterUrl ? (
-          <Image source={{ uri: event.posterUrl }} style={[styles.poster, { width: small ? '62%' : '68%', borderRadius: radius.lg * k }]} contentFit="cover" transition={small ? 0 : 150} />
+          <Image source={{ uri: onDevMachine(event.posterUrl) }} style={[styles.poster, { width: small ? '62%' : '68%', borderRadius: radius.lg * k }]} contentFit="cover" transition={small ? 0 : 150} />
         ) : (
           <View style={[styles.emoji, { width: 110 * k, height: 110 * k, borderRadius: 55 * k, backgroundColor: t.app }]}>
             <Text style={{ fontSize: 52 * k }}>{look.emoji}</Text>

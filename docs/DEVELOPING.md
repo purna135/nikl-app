@@ -25,7 +25,7 @@ Setup steps live in [README.md](../README.md#setup), so they aren't repeated her
 | `pnpm db:test` | pgTAP database tests in `supabase/tests` |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Every workspace, through Turborepo |
 | `pnpm build` | Production build of the website |
-| `pnpm exec supabase functions serve --env-file supabase/functions/.env` | Run Edge Functions locally (needed for paying; see "Testing payments locally") |
+| `pnpm dev:payments` | Run the Edge Functions locally (`supabase functions serve --env-file supabase/functions/.env`), needed for paying and refunds; see "Testing payments locally" |
 
 Supabase Studio (table viewer and SQL editor) runs at http://127.0.0.1:54323 while the database is up.
 
@@ -34,7 +34,7 @@ Supabase Studio (table viewer and SQL editor) runs at http://127.0.0.1:54323 whi
 | File (git-ignored) | Variables |
 |---|---|
 | `apps/web/.env.local` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_MAPBOX_TOKEN` (public `pk.` token), `NEXT_PUBLIC_POSTER_AI_ENABLED` |
-| `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL` (on a phone, your PC's LAN IP), `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_MAPBOX_TOKEN`, `EXPO_PUBLIC_SITE_URL` (leave empty until the domain is live), `EXPO_PUBLIC_WEB_URL` (the website that hosts the pay page; locally `http://<PC's LAN IP>:3000`) |
+| `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL` (locally `http://localhost:54321`), `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_MAPBOX_TOKEN`, `EXPO_PUBLIC_SITE_URL` (leave empty until the domain is live), `EXPO_PUBLIC_WEB_URL` (the website that hosts the pay page; locally `http://localhost:3000`). While developing, the app swaps a local address (localhost, 127.0.0.1 or a private Wi-Fi address) for the address the phone used to reach the dev server (`lib/dev-host.ts`, `onDevMachine`), so a new Wi-Fi needs no edit: restart the dev server and scan its new QR code. After editing this file, start the dev server once with `--clear` (values are built into the app). |
 | `supabase/functions/.env` | `ANTHROPIC_API_KEY`, or `POSTER_AI_MOCK=true` for sample answers; optional `POSTER_AI_MODEL`, `POSTER_AI_DAILY_LIMIT`. Payments: `PAYMENTS_MODE` (`mock` locally; unset = off), and for `razorpay` mode `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (on hosted projects these are Supabase secrets) |
 
 Missing values (or the `replace-with-…` placeholders) count as "not connected": public pages and app screens show an empty state, and the login screens say which file to fill in.
@@ -71,7 +71,7 @@ Shared packages ship TypeScript source with no build step. The web app compiles 
 
 ### `apps/web`
 
-`next.config.ts` turns on `cacheComponents` and `partialPrefetching`, and in development allows `192.168.*.*` (`allowedDevOrigins`) so a phone on the same Wi-Fi can open the dev site. `src/proxy.ts` is Next 16's renamed middleware: it only refreshes the Supabase session cookie on `/organizer`, `/admin` and `/account` (and everything under them), `/tickets` and `/e/<slug>/book`. It is not an auth gate; pages check the user themselves.
+`next.config.ts` turns on `cacheComponents` and `partialPrefetching`, and in development allows private addresses (`allowedDevOrigins`: `192.168.*.*`, `10.*.*.*`, `172.*.*.*`) so a phone on the same Wi-Fi or hotspot can open the dev site. `src/proxy.ts` is Next 16's renamed middleware: it only refreshes the Supabase session cookie on `/organizer`, `/admin` and `/account` (and everything under them), `/tickets` and `/e/<slug>/book`. It is not an auth gate; pages check the user themselves.
 
 | Route | Files in `src/app/` | Notes |
 |---|---|---|
@@ -141,7 +141,8 @@ Package age rule: pnpm refuses package versions younger than about two weeks (su
 
 Key modules in `src/lib/` and `src/components/`:
 
-- **`lib/supabase.ts`**: the app's client (from `@nikl/supabase`). The session is stored with `expo-sqlite` localStorage (T11) and only auto-refreshes while the app is in the foreground. `null` when `.env` is missing.
+- **`lib/dev-host.ts`**: `onDevMachine(url)`. In development only, a local address (localhost, 127.0.0.1, 10.0.2.2 or a private Wi-Fi range) becomes the address the phone reached the dev server on (`Constants.expoConfig.hostUri`). Used for the Supabase URL, the pay page and posters saved as `http://127.0.0.1:54321/…`. Release builds and `--tunnel` leave addresses alone.
+- **`lib/supabase.ts`**: the app's client (from `@nikl/supabase`). The session is stored with `expo-sqlite` localStorage under the fixed key `nikl-auth` (T11; the default key would follow the server address, which changes with the Wi-Fi while developing) and only auto-refreshes while the app is in the foreground. `null` when `.env` is missing.
 - **`lib/auth.tsx`**: `AuthProvider` / `useAuth()` keep the session in React state. On sign-out it calls `clearSavedOnLogout()`.
 - **`lib/offline.ts`**: saved copies for no-signal moments, in the same expo-sqlite localStorage, keyed `nikl:v1:<kind>:<user id>…`: `readSaved`, `writeSaved`, `removeSaved`, `removeSavedWhere`, `formatSavedAt`. Logging out removes them all except unsent door scans (`door-queue`, codes only).
 - **`lib/checkin.ts`**: door check-in (P29, T16). `fetchCheckinDates` (saves the dates; drops saved guest lists of dates no longer listed), `refreshDoor` (sends queued scans, then downloads and saves `guest_list`), `scanAtDoor` (`parseTicketScan`, then `check_in` with a 6 s limit, 2.5 s once offline; no answer, no connection or a 5xx = offline → decided from the saved list, a valid ticket is marked used on the phone and queued), `syncDoor` (sends the queue oldest first with `p_scanned_at`; a refused scan stays queued without holding up the rest; tells the door when someone else got there first or the ticket was refunded), `undoAtDoor`, `useDoor` (a module store per user and date), `doorCounts`.
@@ -461,10 +462,10 @@ There are no end-to-end tests yet (Maestro and Playwright are planned in DEV_PLA
 1. Put `PAYMENTS_MODE=mock` in `supabase/functions/.env` (git-ignored).
 2. With the database up, run `pnpm exec supabase functions serve --env-file supabase/functions/.env` and `pnpm dev:web`.
 3. Book a paid event. The pay page shows "Test mode" with **Pretend it worked** / **Pretend it failed**. Check `/tickets` for the codes.
-4. App: set `EXPO_PUBLIC_WEB_URL` in `apps/mobile/.env` to `http://<PC's LAN IP>:3000` so the phone can open the pay page.
+4. App: `EXPO_PUBLIC_WEB_URL=http://localhost:3000` in `apps/mobile/.env` is enough; on the phone it becomes the computer's Wi-Fi address.
 5. Expiry without waiting: set a booking's `hold_expires_at` in the past in Studio, then `select public.expire_holds();`.
 6. Check-in and refunds: open your club's event in `/organizer`, then **Guest list and check-in →**. Type a ticket code from `/tickets` to check it in; **Refund** sends a pretend refund straight away (see `/admin/refunds`). To try someone else's club, make your test account an admin of it in Studio (`club_members`).
-7. Phone on another network: if the computer's IP changes (new Wi-Fi), update `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_WEB_URL` in `apps/mobile/.env`, restart `pnpm dev:mobile:go` and scan the new QR code. Guest Wi-Fi that keeps devices apart won't work; use a phone hotspot.
+7. Phone on another network: restart `pnpm dev:mobile:go` and scan the new QR code (the app follows the computer's new address by itself). Guest Wi-Fi that keeps devices apart (hotels, cafés) won't work: use the phone's hotspot.
 
 Razorpay test mode needs the founder's test keys ([NEXT_STEPS.md](../NEXT_STEPS.md) 2.4): `PAYMENTS_MODE=razorpay` plus the three `RAZORPAY_*` values.
 

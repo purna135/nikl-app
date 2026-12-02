@@ -82,7 +82,7 @@ pnpm dev:mobile:go     # Same, for Expo Go (no map: Explore shows the list)
 | `pnpm db:reset` | Rebuilds the local database from migrations + seed |
 | `pnpm db:types` | Regenerates database types after a migration |
 | `pnpm db:test` | Database tests (pgTAP, in `supabase/tests`): access rules, club approval, events, profiles, Explore, feed, stories, people's posts, privacy, moderation |
-| `pnpm exec supabase functions serve --env-file supabase/functions/.env` | Runs server functions locally (e.g. poster reading) |
+| `pnpm dev:payments` | Runs the server functions locally (payments, refunds, poster reading) |
 
 CI (GitHub Actions) runs on every push to `main` and every pull request: typecheck, lint, unit tests and the web build, plus a database job that applies the migrations, lints the schema and runs the pgTAP tests.
 

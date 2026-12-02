@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { Database } from '@nikl/supabase';
 import type { Nullable } from './explore';
+import { onDevMachine } from './dev-host';
 import { readSaved, writeSaved } from './offline';
 import { supabase } from './supabase';
 
@@ -116,7 +117,7 @@ export async function fetchWallet(userId: string): Promise<Wallet> {
   }
 }
 
-const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL;
+const WEB_URL = onDevMachine(process.env.EXPO_PUBLIC_WEB_URL);
 
 /** False on copies of the app without the website's address, where nobody can pay. */
 export const paymentsConfigured = Boolean(WEB_URL);

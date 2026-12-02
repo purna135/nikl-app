@@ -11,6 +11,7 @@
     "dev:web": "pnpm --filter @nikl/web dev",
     "dev:mobile": "pnpm --filter @nikl/mobile start",
     "dev:mobile:go": "pnpm --filter @nikl/mobile start:go",
+    "dev:payments": "supabase functions serve --env-file supabase/functions/.env",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

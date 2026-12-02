@@ -21,6 +21,15 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 
 ## Try it yourself (weeks 2–7 are done)
 
+**Starting everything** (PowerShell, in the project folder; one tab each):
+
+| What | Command | When |
+|---|---|---|
+| Database | Open **Docker Desktop**, then `pnpm db:start` | Once after starting the computer (it says "already running" otherwise) |
+| Phone app | `pnpm dev:mobile:go`, then scan the QR code with Expo Go | Every time; on a new Wi-Fi, just restart it and scan again |
+| Website (also the pay page) | `pnpm dev:web`, then http://localhost:3000 | When you use the website, or pay from the phone |
+| Payments and refunds | `pnpm dev:payments` | Only to try paying or refunds |
+
 1. Make sure **Docker Desktop** is running.
 2. In PowerShell in the project folder, run `pnpm dev:web`.
 3. Open http://localhost:3000/explore: the map of sample Bhubaneswar events. Try **Tonight**, **This weekend**, **Free**, a category, or search "patia". Tap a pin, then open an event page and press **Save**.
@@ -29,7 +38,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 6. Try: create a club page → add an event and **tap the map to drop the venue pin** → approve the club → press **New post**, add a photo and pick the event → it shows on your club page and in the app's Home feed.
 7. On your phone (1.2): **Home** is the social feed: tap a story circle to watch stories, tap **+** to post photos or share your plans, use ⋯ on a post to report or block. Your posts (and whether they're still being checked) are under **You**. Explore shows the list in Expo Go (the map needs the test build, 1.7).
 8. Post a photo from the phone, then approve it at http://localhost:3000/admin/moderation: it appears for people who follow you.
-9. **Book something**: on an event, tap **Book** (or **RSVP** for free ones), pick tickets, pay with **Pretend it worked** on the pay page (test mode, no money moves), then open **Tickets**. Organizers can add promo codes on an event's page. (Payments need `pnpm exec supabase functions serve --env-file supabase/functions/.env` running.)
+9. **Book something**: on an event, tap **Book** (or **RSVP** for free ones), pick tickets, pay with **Pretend it worked** on the pay page (test mode, no money moves), then open **Tickets**. Organizers can add promo codes on an event's page. (Payments need `pnpm dev:payments` running.)
 10. **Your ticket's QR code** is on **Tickets** (website and app). As an organizer, open your event in http://localhost:3000/organizer and press **Guest list and check-in →** under a date: type a ticket code to check it in, try it twice, press **Undo**, then **Refund** a booking and see it on http://localhost:3000/admin/refunds and on the guest's Tickets page.
 11. **Door check-in on the phone**: add a second test account to your club's **Team** (dashboard, bottom) as door staff, log in with it on the phone, then You → **Door check-in** → pick the date → scan the QR code shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later.
 
@@ -66,8 +75,8 @@ Claude then: starts the local database, fills in the local env files, tests phon
 
 ### 1.2 Try the app on your phone (5 min) — *optional but recommended*
 - [ ] Install **Expo Go** from the Play Store on your Android phone.
-- [ ] Keep the phone on the same Wi-Fi as your PC, and keep Docker Desktop running.
-- [ ] In PowerShell in the project folder, run `pnpm dev:mobile:go`, then scan the QR code with Expo Go. *(Expo Go shows Explore as a list. For the map, use the Nikl test build in 1.7.)*
+- [ ] Keep the phone on the same Wi-Fi as your PC, and keep Docker Desktop running. *Guest Wi-Fi (hotels, homestays, cafés) often keeps devices apart; then connect the PC to your phone's hotspot instead.*
+- [ ] In PowerShell in the project folder, run `pnpm dev:mobile:go`, then scan the QR code with Expo Go. *(Expo Go shows Explore as a list. For the map, use the Nikl test build in 1.7.)* **On a new Wi-Fi nothing needs changing**: stop it (Ctrl+C), run it again and scan the new QR code (the old entry under "Recently opened" in Expo Go points at the old address).
 - [ ] Go to the **You** tab → **Log in with your phone** → number `98765 43210`, code `123456`.
 - [ ] If Windows asks whether to allow access on private networks, click **Allow** (the phone needs to reach the local database).
 

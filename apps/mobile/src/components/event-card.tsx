@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { formatEventWhen } from '@nikl/utils';
 import { categoryLook, placeLabel, priceLabel, type ExploreEvent } from '@/lib/explore';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
+import { onDevMachine } from '@/lib/dev-host';
 
 /** The event's poster, or a soft category-coloured tile with its emoji when there is none. */
 export function PosterTile({
@@ -29,7 +30,7 @@ export function PosterTile({
       accessible={false}
       importantForAccessibility="no-hide-descendants">
       {posterUrl ? (
-        <Image source={{ uri: posterUrl }} style={StyleSheet.absoluteFill} contentFit={contentFit} transition={150} recyclingKey={recyclingKey} />
+        <Image source={{ uri: onDevMachine(posterUrl) }} style={StyleSheet.absoluteFill} contentFit={contentFit} transition={150} recyclingKey={recyclingKey} />
       ) : (
         <Text style={{ fontSize: emojiSize }}>{look.emoji}</Text>
       )}
