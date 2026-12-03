@@ -1,14 +1,22 @@
 import { useState } from 'react';
+import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ComposerFrame, ComposerGate, composerStyles, EventChoice, leaveComposer, Section } from '@/components/composer';
+import { PosterTile } from '@/components/event-card';
+import { ActingGate } from '@/components/organize/acting-gate';
+import { PostingAs, type ActingState } from '@/components/organize/account-switcher';
+import { ClubEventChoice } from '@/components/organize/club-event-choice';
 import { StoryCard, type StoryEvent } from '@/components/story-card';
 import { Button } from '@/components/ui';
+import { useActingAs } from '@/lib/acting';
 import { track } from '@/lib/analytics';
+import { postableEvents, useClubHome } from '@/lib/club-home';
 import { useExploreEvents, type ExploreEvent } from '@/lib/explore';
 import { invalidate } from '@/lib/focus-data';
 import { showFlash } from '@/lib/flash';
 import { explainPickProblem, pickPhotos, removePhotos, uploadPhoto, type PickedPhoto } from '@/lib/media';
+import { createClubStory, OrganizerError, type MyClub } from '@/lib/organizer';
 import { friendlyMessage, OFFLINE, useSavedEventIds, useSocial } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
@@ -22,13 +30,29 @@ function asStoryEvent(e: ExploreEvent): StoryEvent {
 /**
  * "Your plans": share an upcoming event you're going to as a 24-hour story, with an optional photo
  * and note. Opened from Home (+) or from an event ("Share to your plans", `event` = its id).
+ * While you're using Nikl as one of your clubs (DECISIONS.md P47), it adds a story for the club.
  */
 export default function SharePlanScreen() {
   const { event } = useLocalSearchParams<{ event?: string }>();
-  return <ComposerGate title="Share your plans">{(userId) => <PlanComposer userId={userId} initialEvent={event ?? null} />}</ComposerGate>;
+  return <ComposerGate title="Share your plans">{(userId) => <StoryOrPlan userId={userId} initialEvent={event ?? null} />}</ComposerGate>;
 }
 
-function PlanComposer({ userId, initialEvent }: { userId: string; initialEvent: string | null }) {
+/** Your plans as yourself, or a story as the club you're using Nikl as. */
+function StoryOrPlan({ userId, initialEvent }: { userId: string; initialEvent: string | null }) {
+  return (
+    <ActingGate title="New story">
+      <StoryOrPlanReady userId={userId} initialEvent={initialEvent} />
+    </ActingGate>
+  );
+}
+
+function StoryOrPlanReady({ userId, initialEvent }: { userId: string; initialEvent: string | null }) {
+  const acting = useActingAs();
+  if (acting.club) return <ClubStoryComposer key={acting.club.id} userId={userId} club={acting.club} acting={acting} initialEvent={initialEvent} />;
+  return <PlanComposer userId={userId} initialEvent={initialEvent} acting={acting} />;
+}
+
+function PlanComposer({ userId, initialEvent, acting }: { userId: string; initialEvent: string | null; acting: ActingState }) {
   const t = useNiklTheme();
   const { width } = useWindowDimensions();
   const saves = useSavedEventIds();
@@ -48,6 +72,7 @@ function PlanComposer({ userId, initialEvent }: { userId: string; initialEvent: 
   const trimmed = note.trim();
   const reviewed = photo !== null || trimmed.length > 0;
   const previewWidth = Math.min(width * 0.5, 220);
+  const dirty = chosen !== null && (reviewed || eventId !== initialEvent);
 
   async function addPhoto() {
     const result = await pickPhotos(1);
@@ -112,7 +137,8 @@ function PlanComposer({ userId, initialEvent }: { userId: string; initialEvent: 
   );
 
   return (
-    <ComposerFrame title="Share your plans" dirty={chosen !== null && (reviewed || eventId !== initialEvent)} busy={busy} footer={footer}>
+    <ComposerFrame title="Share your plans" dirty={dirty} busy={busy} footer={footer}>
+      <PostingAs state={acting} dirty={dirty} verb="Sharing" />
       <View
         style={[styles.preview, { width: previewWidth, height: (previewWidth * 16) / 9, backgroundColor: t.surface2 }]}
         accessible
@@ -168,6 +194,116 @@ function PlanComposer({ userId, initialEvent }: { userId: string; initialEvent: 
         {reviewed
           ? 'With a photo or note, Nikl checks your story before your followers see it (usually within a few hours).'
           : 'Just the event card goes up straight away.'}
+      </Text>
+    </ComposerFrame>
+  );
+}
+
+/**
+ * A 24-hour story for the club (like the website's "New story"): a photo, an event with a Book
+ * button, or both. The photo goes to your own post-media folder first.
+ */
+function ClubStoryComposer({ userId, club, acting, initialEvent }: { userId: string; club: MyClub; acting: ActingState; initialEvent: string | null }) {
+  const t = useNiklTheme();
+  const { width } = useWindowDimensions();
+  const home = useClubHome(club.id);
+  const rows = postableEvents(home.data?.events ?? []);
+  const [eventId, setEventId] = useState<string | null>(initialEvent);
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // An event from elsewhere (e.g. "Share to your plans" on another club's event) isn't offered.
+  const chosen = rows.find((r) => r.event.id === eventId) ?? null;
+  const ready = photo !== null || chosen !== null;
+  const dirty = photo !== null || (chosen !== null && eventId !== initialEvent);
+  const previewWidth = Math.min(width * 0.5, 220);
+  const live = club.review_status === 'approved';
+
+  async function addPhoto() {
+    const result = await pickPhotos(1);
+    if (result.status !== 'picked') return explainPickProblem(result);
+    setPhoto(result.photos[0] ?? null);
+  }
+
+  async function share() {
+    if (!supabase || !ready) return;
+    const client = supabase;
+    setBusy(true);
+    setProblem(null);
+    let path: string | null = null;
+    if (photo) {
+      try {
+        path = await uploadPhoto(client, userId, photo);
+      } catch {
+        setBusy(false);
+        setProblem('Couldn’t upload your photo. Check your internet connection and try again.');
+        return;
+      }
+    }
+    try {
+      await createClubStory(club.id, { mediaPath: path, eventId: chosen?.event.id ?? null });
+    } catch (e) {
+      await removePhotos(client, userId, [path]);
+      setBusy(false);
+      setProblem(e instanceof OrganizerError ? e.message : OFFLINE);
+      return;
+    }
+    invalidate('home:');
+    track('story_shared', { event_id: chosen?.event.id ?? null, with_photo: path !== null, as_club: true });
+    showFlash(live ? `Story shared as ${club.name}. It’s up for 24 hours.` : `Story saved. It shows once Nikl approves ${club.name} (stories last 24 hours).`);
+    leaveComposer();
+  }
+
+  const footer = (
+    <>
+      {problem && (
+        <Text style={[composerStyles.error, { color: t.like }]} accessibilityLiveRegion="polite">
+          {problem}
+        </Text>
+      )}
+      <Button label={ready ? 'Share story' : 'Add a photo or pick an event'} onPress={share} disabled={!ready} busy={busy} />
+    </>
+  );
+
+  let preview;
+  if (photo) {
+    preview = <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />;
+  } else if (chosen) {
+    preview = <PosterTile posterUrl={chosen.event.poster_url} category={chosen.event.category} emojiSize={40} recyclingKey={chosen.event.id} style={StyleSheet.absoluteFill} />;
+  } else {
+    preview = <Text style={[styles.previewEmpty, { color: t.muted }]}>Add a photo or pick an event below</Text>;
+  }
+
+  return (
+    <ComposerFrame title="New story" dirty={dirty} busy={busy} footer={footer}>
+      <PostingAs state={acting} dirty={dirty} verb="Sharing" />
+      <View
+        style={[styles.preview, { width: previewWidth, height: (previewWidth * 16) / 9, backgroundColor: t.surface2 }]}
+        accessible
+        accessibilityLabel={photo ? 'Preview of your photo' : chosen ? `Preview: ${chosen.event.title}` : 'Preview. Add a photo or pick an event first'}>
+        {preview}
+      </View>
+
+      <Section title="Photo" hint="Tall photos (9:16) fill the screen best. Optional if you pick an event.">
+        <View style={styles.photoRow}>
+          <View style={styles.grow}>
+            <Button label={photo ? 'Change photo' : 'Choose a photo'} kind="secondary" onPress={addPhoto} disabled={busy} />
+          </View>
+          {photo && (
+            <Pressable onPress={() => setPhoto(null)} disabled={busy} accessibilityRole="button" accessibilityLabel="Remove the photo" style={styles.link}>
+              <Text style={[styles.linkText, { color: t.accent }]}>Remove</Text>
+            </Pressable>
+          )}
+        </View>
+      </Section>
+
+      <Section title="Add a Book button for" hint="Optional. People can open and book the event from the story.">
+        <ClubEventChoice rows={rows} selected={chosen?.event.id ?? null} onSelect={setEventId} loading={home.loading} empty="Publish an event to add it to a story." />
+      </Section>
+
+      <Text style={[styles.info, { color: t.muted }]}>
+        {live ? 'Club stories go up straight away and last 24 hours.' : 'Your club is waiting for approval. Stories show up once it’s approved (they last 24 hours).'}
       </Text>
     </ComposerFrame>
   );

@@ -4,9 +4,11 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, Vi
 import { categoryById, formatEventWhen, formatIndianPhone } from '@nikl/utils';
 import { EventCard } from '@/components/event-card';
 import { CityPassport } from '@/components/passport';
+import { AccountSheet, AccountTitle } from '@/components/organize/account-switcher';
+import { ClubHome } from '@/components/organize/club-home';
 import { PersonPostGrid, ProfileHeader } from '@/components/people';
 import { Button, EmptyState, Screen, T } from '@/components/ui';
-import { openWebPage } from '@/lib/web';
+import { useActingAs } from '@/lib/acting';
 import { useAuth } from '@/lib/auth';
 import { fetchCheckinDates } from '@/lib/checkin';
 import { useExploreEvents } from '@/lib/explore';
@@ -62,10 +64,13 @@ export default function ProfileScreen() {
 function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) {
   const t = useNiklTheme();
   const { profile, loading } = useMyProfile(userId);
+  const acting = useActingAs();
+  const [switching, setSwitching] = useState(false);
   const phoneText = phone ? formatIndianPhone(`+${phone}`) : 'Not available';
 
   // Coming back to this tab reloads the profile; keep showing the last one meanwhile.
-  if (loading && !profile) {
+  // While your clubs load, don't flash your own profile if you were last using Nikl as a club.
+  if ((loading && !profile) || (acting.acting.kind === 'club' && !acting.club && acting.clubsLoading)) {
     return (
       <Screen>
         <ActivityIndicator style={{ marginTop: space.xxl }} accessibilityLabel="Loading your profile" />
@@ -82,6 +87,51 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
         <LogOutButton />
       </Screen>
     );
+  }
+
+  const club = acting.club;
+  const titleLabel = club ? club.handle : (profile?.username ?? 'You');
+  const header = (
+    <>
+      <View style={styles.titleRow}>
+        <View style={styles.grow}>
+          <AccountTitle
+            label={titleLabel}
+            spoken={club ? `Using Nikl as ${club.name}` : `Using Nikl as yourself, @${profile?.username ?? ''}`}
+            onPress={() => setSwitching(true)}
+          />
+        </View>
+        {acting.clubs.length > 0 && (
+          <Pressable
+            onPress={() => setSwitching(true)}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel="Switch account"
+            accessibilityHint="Choose yourself or one of your clubs"
+            style={({ pressed }) => [styles.switch, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
+            <Text style={[styles.switchText, { color: t.ink }]}>Switch</Text>
+          </Pressable>
+        )}
+      </View>
+      <AccountSheet visible={switching} onClose={() => setSwitching(false)} state={acting} me={profile} />
+    </>
+  );
+
+  const footer = (
+    <>
+      <SettingsRow
+        emoji="⚙️"
+        title="Settings"
+        sub="Notifications, reminders, privacy"
+        hint="Opens your settings"
+        onPress={() => router.push('/settings/notifications')}
+      />
+      <LogOutButton />
+    </>
+  );
+
+  if (club) {
+    return <ClubHome club={club} header={header} footer={footer} onRefreshClubs={acting.refreshClubs} />;
   }
 
   const details = (
@@ -105,25 +155,11 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
 
   return (
     <Screen>
-      <T variant="title">You</T>
+      {header}
       <DoorCheckinRow userId={userId} />
       {profile?.username ? <MyProfileAndPosts profile={profile} username={profile.username} details={details} /> : null}
       <SavedEvents />
-      <SettingsRow
-        emoji="🎪"
-        title="Host events"
-        sub="Create or run your club on the website (log in with the same number)"
-        hint="Opens the organizer dashboard on the website"
-        onPress={() => void openWebPage('/organizer')}
-      />
-      <SettingsRow
-        emoji="⚙️"
-        title="Settings"
-        sub="Notifications, reminders, privacy"
-        hint="Opens your settings"
-        onPress={() => router.push('/settings/notifications')}
-      />
-      <LogOutButton />
+      {footer}
     </Screen>
   );
 }
@@ -307,6 +343,10 @@ function SavedEvents() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  grow: { flex: 1, minWidth: 0 },
+  switch: { minHeight: touchTarget - 8, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
+  switchText: { fontSize: fontSize.md, fontWeight: '600' },
   card: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginVertical: space.xs },
   chip: { paddingHorizontal: space.sm + 2, paddingVertical: space.xs + 2, borderRadius: radius.pill },

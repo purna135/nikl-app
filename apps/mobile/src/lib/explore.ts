@@ -46,6 +46,11 @@ async function fetchExplore(previous: ExploreEvent[]): Promise<LoadState> {
 const SHARE_MS = 30_000;
 let shared: { at: number; load: Promise<LoadState> } | null = null;
 
+/** Forget the shared list (after an organizer adds or changes an event), so the next screen loads it fresh. */
+export function resetExploreCache(): void {
+  shared = null;
+}
+
 function loadShared(): Promise<LoadState> {
   if (shared && Date.now() - shared.at < SHARE_MS) return shared.load;
   const entry = { at: Date.now(), load: fetchExplore([]) };

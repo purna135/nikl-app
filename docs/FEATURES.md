@@ -502,9 +502,19 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **What it does:** if a screen or page fails, Nikl shows a calm "Something went wrong" with **Try again**, instead of a blank or technical screen.
 - **Today:** Website: built. App: built, not yet tried on a phone.
 
+### 51. Running your club from the app (organizers)
+
+- **What it does** (P47): everything an organizer does works in the app, with an **Instagram-style switch**. On **You**, tap your name (or **Switch**) to choose yourself or one of your clubs, or **+ Create a club**. As a club, You becomes the club's home:
+  - **New event**: poster, title, category, date and time (and end time), repeats weekly (up to 12), venue, area and address, a **map pin** (in the test build; in Expo Go people see the area), **Free RSVP** (optional spots) or **Paid** ticket types, women-only, description, then **Save as draft** or **Publish**.
+  - **Each event**: views, saves, bookings and check-ins; publish, edit, share, cancel (everyone is refunded) or delete a draft; its dates (cancel or bring back one date); **promo codes** (add, switch on or off).
+  - **Each date**: the **guest list** with what people paid, search, **Refund** (paid) or **Cancel RSVP** (free) before it starts, and **Open door scanner**.
+  - **Money** (sales, fees, refunds, payouts per date), **Organizers** (add by username, remove, leave), **Post** and **Story** as the club, and the club's public page.
+- **Sign-up:** "Host events too" goes straight to creating your club in the app.
+- **Today:** Built, not yet tested on a phone. The website keeps the same organizer dashboard; Nikl admin tools are on the website only. Changes made in the app show on the website within a minute or so.
+
 ## Try it yourself
 
-The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, `pnpm db:accounts` makes a test login for every kind of account (Nikl admin, two organizers of one club, users, a new organizer, and brand-new people to try sign-up); all use the code **123456**, and the list is in NEXT_STEPS.md step 4. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
+The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, `pnpm db:accounts` makes three test logins (user, organizer and Nikl admin) with sample data; all use the code **123456**, and the list is in NEXT_STEPS.md step 4. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
 
 ## What's not built yet
 

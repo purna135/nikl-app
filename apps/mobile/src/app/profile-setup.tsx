@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BBSR_AREAS, CATEGORIES, type Area, type CategoryId } from '@nikl/utils';
 import { profileSetupSchema } from '@nikl/validation';
 import { Button, Screen, T } from '@/components/ui';
-import { openWebPage } from '@/lib/web';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { radius, space, touchTarget, useNiklTheme } from '@/theme';
@@ -64,8 +63,10 @@ export default function ProfileSetupScreen() {
       return;
     }
     if (hosting) {
-      // Creating and running a club is on the website for now (log in there with the same number).
-      void openWebPage('/organizer?welcome=host');
+      // Hosts create their club next, in the app (DECISIONS.md P47). The club screen takes this
+      // one's place, so closing it still returns to wherever they came from.
+      router.replace('/organize/new-club' as Href);
+      return;
     }
     if (router.canGoBack()) router.back();
     else router.replace('/profile');
@@ -192,7 +193,7 @@ export default function ProfileSetupScreen() {
             ))}
           </View>
           <T variant="small">
-            {hosting ? 'Next, you’ll create your club on the Nikl website (log in there with the same number).' : 'You can start a club any time later too.'}
+            {hosting ? 'Next, you’ll create your club page. It takes a minute.' : 'You can start a club any time later too, from the You tab.'}
           </T>
         </View>
 

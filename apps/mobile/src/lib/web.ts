@@ -6,7 +6,7 @@ import { onDevMachine } from './dev-host';
 export const WEB_URL = onDevMachine(process.env.EXPO_PUBLIC_WEB_URL)?.replace(/\/+$/, '') || undefined;
 
 /** Pages of the website the app links to. */
-export type WebPage = '/privacy' | '/terms' | '/refund-policy' | '/account/delete' | '/organizer' | '/organizer?welcome=host';
+export type WebPage = '/privacy' | '/terms' | '/refund-policy' | '/account/delete';
 
 /** Opens a page of Nikl's website in an in-app browser. */
 export async function openWebPage(page: WebPage): Promise<void> {

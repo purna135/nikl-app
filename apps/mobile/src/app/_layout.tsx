@@ -54,6 +54,14 @@ export default function RootLayout() {
             {/* Composers slide up but are ordinary screens, so a closing sheet never clashes with them. No swipe-back: it would lose the draft. */}
             <Stack.Screen name="create/post" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="create/plan" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+            {/* Running a club in the app (DECISIONS.md P47). Forms slide up with no swipe-back, like the composers. */}
+            <Stack.Screen name="organize/new-club" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+            <Stack.Screen name="organize/[clubId]/organizers" />
+            <Stack.Screen name="organize/[clubId]/money" />
+            <Stack.Screen name="organize/event/new" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+            <Stack.Screen name="organize/event/[eventId]" />
+            <Stack.Screen name="organize/event/[eventId]/edit" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+            <Stack.Screen name="organize/date/[occurrenceId]" />
           </Stack>
           <FlashBanner />
           <PushNotifications />

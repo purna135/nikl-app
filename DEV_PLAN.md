@@ -358,6 +358,8 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Release check on 6+ Android phones ([docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md)) | ⏳ Founder and testers |
 | Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
 | Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
+| Three kinds of account (P45): user, organizer, Nikl admin; one organizer role; sign-up choice | ✅ Migration `20261205000000`; tried on the website |
+| Organizers do everything in the app with an account switch (P47): club home, create club, events, guests and refunds, promo codes, money, organizers, posting as the club; the database checks posters (S11) | ✅ Migration `20261206000000`; 287 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 
 ### Week 9 status (3 Dec 2026): featured events, profiles, City Passport, analytics
 

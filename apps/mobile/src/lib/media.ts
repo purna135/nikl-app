@@ -105,6 +105,12 @@ async function compress(photo: PickedPhoto, options: UploadOptions): Promise<str
   }
 }
 
+/** Shrinks a photo to a JPEG (UploadOptions) and returns its bytes, ready to upload anywhere. */
+export async function compressPhoto(photo: PickedPhoto, options: UploadOptions = {}): Promise<ArrayBuffer> {
+  const uri = await compress(photo, options);
+  return (await fetch(uri)).arrayBuffer();
+}
+
 /**
  * Shrinks a photo and uploads it to the person's own folder in "post-media".
  * Returns the storage path ("<user id>/<uuid>.jpg") that posts and stories point to. Throws on failure.

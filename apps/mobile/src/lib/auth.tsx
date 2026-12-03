@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { resetActing } from './acting';
 import { clearSavedOnLogout } from './offline';
 import { supabase } from './supabase';
 
@@ -15,7 +16,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setState({ loading: false, session: data.session }));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') clearSavedOnLogout();
+      if (event === 'SIGNED_OUT') {
+        clearSavedOnLogout();
+        resetActing();
+      }
       setState({ loading: false, session });
     });
     return () => data.subscription.unsubscribe();

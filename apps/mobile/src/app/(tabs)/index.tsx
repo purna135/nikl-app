@@ -9,6 +9,7 @@ import { ContentMenu, useContentMenu } from '@/components/safety';
 import { Sheet, SheetRow, SheetTitle } from '@/components/sheet';
 import { IconButton } from '@/components/social';
 import { EmptyState, Wordmark } from '@/components/ui';
+import { useActingAs } from '@/lib/acting';
 import { useUnreadActivity } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
 import { useFeaturedEventIds } from '@/lib/explore';
@@ -43,6 +44,8 @@ export default function HomeScreen() {
   const menu = useContentMenu();
   const unread = useUnreadActivity();
   const featured = useFeaturedEventIds();
+  // While you're using Nikl as one of your clubs, "+" posts as the club (DECISIONS.md P47).
+  const { club } = useActingAs();
   const refreshAll = () => {
     void refresh();
     void featured.refresh();
@@ -150,9 +153,18 @@ export default function HomeScreen() {
       {topBar}
       {body}
       <Sheet visible={creating} onClose={() => setCreating(false)} label="Create">
-        <SheetTitle>Create</SheetTitle>
-        <SheetRow emoji="📸" label="New post" sub="Photos from a plan, for your followers" onPress={() => create('/create/post')} />
-        <SheetRow emoji="🎟️" label="Share your plans" sub="Show friends an event you’re going to, for 24 hours" onPress={() => create('/create/plan')} />
+        <SheetTitle body={club ? `As ${club.name}` : undefined}>Create</SheetTitle>
+        {club ? (
+          <>
+            <SheetRow emoji="📸" label="New post" sub="For your club’s followers" onPress={() => create('/create/post')} />
+            <SheetRow emoji="✨" label="New story" sub="Photos or an event, for 24 hours" onPress={() => create('/create/plan')} />
+          </>
+        ) : (
+          <>
+            <SheetRow emoji="📸" label="New post" sub="Photos from a plan, for your followers" onPress={() => create('/create/post')} />
+            <SheetRow emoji="🎟️" label="Share your plans" sub="Show friends an event you’re going to, for 24 hours" onPress={() => create('/create/plan')} />
+          </>
+        )}
         <SheetRow label="Cancel" onPress={() => setCreating(false)} />
       </Sheet>
       <ContentMenu target={menu.target} onClose={menu.close} />
