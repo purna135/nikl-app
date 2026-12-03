@@ -237,7 +237,7 @@ function PostGrid({ posts }: { posts: ClubPost[] }) {
         const label = event?.title ?? post.caption ?? 'Post';
         let tile;
         if (photo) {
-          tile = <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={post.id} />;
+          tile = <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={post.id} cachePolicy="memory-disk" />;
         } else if (event) {
           tile = <PosterTile posterUrl={event.poster_url} category={event.category} emojiSize={28} recyclingKey={post.id} style={StyleSheet.absoluteFill} />;
         } else {

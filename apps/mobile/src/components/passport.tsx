@@ -37,7 +37,11 @@ export function CityPassport({ username, own }: { username: string; own: boolean
   } else if (!data) {
     if (!passport.failed) return null;
     body = (
-      <Pressable onPress={passport.refresh} accessibilityRole="button" style={styles.retry}>
+      <Pressable
+        onPress={passport.refresh}
+        accessibilityRole="button"
+        accessibilityLabel="Couldn’t load the City Passport. Try again"
+        style={styles.retry}>
         <T variant="muted">
           Couldn’t load the City Passport. <Text style={{ color: t.ink, fontWeight: '600' }}>Try again</Text>
         </T>
@@ -144,7 +148,9 @@ function BadgeDetails({ badge }: { badge: Badge }) {
   const earned = badge.earnedAt !== null;
   return (
     <View style={styles.details}>
-      <Text style={[styles.detailsEmoji, !earned && styles.faint]}>{badge.icon}</Text>
+      <Text style={[styles.detailsEmoji, !earned && styles.faint]} accessibilityElementsHidden importantForAccessibility="no">
+        {badge.icon}
+      </Text>
       <Text style={[styles.detailsName, { color: t.ink }]} accessibilityRole="header">
         {badge.name}
       </Text>

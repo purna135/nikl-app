@@ -33,7 +33,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <Screen>
-        <ActivityIndicator style={{ marginTop: space.xxl }} />
+        <ActivityIndicator style={{ marginTop: space.xxl }} accessibilityLabel="Loading your profile" />
       </Screen>
     );
   }
@@ -67,7 +67,7 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
   if (loading && !profile) {
     return (
       <Screen>
-        <ActivityIndicator style={{ marginTop: space.xxl }} />
+        <ActivityIndicator style={{ marginTop: space.xxl }} accessibilityLabel="Loading your profile" />
       </Screen>
     );
   }
@@ -90,7 +90,7 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
           const c = categoryById(id);
           return c ? (
             <View key={id} style={[styles.chip, { backgroundColor: t.tints[c.tint] }]}>
-              <T style={{ color: t.onTint, fontSize: 13, fontWeight: '600' }}>
+              <T style={{ color: t.onTint, fontSize: 13, fontWeight: '600' }} accessibilityLabel={c.name}>
                 {c.emoji} {c.short}
               </T>
             </View>

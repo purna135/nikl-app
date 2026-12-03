@@ -319,7 +319,7 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
         <T style={styles.label}>Area you usually hang around</T>
         <View style={styles.chips} accessibilityRole="radiogroup">
           {BBSR_AREAS.map((a) => (
-            <Pressable key={a} onPress={() => setArea(a)} style={chip(area === a)} accessibilityRole="radio" accessibilityState={{ checked: area === a }}>
+            <Pressable key={a} onPress={() => setArea(a)} style={chip(area === a)} hitSlop={3} accessibilityRole="radio" accessibilityState={{ checked: area === a }}>
               <Text style={chipText(area === a)}>{a}</Text>
             </Pressable>
           ))}
@@ -334,7 +334,14 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
           {CATEGORIES.map((c) => {
             const on = interests.includes(c.id);
             return (
-              <Pressable key={c.id} onPress={() => toggleInterest(c.id)} style={chip(on)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+              <Pressable
+                  key={c.id}
+                  onPress={() => toggleInterest(c.id)}
+                  style={chip(on)}
+                  hitSlop={3}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={c.name}
+                  accessibilityState={{ checked: on }}>
                 <Text style={chipText(on)}>
                   {c.emoji} {c.short}
                 </Text>
@@ -357,11 +364,11 @@ const styles = StyleSheet.create({
   label: { fontWeight: '600' },
   labelRow: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
-  input: { borderWidth: 1, borderRadius: radius.md, height: 50, paddingHorizontal: space.md, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: radius.md, minHeight: 50, paddingHorizontal: space.md, fontSize: 16 },
   bio: { height: 110, paddingTop: space.md, paddingBottom: space.md },
   prefixRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md },
   prefix: { paddingLeft: space.md, fontSize: 16, fontWeight: '600' },
-  prefixInput: { flex: 1, height: 50, paddingHorizontal: space.sm, fontSize: 16 },
+  prefixInput: { flex: 1, minHeight: 50, paddingHorizontal: space.sm, fontSize: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { minHeight: touchTarget - 6, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
   chipText: { fontSize: 14, fontWeight: '600' },

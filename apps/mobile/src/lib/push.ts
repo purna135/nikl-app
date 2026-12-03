@@ -191,9 +191,18 @@ async function unregisterPush(): Promise<void> {
   }
 }
 
-/** Logs out. This phone's push token is removed from the account first, while we're still logged in. */
-export async function logOut(): Promise<void> {
+/**
+ * Logs out. This phone's push token is removed from the account first, while we're still logged in.
+ * After the account was deleted (`accountDeleted`), the login is already gone on the server: nothing
+ * here may stop this phone from logging out, so it only forgets the login on this phone.
+ */
+export async function logOut(options?: { accountDeleted?: boolean }): Promise<void> {
   if (!supabase) return;
+  if (options?.accountDeleted) {
+    await unregisterPush().catch(() => {});
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    return;
+  }
   await unregisterPush();
   await supabase.auth.signOut();
 }

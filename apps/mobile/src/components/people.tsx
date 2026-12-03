@@ -126,12 +126,12 @@ export function PersonPostGrid({ posts, width, own = false }: { posts: PersonPos
               accessibilityHint="Opens the post"
               style={({ pressed }) => [{ width: size, height: size, opacity: pressed ? 0.85 : 1, backgroundColor: t.surface2 }]}>
               {photo ? (
-                <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={post.id} />
+                <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={post.id} cachePolicy="memory-disk" />
               ) : event ? (
                 <PosterTile posterUrl={event.poster_url} category={event.category} emojiSize={28} recyclingKey={post.id} style={StyleSheet.absoluteFill} />
               ) : null}
               {paths.length > 1 && (
-                <View style={styles.multi}>
+                <View style={styles.multi} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <Text style={styles.multiText}>⧉</Text>
                 </View>
               )}

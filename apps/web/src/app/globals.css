@@ -8,7 +8,7 @@
   --surface: #FFFFFF;
   --surface-2: #F2F2F5;
   --ink: #0E0F13;
-  --muted: #6E717B;
+  --muted: #686B75;
   --hair: #EBEBF0;
   --line: #DCDCE3;
   --accent: #D81B60;
@@ -397,3 +397,19 @@ a.post-tile:hover { filter: brightness(.95); }
 .stats-grid div { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
 .stats-grid dt { font-size: 12.5px; color: var(--muted); }
 .stats-grid dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+
+/* Footer links and the legal pages (week 10) */
+.footer-row { display: flex; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; align-items: center; }
+.footer-links { display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.footer-links a { color: var(--muted); }
+.legal { max-width: 720px; padding-top: 32px; padding-bottom: 24px; display: grid; gap: 12px; }
+.legal h1 { margin: 0; }
+.legal h2 { margin: 20px 0 0; font-size: 20px; }
+.legal p, .legal li { line-height: 1.6; }
+.legal ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.legal a:not(.btn) { color: var(--accent); }
+.btn.danger { background: var(--like); color: #fff; }
+.danger-text { color: var(--like); }
+.your-data { border-top: 1px solid var(--hair); padding-top: 16px; gap: 10px; }
+.your-data h2 { margin: 0; font-size: 17px; }
+.hint a { color: var(--accent); }

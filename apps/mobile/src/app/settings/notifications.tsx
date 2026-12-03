@@ -6,10 +6,12 @@ import { Button, EmptyState, T } from '@/components/ui';
 import { setAnalyticsOn, useAnalyticsOn } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { showFlash } from '@/lib/flash';
+import { shareMyData } from '@/lib/account';
 import { useFocusData } from '@/lib/focus-data';
 import { fetchNotificationSettings, saveNotificationSetting, type PushSwitch } from '@/lib/notification-settings';
 import { getPushPermission, inExpoGo, pushAvailable, registerPushIfAllowed, turnOnPush, type PushPermission } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
+import { openWebPage } from '@/lib/web';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 function goBack() {
@@ -28,8 +30,8 @@ const SWITCHES: { key: PushSwitch; label: string; sub?: string }[] = [
 type Changes = Partial<Record<PushSwitch | 'shareGoing', boolean>>;
 
 /**
- * Settings: what Nikl sends to your phone, who sees your plans, anonymous usage data, and whether
- * this phone allows notifications.
+ * Settings: what Nikl sends to your phone, who sees your plans, anonymous usage data, whether
+ * this phone allows notifications, your data and account, and Nikl's privacy notice and terms.
  */
 export default function NotificationSettingsScreen() {
   const t = useNiklTheme();
@@ -134,8 +136,85 @@ export default function NotificationSettingsScreen() {
           Settings
         </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>{body}</ScrollView>
+      <ScrollView contentContainerStyle={styles.content}>
+        {body}
+        {supabase && userId && !authLoading ? <AccountSection /> : null}
+        <Section title="About">
+          <View style={styles.rows}>
+            <LinkRow label="Privacy notice" role="link" onPress={() => void openWebPage('/privacy')} />
+            <LinkRow label="Terms" role="link" onPress={() => void openWebPage('/terms')} />
+            <LinkRow label="Refund policy" role="link" onPress={() => void openWebPage('/refund-policy')} />
+          </View>
+        </Section>
+      </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Download my data, and delete my account. */
+function AccountSection() {
+  const t = useNiklTheme();
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    if (busy) return;
+    setBusy(true);
+    const problem = await shareMyData();
+    setBusy(false);
+    if (problem) Alert.alert('Couldn’t get your data', problem);
+  };
+  return (
+    <Section title="Your account">
+      <View style={styles.rows}>
+        <LinkRow
+          label="Download my data"
+          sub="A copy of everything Nikl keeps about you"
+          busy={busy}
+          onPress={download}
+        />
+        <LinkRow label="Delete my account" color={t.like} onPress={() => router.push('/settings/delete-account')} />
+      </View>
+    </Section>
+  );
+}
+
+/** A row that opens something: a screen, a web page or the share sheet. */
+function LinkRow({
+  label,
+  sub,
+  color,
+  busy,
+  role = 'button',
+  onPress,
+}: {
+  label: string;
+  sub?: string;
+  color?: string;
+  busy?: boolean;
+  role?: 'button' | 'link';
+  onPress: () => void;
+}) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      accessibilityHint={sub}
+      accessibilityState={{ busy: Boolean(busy), disabled: Boolean(busy) }}
+      style={({ pressed }) => [styles.row, { borderColor: t.hair, backgroundColor: pressed ? t.surface2 : t.surface }]}>
+      <View style={styles.rowText}>
+        <T style={{ fontWeight: '600', color: color ?? t.ink }}>{label}</T>
+        {sub ? <T variant="small">{sub}</T> : null}
+      </View>
+      {busy ? (
+        <ActivityIndicator color={t.muted} />
+      ) : (
+        <Text style={[styles.chevron, { color: t.muted }]} accessibilityElementsHidden importantForAccessibility="no">
+          ›
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
@@ -284,6 +363,8 @@ const styles = StyleSheet.create({
     minHeight: touchTarget + 12,
   },
   rowText: { flex: 1, gap: 2 },
+  rows: { gap: space.sm },
+  chevron: { fontSize: 24, fontWeight: '300' },
   noTouch: { pointerEvents: 'none' },
   always: { marginTop: space.xs },
   status: { borderRadius: radius.lg, padding: space.md, gap: space.xs },

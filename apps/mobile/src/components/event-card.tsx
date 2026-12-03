@@ -6,13 +6,17 @@ import { categoryLook, placeLabel, priceLabel, type ExploreEvent } from '@/lib/e
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
 import { onDevMachine } from '@/lib/dev-host';
 
-/** The event's poster, or a soft category-coloured tile with its emoji when there is none. */
+/**
+ * The event's poster, or a soft category-coloured tile with its emoji when there is none.
+ * Hidden from screen readers (the card around it says what it is) unless it gets a `label`.
+ */
 export function PosterTile({
   posterUrl,
   category,
   emojiSize = 30,
   contentFit = 'cover',
   recyclingKey,
+  label,
   style,
 }: {
   posterUrl: string | null;
@@ -20,6 +24,8 @@ export function PosterTile({
   emojiSize?: number;
   contentFit?: 'cover' | 'contain';
   recyclingKey?: string;
+  /** Read out for a poster shown on its own (e.g. at the top of the event screen). */
+  label?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useNiklTheme();
@@ -27,10 +33,18 @@ export function PosterTile({
   return (
     <View
       style={[styles.poster, { backgroundColor: posterUrl ? t.surface2 : t.tints[look.tint] }, style]}
-      accessible={false}
-      importantForAccessibility="no-hide-descendants">
+      {...(label
+        ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: label }
+        : { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const })}>
       {posterUrl ? (
-        <Image source={{ uri: onDevMachine(posterUrl) }} style={StyleSheet.absoluteFill} contentFit={contentFit} transition={150} recyclingKey={recyclingKey} />
+        <Image
+          source={{ uri: onDevMachine(posterUrl) }}
+          style={StyleSheet.absoluteFill}
+          contentFit={contentFit}
+          transition={150}
+          recyclingKey={recyclingKey ?? posterUrl}
+          cachePolicy="memory-disk"
+        />
       ) : (
         <Text style={{ fontSize: emojiSize }}>{look.emoji}</Text>
       )}

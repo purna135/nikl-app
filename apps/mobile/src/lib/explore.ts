@@ -40,6 +40,24 @@ async function fetchExplore(previous: ExploreEvent[]): Promise<LoadState> {
 }
 
 /**
+ * Home (Featured), Explore, You (Saved), club pages and the composers all show this list. Screens
+ * opened within half a minute of each other share one load instead of each downloading it again.
+ */
+const SHARE_MS = 30_000;
+let shared: { at: number; load: Promise<LoadState> } | null = null;
+
+function loadShared(): Promise<LoadState> {
+  if (shared && Date.now() - shared.at < SHARE_MS) return shared.load;
+  const entry = { at: Date.now(), load: fetchExplore([]) };
+  shared = entry;
+  // A failed load isn't shared: the next screen tries again.
+  void entry.load.then((next) => {
+    if (next.error && shared === entry) shared = null;
+  });
+  return entry.load;
+}
+
+/**
  * Every upcoming public event in the next 60 days, soonest first.
  * `fetchedAt` is when the list was loaded; use it as "now" for time filters.
  */
@@ -50,7 +68,7 @@ export function useExploreEvents() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    fetchExplore([]).then((next) => {
+    loadShared().then((next) => {
       if (active) setState(next);
     });
     return () => {
@@ -61,6 +79,7 @@ export function useExploreEvents() {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     const next = await fetchExplore(state.rows);
+    if (!next.error) shared = { at: Date.now(), load: Promise.resolve(next) };
     setState(next);
     setRefreshing(false);
   }, [state.rows]);

@@ -140,11 +140,12 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
           category={event.category}
           contentFit="contain"
           emojiSize={64}
+          label={event.poster_url ? `Poster for ${event.title}` : undefined}
           style={[styles.poster, { aspectRatio: event.poster_url ? 4 / 5 : 16 / 9 }]}
         />
 
         <View style={{ gap: space.sm }}>
-          <View style={[styles.tag, { backgroundColor: t.tints[look.tint] }]}>
+          <View style={[styles.tag, { backgroundColor: t.tints[look.tint] }]} accessible accessibilityLabel={look.name}>
             <Text style={[styles.tagText, { color: t.onTint }]}>
               {look.emoji} {look.name}
             </Text>
@@ -163,7 +164,9 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
                 by <Text style={{ color: t.ink, fontWeight: '600' }}>{club.name}</Text>
               </T>
               {club.verified && <VerifiedTick size={18} />}
-              <Text style={[styles.chevron, { color: t.muted }]}>›</Text>
+              <Text style={[styles.chevron, { color: t.muted }]} accessibilityElementsHidden importantForAccessibility="no">
+                ›
+              </Text>
             </Pressable>
           )}
         </View>

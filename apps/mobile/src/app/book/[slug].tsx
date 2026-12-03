@@ -262,6 +262,7 @@ function Booking({ event, now, userId, startDate }: { event: EventDetail; now: D
             <Pressable
               onPress={() => setWomanOk((v) => !v)}
               accessibilityRole="checkbox"
+              accessibilityLabel="I’m a woman"
               accessibilityState={{ checked: womanOk }}
               style={({ pressed }) => [styles.checkRow, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.checkBox, { borderColor: womanOk ? t.accent : t.line, backgroundColor: womanOk ? t.accent : 'transparent' }]}>

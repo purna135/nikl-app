@@ -78,7 +78,8 @@ function AvatarFrame({ size, ring, photoUrl, initialsText, tint }: { size: numbe
   const face = (
     <View style={[styles.face, { width: size, height: size, borderRadius: size / 2, backgroundColor: photoUrl ? t.surface2 : t.tints[tint] }]}>
       {photoUrl ? (
-        <Image source={{ uri: photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        // Avatars are small and repeat down lists: keep them in memory as well as on disk.
+        <Image source={{ uri: photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={photoUrl} cachePolicy="memory-disk" />
       ) : (
         <Text style={[styles.initials, { color: t.onTint, fontSize: Math.round(size * 0.34) }]}>{initialsText}</Text>
       )}
@@ -215,9 +216,9 @@ const styles = StyleSheet.create({
   ring: { padding: 2 },
   tick: { alignItems: 'center', justifyContent: 'center' },
   tickGlyph: { fontWeight: '800' },
-  followSm: { height: SMALL_HEIGHT, borderRadius: radius.sm + 1, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
+  followSm: { minHeight: SMALL_HEIGHT, paddingVertical: 4, borderRadius: radius.sm + 1, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   followMd: { minHeight: touchTarget, borderRadius: radius.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
   followText: { fontSize: fontSize.md + 1, fontWeight: '600' },
   followTextSm: { fontSize: fontSize.md - 1 },
-  small: { height: SMALL_HEIGHT, borderRadius: radius.sm + 1, paddingHorizontal: space.md + 2, alignItems: 'center', justifyContent: 'center' },
+  small: { minHeight: SMALL_HEIGHT, paddingVertical: 4, borderRadius: radius.sm + 1, paddingHorizontal: space.md + 2, alignItems: 'center', justifyContent: 'center' },
 });

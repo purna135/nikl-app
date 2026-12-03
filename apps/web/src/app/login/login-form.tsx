@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sendPhoneOtp, verifyPhoneOtp } from "@nikl/supabase";
 import { formatIndianPhone } from "@nikl/utils";
@@ -98,7 +99,10 @@ export function LoginForm() {
         <button className="btn primary block" type="submit" disabled={busy || phoneInput.trim().length < 10}>
           {busy ? "Sending…" : "Send code"}
         </button>
-        <p className="hint">By continuing you confirm you&apos;re 18 or older. Standard SMS rates may apply.</p>
+        <p className="hint">
+          By continuing you confirm you&apos;re 18 or older and agree to Nikl&apos;s <Link href="/terms">Terms</Link> and{" "}
+          <Link href="/privacy">Privacy notice</Link>. Standard SMS rates may apply.
+        </p>
       </form>
     );
   }

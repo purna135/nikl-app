@@ -238,6 +238,7 @@ function DangerButton({ label, onPress, busy }: { label: string; onPress: () => 
       onPress={onPress}
       disabled={busy}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ busy, disabled: busy }}
       style={({ pressed }) => [styles.danger, { backgroundColor: t.like, opacity: pressed ? 0.85 : 1 }]}>
       {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.dangerText}>{label}</Text>}

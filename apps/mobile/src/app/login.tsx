@@ -6,6 +6,7 @@ import { formatIndianPhone } from '@nikl/utils';
 import { Button, Screen, T } from '@/components/ui';
 import { fetchMyProfile, isProfileComplete } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
+import { openWebPage } from '@/lib/web';
 import { radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 /** Phone OTP login, shown as a modal. Uses the same helpers as the web app. */
@@ -52,7 +53,7 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.close}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8} style={styles.close}>
           <Text style={{ color: t.muted, fontSize: 15 }}>Cancel</Text>
         </Pressable>
 
@@ -78,6 +79,17 @@ export default function LoginScreen() {
             {error && <Text style={[styles.error, { color: t.like }]} accessibilityLiveRegion="polite">{error}</Text>}
             <Button label="Send code" onPress={sendCode} busy={busy} disabled={phoneInput.replace(/\D/g, '').length < 10} />
             <T variant="small">By continuing you confirm you&apos;re 18 or older.</T>
+            <T variant="small">
+              By continuing, you agree to Nikl’s{' '}
+              <Text style={[styles.link, { color: t.accent }]} accessibilityRole="link" onPress={() => void openWebPage('/terms')}>
+                Terms
+              </Text>{' '}
+              and{' '}
+              <Text style={[styles.link, { color: t.accent }]} accessibilityRole="link" onPress={() => void openWebPage('/privacy')}>
+                Privacy notice
+              </Text>
+              .
+            </T>
           </View>
         ) : (
           <View style={styles.form}>
@@ -116,9 +128,10 @@ const styles = StyleSheet.create({
   form: { gap: space.md },
   phoneRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   prefix: { paddingHorizontal: space.md, fontSize: 16, fontWeight: '600', borderRightWidth: 1, alignSelf: 'stretch', textAlignVertical: 'center', paddingTop: 14 },
-  phoneInput: { flex: 1, height: 52, paddingHorizontal: space.md, fontSize: 17 },
-  input: { borderWidth: 1, borderRadius: radius.md, height: 56, paddingHorizontal: space.md },
+  phoneInput: { flex: 1, minHeight: 52, paddingHorizontal: space.md, fontSize: 17 },
+  input: { borderWidth: 1, borderRadius: radius.md, minHeight: 56, paddingHorizontal: space.md },
   otp: { fontSize: 24, letterSpacing: 8, textAlign: 'center' },
   error: { fontSize: 14 },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
+  link: { fontWeight: '600', textDecorationLine: 'underline' },
 });

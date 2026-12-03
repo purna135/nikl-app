@@ -22,6 +22,8 @@ function openEvent(slug: string) {
 const itemsLabel = (b: MyBooking) => b.items.map((i) => `${i.qty} × ${i.name}`).join(', ');
 
 const NO_WALLET: Wallet = { bookings: [], savedAt: null };
+/** Past events and refunds pile up over the months: show this many, then "Show more". */
+const SHORT_LIST = 10;
 const NO_WAITLIST: MyWaitlistEntry[] = [];
 
 /** "Refund of ₹499 on its way (5–7 working days)", "Refunded ₹499" or "Refund delayed, we’re on it". */
@@ -63,6 +65,7 @@ export default function TicketsScreen() {
   const rows = wallet.data?.bookings ?? [];
   const savedAt = wallet.data?.savedAt ?? null;
   const now = useNow(rows.some((b) => b.pay_token));
+  const [showAll, setShowAll] = useState({ past: false, other: false });
 
   if (!authLoading && !session) {
     return (
@@ -140,21 +143,41 @@ export default function TicketsScreen() {
           )}
           {sections.other.length > 0 && (
             <Section title="Refunds and cancellations" quiet>
-              {sections.other.map((b) => (
+              {(showAll.other ? sections.other : sections.other.slice(0, SHORT_LIST)).map((b) => (
                 <CompactRow key={b.booking_id} booking={b} notes={cancelledNotes(b)} />
               ))}
+              {!showAll.other && sections.other.length > SHORT_LIST && (
+                <ShowMore count={sections.other.length - SHORT_LIST} onPress={() => setShowAll((s) => ({ ...s, other: true }))} />
+              )}
             </Section>
           )}
           {sections.past.length > 0 && (
             <Section title="Past">
-              {sections.past.map((b) => (
+              {(showAll.past ? sections.past : sections.past.slice(0, SHORT_LIST)).map((b) => (
                 <CompactRow key={b.booking_id} booking={b} notes={b.status === 'checked_in' ? ['Checked in'] : []} />
               ))}
+              {!showAll.past && sections.past.length > SHORT_LIST && (
+                <ShowMore count={sections.past.length - SHORT_LIST} onPress={() => setShowAll((s) => ({ ...s, past: true }))} />
+              )}
             </Section>
           )}
         </>
       )}
     </Screen>
+  );
+}
+
+/** "Show 12 more" under a shortened list. */
+function ShowMore({ count, onPress }: { count: number; onPress: () => void }) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={8}
+      style={({ pressed }) => [styles.showMore, { opacity: pressed ? 0.6 : 1 }]}>
+      <Text style={[styles.showMoreText, { color: t.accent }]}>Show {count} more</Text>
+    </Pressable>
   );
 }
 
@@ -409,5 +432,7 @@ const styles = StyleSheet.create({
   code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 22, fontWeight: '700', letterSpacing: 3 },
   smallCode: { fontSize: fontSize.md, letterSpacing: 2 },
   usedLabel: { fontSize: fontSize.lg, fontWeight: '600' },
+  showMore: { alignSelf: 'flex-start', minHeight: touchTarget, justifyContent: 'center' },
+  showMoreText: { fontSize: fontSize.md, fontWeight: '600' },
   compact: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm, minHeight: touchTarget },
 });

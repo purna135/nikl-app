@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityButton } from '@/components/activity';
 import { FeaturedRow } from '@/components/featured';
@@ -136,6 +136,11 @@ export default function HomeScreen() {
           </View>
         }
         ListFooterComponent={posts.length > 0 ? <CaughtUp /> : undefined}
+        // Posts are tall (a 4:5 photo each): a few at a time keeps low-memory Android phones smooth.
+        initialNumToRender={3}
+        maxToRenderPerBatch={3}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
       />
     );
   }

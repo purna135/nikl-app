@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openClub, openPerson } from '@/components/feed';
 import { ClubAvatar, FollowButton, PersonAvatar } from '@/components/social';
@@ -145,6 +145,10 @@ export function FollowListScreen({ type, handle: wanted, kind }: { type: FollowL
           if (!extra?.failed) void loadMore();
         }}
         onEndReachedThreshold={0.5}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={11}
+        removeClippedSubviews={Platform.OS === 'android'}
         ListHeaderComponent={
           first.failed ? (
             <Text style={[styles.note, { color: t.warn }]} accessibilityLiveRegion="polite">
@@ -277,6 +281,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 1 },
   name: { fontSize: fontSize.md + 1, fontWeight: '600' },
   handle: { fontSize: fontSize.sm + 0.5 },
-  side: { height: 34 },
+  side: { minHeight: 34 },
   you: { fontSize: fontSize.md, fontWeight: '600', paddingHorizontal: space.sm },
 });

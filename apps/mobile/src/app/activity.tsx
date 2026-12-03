@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityRow } from '@/components/activity';
 import { Button, EmptyState, T } from '@/components/ui';
@@ -139,6 +139,10 @@ export default function ActivityScreen() {
           if (!extra?.failed) void loadMore();
         }}
         onEndReachedThreshold={0.5}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={11}
+        removeClippedSubviews={Platform.OS === 'android'}
         ListHeaderComponent={
           first.failed ? (
             <Text style={[styles.note, { color: t.warn }]} accessibilityLiveRegion="polite">

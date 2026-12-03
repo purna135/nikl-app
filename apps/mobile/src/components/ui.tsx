@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type RefreshControlProps, type TextProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { palette } from '@nikl/tokens';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 /** Screen wrapper: safe area, theme background, scrollable content (optionally pull-to-refresh). */
@@ -40,7 +41,8 @@ export function T({ variant = 'body', style, ...props }: TextProps & { variant?:
     muted: { fontSize: fontSize.md, color: t.muted },
     small: { fontSize: fontSize.sm, color: t.muted },
   } as const;
-  return <Text {...props} style={[v[variant], style]} />;
+  // A screen's big title is a header for screen readers.
+  return <Text accessibilityRole={variant === 'title' ? 'header' : undefined} {...props} style={[v[variant], style]} />;
 }
 
 /** "Nikl" with the pink dot. */
@@ -63,16 +65,18 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'dark';
+  /** `danger`: red, for actions that can't be undone (white text passes contrast in light and dark). */
+  kind?: 'primary' | 'secondary' | 'dark' | 'danger';
   disabled?: boolean;
   busy?: boolean;
 }) {
   const t = useNiklTheme();
-  const bg = kind === 'primary' ? t.accent : kind === 'dark' ? t.ink : t.surface2;
-  const fg = kind === 'primary' ? t.onAccent : kind === 'dark' ? t.app : t.ink;
+  const bg = kind === 'primary' ? t.accent : kind === 'dark' ? t.ink : kind === 'danger' ? palette.light.like : t.surface2;
+  const fg = kind === 'primary' || kind === 'danger' ? t.onAccent : kind === 'dark' ? t.app : t.ink;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
@@ -97,7 +101,9 @@ export function EmptyState({
   const t = useNiklTheme();
   return (
     <View style={[styles.empty, { borderColor: t.line }]}>
-      <Text style={styles.emoji}>{emoji}</Text>
+      <Text style={styles.emoji} accessibilityElementsHidden importantForAccessibility="no">
+        {emoji}
+      </Text>
       <T variant="heading" style={{ textAlign: 'center' }}>
         {title}
       </T>

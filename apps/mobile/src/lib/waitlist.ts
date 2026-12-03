@@ -24,7 +24,7 @@ const NETWORK = 'Couldn’t reach Nikl. Check your internet connection and try a
 
 /** The database explains waitlist problems in plain words ("There are still spots. Book now."). */
 function waitlistMessage(error: { code?: string; message?: string } | null): string {
-  if ((error?.code === '22023' || error?.code === '42501') && error.message) return error.message;
+  if ((error?.code === '22023' || error?.code === '42501' || error?.code === 'P0001') && error.message) return error.message;
   return NETWORK;
 }
 

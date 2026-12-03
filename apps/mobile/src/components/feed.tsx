@@ -132,7 +132,7 @@ export function PhotoCarousel({ paths, recyclingKey, label }: { paths: string[];
   if (urls.length === 1) {
     return (
       <View accessible accessibilityRole="image" accessibilityLabel={label}>
-        <Image source={{ uri: urls[0] }} style={styles.media} contentFit="cover" transition={150} recyclingKey={recyclingKey} />
+        <Image source={{ uri: urls[0] }} style={styles.media} contentFit="cover" transition={150} recyclingKey={recyclingKey} cachePolicy="memory-disk" />
       </View>
     );
   }
@@ -155,7 +155,15 @@ export function PhotoCarousel({ paths, recyclingKey, label }: { paths: string[];
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
         {urls.map((uri, i) => (
-          <Image key={`${i}-${uri}`} source={{ uri }} style={[styles.media, { width }]} contentFit="cover" transition={150} recyclingKey={`${recyclingKey}-${i}`} />
+          <Image
+            key={`${i}-${uri}`}
+            source={{ uri }}
+            style={[styles.media, { width }]}
+            contentFit="cover"
+            transition={150}
+            recyclingKey={`${recyclingKey}-${i}`}
+            cachePolicy="memory-disk"
+          />
         ))}
       </ScrollView>
       <View style={styles.counter}>
@@ -232,7 +240,7 @@ export function PostCard({
   } else {
     const photo = postPhotoUrl(post.media_path);
     if (photo) {
-      art = <Image source={{ uri: photo }} style={styles.media} contentFit="cover" transition={150} recyclingKey={post.post_id} />;
+      art = <Image source={{ uri: photo }} style={styles.media} contentFit="cover" transition={150} recyclingKey={post.post_id} cachePolicy="memory-disk" />;
     } else if (slug && post.poster_url) {
       art = <PosterTile posterUrl={post.poster_url} category={category} recyclingKey={post.post_id} style={styles.media} />;
     } else if (slug) {

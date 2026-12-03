@@ -1,7 +1,7 @@
 # Nikl: what works today
 
 > A plain-English tour of every feature that exists right now: what it does, where to find it and who can use it.
-> Checked against the code at the end of **week 9 (3 Dec 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
+> Checked against the code at the end of **week 10 (4 Dec 2026)**. For developers: [DEVELOPING.md](DEVELOPING.md).
 > This guide is updated with every chunk of work, before it is committed (see DEVELOPING.md, "Team routine").
 
 ## What Nikl is
@@ -67,6 +67,8 @@ While the app is being built, there are two ways to run it on a phone:
 | `/admin/moderation` | The review switch, posts and stories to check, profile photos and bios to check, and reports. | Nikl admin |
 | `/admin/refunds` | Every refund and its state; send waiting ones; retry failed ones. | Nikl admin |
 | `/admin/featured` | Feature events on Home for some days; stop featuring. | Nikl admin |
+| `/privacy`, `/terms`, `/refund-policy` | The privacy notice, terms and refund policy (beta versions; a lawyer checks them before launch). | Everyone |
+| `/account/delete` | Delete your account (explains what's deleted and kept; logged-out visitors see how). | Everyone (deleting: logged in) |
 
 The website has no social feed, no stories and no posts by people. Those live in the app (decision D9 in [DECISIONS.md](../DECISIONS.md)).
 
@@ -468,6 +470,36 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **What it does** (T36): Nikl records anonymous usage (for example "an event was viewed", "a booking was confirmed") to learn what works. It never includes names, phone numbers or anything you type, and uses a random id per phone or browser. Switch it off with **Share anonymous usage data** (website: account page; app: settings). Then event views aren't counted either.
 - **Today:** Built; nothing is sent until Nikl's PostHog account is connected (no key yet). Event views for organizers work already.
 
+### 45. Delete my account
+
+- **What it does** (P41): in the app (**Settings → Delete my account**) or on the website (`/account/delete`, also linked from the footer), you type **delete** and confirm. Your profile, phone number, posts, stories, photos, likes, saves, follows, badges, waitlist places and notifications are deleted, and upcoming free RSVPs are cancelled. Bookings, tickets and payments stay as money records, shown as "Deleted account". You're logged out everywhere and the same number can start a fresh account. It's refused, with the reason, if you have a paid ticket for an upcoming date, are in the middle of paying, or are the only owner of a live club (a club page still waiting for approval goes with the account).
+- **Today:** Tried on the website (the refusal for a club's only owner) and end to end with a test account (deleted, logged out, profile blank). App screen: built, not yet tried on a phone.
+
+### 46. Download my data
+
+- **What it does** (P42): **Download my data** gives you everything Nikl keeps about you. Website: a file from the account page. App: Settings → Download my data opens the phone's share sheet.
+- **Today:** Tried on the website. App: built, not yet tried on a phone.
+
+### 47. Privacy notice, terms and refund policy
+
+- **What it does** (P43): plain-English pages at `/privacy`, `/terms` and `/refund-policy`, linked from the login screens, the website footer and the app's Settings. They describe what Nikl actually does.
+- **Today:** Beta versions. Before launch a lawyer reviews them and the business name and grievance officer's contact are added (NEXT_STEPS 2.6).
+
+### 48. Limits against spam
+
+- **What it does** (S14): doing something far more than a person would (for example following 200 accounts in an hour or reporting 20 things in a day) shows "You're doing that a lot. Take a break and try again a bit later." Normal use never hits it.
+- **Today:** Covered by the automatic tests.
+
+### 49. No overselling
+
+- **What it does** (T38): when lots of people book the same event at once, it never gives out more tickets or spots than it has. A full event says **Sold out** and offers the waitlist.
+- **Today:** Tested with 320 bookings at the same moment from 300 test people: exactly the 50 tickets and 40 spots there were.
+
+### 50. When something breaks
+
+- **What it does:** if a screen or page fails, Nikl shows a calm "Something went wrong" with **Try again**, instead of a blank or technical screen.
+- **Today:** Website: built. App: built, not yet tried on a phone.
+
 ## Try it yourself
 
 The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, log in with **98765 43210** or **99999 99999** and the code **123456**. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
@@ -479,7 +511,8 @@ From the timeline in [DEV_PLAN.md](../DEV_PLAN.md) §7:
 | When (planned) | What |
 |---|---|
 | Waiting on the founder | Payouts through Razorpay Route (the company's live Razorpay account and each club's payout account); real push notifications (Firebase, NEXT_STEPS 1.8); "open in the app" links from WhatsApp (the domain). |
-| Weeks 10 to 12 | Testing on cheap Android phones, a closed beta, then the Play Store and website launch. |
+| Week 10 (now) | The release check on 6+ Android phones ([QA_CHECKLIST.md](QA_CHECKLIST.md)), and live payments once Razorpay is set up. |
+| Weeks 11 to 12 | A closed beta, then the Play Store and website launch. |
 | Weeks 13 to 15 | The iPhone app. |
 | After launch | Squads (group chat, everyone pays their own share), comments, Moments (short videos), memberships, reviews. |
 

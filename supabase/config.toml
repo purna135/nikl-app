@@ -429,3 +429,7 @@ verify_jwt = false
 # Called by the database's push timer with a shared secret (x-cron-secret), not a user login.
 [functions.push]
 verify_jwt = false
+
+# Delete my account: checks the person's login itself (auth.getUser), like payments does for refunds.
+[functions.account]
+verify_jwt = false

@@ -99,7 +99,7 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "c1000000-0000-0000-0000-000000000003", "role": "authenticated"}';
 select throws_ok(
   $$ select * from public.hold_booking((select gig from ids), jsonb_build_array(jsonb_build_object('tier_id', (select regular from ids), 'qty', 1))) $$,
-  '22023', 'Only 0 Regular left.', 'held tickets can''t be taken by someone else');
+  '22023', 'Regular is sold out.', 'held tickets can''t be taken by someone else');
 
 -- The pay page, by token, needs no login
 set local role anon;

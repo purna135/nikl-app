@@ -84,7 +84,7 @@ const SAVE_FAILED = 'Couldn’t save. Check your internet connection and try aga
 
 /** update_profile and set_profile_photo explain what's wrong in plain words (codes 22023, 23505, 42501). */
 function profileMessage(error: { code?: string; message?: string }): string {
-  return error.code && ['22023', '23505', '42501'].includes(error.code) && error.message ? error.message : SAVE_FAILED;
+  return error.code && ['22023', '23505', '42501', 'P0001'].includes(error.code) && error.message ? error.message : SAVE_FAILED;
 }
 
 /**

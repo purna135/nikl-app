@@ -579,14 +579,14 @@ isOneToOne: false
                   ]
                 },"profiles_private": {
                   Row: {
-                    "created_at": string,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"profile_pending": Json | null,"profile_pending_at": string | null,"share_going": boolean,"updated_at": string
+                    "created_at": string,"deleted_at": string | null,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"profile_pending": Json | null,"profile_pending_at": string | null,"share_going": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"deleted_at"?: string | null,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"deleted_at"?: string | null,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1027,6 +1027,9 @@ isOneToOne: false
 "create_user_story":
 { Args: { "p_event_id": string,"p_media_path"?: string,"p_note"?: string }; Returns: string
                            },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "event_stats":
 { Args: { "p_event_id": string }; Returns: {
               "app_views": number,"bookings": number,"checked_in": number,"saves": number,"tickets": number,"views": number,"views_7d": number,"web_views": number
@@ -1160,6 +1163,9 @@ isOneToOne: false
               "checked_in_count": number,"club_id": string,"club_name": string,"ends_at": string,"event_id": string,"event_title": string,"occurrence_id": string,"role": string,"starts_at": string,"ticket_count": number,"venue_name": string
             }[]
                            },
+"my_data":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "my_notification_settings":
 { Args: Record<PropertyKey, never>; Returns: {
               "prefs": Json,"share_going": boolean
@@ -1214,6 +1220,11 @@ isOneToOne: false
 "quote_booking":
 { Args: { "p_items": Json,"p_occurrence_id": string,"p_promo_code"?: string }; Returns: {
               "discount_paise": number,"fee_paise": number,"subtotal_paise": number,"total_paise": number
+            }[]
+                           },
+"rate_limit":
+{ Args: { "p_kind": string }; Returns: {
+              "max_count": number,"per": string
             }[]
                            },
 "record_event_view":

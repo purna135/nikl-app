@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CATEGORIES, TIME_FILTERS, categoryById, inTimeWindow, stackBySpot, type CategoryId, type TimeFilter } from '@nikl/utils';
 import { FilterChip } from '@/components/chip';
@@ -176,6 +176,10 @@ export default function ExploreScreen() {
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={9}
+        removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}
         ListHeaderComponent={
           <View style={{ gap: space.xs, marginBottom: space.sm }}>
@@ -221,6 +225,7 @@ export default function ExploreScreen() {
                   onPress={() => setView(v)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: view === v }}
+                  hitSlop={3}
                   style={[styles.segBtn, view === v && { backgroundColor: t.surface }]}>
                   <Text style={{ color: view === v ? t.ink : t.muted, fontWeight: '600', fontSize: fontSize.md }}>{v === 'map' ? 'Map' : 'List'}</Text>
                 </Pressable>
@@ -292,7 +297,7 @@ const styles = StyleSheet.create({
   mapCardWithClose: { paddingRight: touchTarget },
   mapCardClose: { position: 'absolute', top: 0, right: 0, width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md },
-  searchInput: { flex: 1, height: touchTarget + 4, paddingHorizontal: space.md, fontSize: fontSize.lg },
+  searchInput: { flex: 1, minHeight: touchTarget + 4, paddingHorizontal: space.md, fontSize: fontSize.lg },
   clear: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   chipsScroll: { flexGrow: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, alignItems: 'center' },

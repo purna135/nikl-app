@@ -110,7 +110,7 @@ async function call<T>(request: (client: NiklClient, signal: AbortSignal) => Pro
   if (reply.status === 0 || reply.status >= 500) return { ok: false, offline: true, message: 'No connection' };
   if (reply.error) {
     const { code, message } = reply.error;
-    return { ok: false, offline: false, message: (code === '22023' || code === '42501') && message ? message : GENERIC };
+    return { ok: false, offline: false, message: (code === '22023' || code === '42501' || code === 'P0001') && message ? message : GENERIC };
   }
   return { ok: true, data: reply.data as T };
 }

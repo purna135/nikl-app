@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CATEGORIES } from "@nikl/utils";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { EventCard } from "@/components/event-card";
 import { getFeatured, getWeekendPicks } from "@/lib/public-data";
 
@@ -90,11 +91,7 @@ export default async function Home() {
           </div>
         </section>
       </main>
-      <footer className="footer">
-        <div className="wrap">
-          Nikl · Made in Bhubaneswar · <Link href="/organizer">For organizers</Link>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

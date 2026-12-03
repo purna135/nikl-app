@@ -1,6 +1,6 @@
 # Developing Nikl
 
-> For a developer joining the project. Matches the code at the end of **week 9 (3 Dec 2026)**.
+> For a developer joining the project. Matches the code at the end of **week 10 (4 Dec 2026)**.
 > What the product does, in plain words: [FEATURES.md](FEATURES.md). Why things are the way they are: [DECISIONS.md](../DECISIONS.md) (IDs like `T24` below point there).
 
 ## 1. Quick start
@@ -23,6 +23,7 @@ Setup steps live in [README.md](../README.md#setup), so they aren't repeated her
 | `pnpm db:reset` | Rebuild the local database from migrations and seed |
 | `pnpm db:types` | Regenerate `packages/supabase/src/database.types.ts` from the local database |
 | `pnpm db:test` | pgTAP database tests in `supabase/tests` |
+| `pnpm db:loadtest` | Overselling test (T38): 300 test people, 320 booking attempts from 40 connections at once (pgbench in the database container); local database only, cleans up after itself (`scripts/oversell-test.mjs`) |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Every workspace, through Turborepo |
 | `pnpm build` | Production build of the website |
 | `pnpm dev:payments` | Run the Edge Functions locally (`supabase functions serve --env-file supabase/functions/.env`), needed for paying, refunds and pushes; see "Testing payments locally" and "Testing push locally" |
@@ -84,7 +85,10 @@ Shared packages ship TypeScript source with no build step. The web app compiles 
 | `/tickets` | `tickets/page.tsx`, `actions.ts` | `my_bookings`: waiting for payment; upcoming with a QR code per ticket (`components/ticket-qr.tsx`) and **Cancel RSVP** for free bookings (`cancelRsvpAction` → `cancel_rsvp`); cancelled and refunded with the refund state; past |
 | `/c/[handle]` | `c/[handle]/page.tsx` | Cached club, its upcoming events and approved posts |
 | `/login` | `login/login-form.tsx` | Phone OTP in the browser; `?next=` only accepts same-site paths |
-| `/account` | `account/account-view.tsx` | Still reads the session in the browser (T10); links to Tickets and profile set-up |
+| `/account` | `account/account-view.tsx` | Still reads the session in the browser (T10); links to Tickets and profile set-up; **Your data**: "Download my data" (`my_data` → a JSON file) and a link to delete the account |
+| `/account/delete` | `account/delete/page.tsx`, `delete-view.tsx` | What's deleted and kept (P41); logged out: a login link back here; logged in: type "delete" → `functions.invoke("account")` → local sign-out → `/account/deleted` |
+| `/privacy`, `/terms`, `/refund-policy` | `privacy/page.tsx`, `terms/page.tsx`, `refund-policy/page.tsx` | P43, in `components/legal-page.tsx`; the business name, grievance officer and date are in `lib/legal.ts` |
+| Errors | `error.tsx`, `global-error.tsx`, `not-found.tsx` | Calm "Something went wrong" with Try again (details only in the console) |
 | `/account/setup` | `account/setup/page.tsx`, `setup-form.tsx` | Web profile set-up: `profileSetupSchema`, then `complete_profile`; `?next=` same-site paths only |
 | `/organizer` | `organizer/page.tsx`, `create-club-form.tsx`, `money-panel.tsx`, `team-panel.tsx`, `add-member-form.tsx` | Dashboard: club status, events, Money (`club_money`, owners and admins), live stories, posts, Team (`club_members` + `add_club_member` / `remove_club_member`); admin banners (club reviews, refunds needing a look, moderation queue count) |
 | `/organizer/events/new` | `organizer/events/new/event-form.tsx` | New event (poster, dates, repeats, venue pin, tickets) |
@@ -152,6 +156,7 @@ Key modules in `src/lib/` and `src/components/`:
 - **`lib/supabase.ts`**: the app's client (from `@nikl/supabase`). The session is stored with `expo-sqlite` localStorage under the fixed key `nikl-auth` (T11; the default key would follow the server address, which changes with the Wi-Fi while developing) and only auto-refreshes while the app is in the foreground. `null` when `.env` is missing.
 - **`lib/auth.tsx`**: `AuthProvider` / `useAuth()` keep the session in React state. On sign-out it calls `clearSavedOnLogout()`.
 - **`lib/push.ts`** (T33): never loads `expo-notifications` in Expo Go (`executionEnvironment === 'storeClient'`) or on the web. In app builds: the Android `default` channel, `getPushPermission`, `turnOnPush` (asks the phone), `askForPushAfterBooking` (once per phone, an in-app question first), `registerPushIfAllowed` (token with the EAS `projectId` → `register_push_token`; on start, login and token change), `logOut` (unregisters the token, gives up after 5 s and then stops pushes on the phone itself, then signs out), `usePushNotifications` (banners while open, taps open `data.path` and mark `data.id` read, also a tap that started the app). Keys `nikl:push:token` / `nikl:push:asked` are per phone.
+- **Week 10:** `lib/web.ts` (`WEB_URL`, `openWebPage` for `/privacy`, `/terms`, `/refund-policy`, `/account/delete`), `lib/account.ts` (`shareMyData` → `my_data` and the share sheet; `deleteMyAccount` → the `account` function), `settings/delete-account.tsx` (type "delete", confirm, `logOut({ accountDeleted: true })`), an `ErrorBoundary` exported from `_layout.tsx`, `P0001` (rate limit) messages shown as they are by every error helper, `useExploreEvents` sharing one load for 30 seconds, FlatList tuning and `expo-image` `cachePolicy`/`recyclingKey` in lists. Light `muted` colour is `#686B75` (4.5:1 on every light background; also in the website's `globals.css`).
 - **Week 9:** `lib/analytics.ts` (device id `nikl:device`, opt-out `nikl:analytics:off`, the PostHog client, `recordEventView`: skipped when opted out), `lib/follow-lists.ts` + `components/follow-list.tsx` (followers/following screens with load-more), `lib/passport.ts` + `components/passport.tsx` (counts, 12 stamps, badge grid with a detail sheet), `components/featured.tsx` (Home's Featured strip; `useFeaturedEventIds` in `lib/explore.ts`), `lib/profile.ts` (`fetchEditableProfile` incl. a pending change, `saveProfile`, `setProfilePhoto`), `lib/media.ts` (`pickSquarePhoto`, `uploadPhoto(..., { square, maxWidth })`).
 - **`lib/activity.ts`**: `fetchActivity`, `markAllActivityRead`, `useUnreadActivity` (badge; reloads on focus and when a push arrives), `openAppPath`, `groupActivity`. **`lib/links.ts`**: `appPathForLink` (no imports, so `+native-intent` can use it). **`lib/notification-settings.ts`**: `fetchNotificationSettings`, `saveNotificationSetting`. **`lib/waitlist.ts`**: `useWaitlistStatuses` (one `waitlist_status` per date), `fetchMyWaitlist`, `joinWaitlist`, `leaveWaitlist`, `isFull` (no free spots and a ticket type on sale or sold out), `spotOffered`, `waitingLabel`; `components/waitlist.tsx` (`WaitlistBox`, `SpotOpenedNote`); `components/activity.tsx` (`ActivityButton`, the Activity row).
 - **`lib/offline.ts`**: saved copies for no-signal moments, in the same expo-sqlite localStorage, keyed `nikl:v1:<kind>:<user id>…`: `readSaved`, `writeSaved`, `removeSaved`, `removeSavedWhere`, `formatSavedAt`. Logging out removes them all except unsent door scans (`door-queue`, codes only).
@@ -181,8 +186,8 @@ Key modules in `src/lib/` and `src/components/`:
 ### `supabase`
 
 - `config.toml`: local settings (phone sign-up on, test OTP numbers, analytics off).
-- `config.toml` also sets `[functions.payments] verify_jwt = false` (the pay token and Razorpay signatures prove requests instead).
-- `migrations/`: applied in filename order (14 files).
+- `config.toml` also sets `verify_jwt = false` for `payments` (the pay token and Razorpay signatures prove requests instead), `push` (a shared secret) and `account` (checks the login itself with `auth.getUser`).
+- `migrations/`: applied in filename order (15 files).
 
 | Migration | What it adds |
 |---|---|
@@ -197,12 +202,13 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261128000000_bookings.sql` | `promo_codes`; booking columns (`subtotal_paise`, `discount_paise`, `promo_code_id`, `pay_token`, `confirmed_at`), `tickets.admits`, `payment_events`; pricing, hold, confirm, expiry and payment functions; `my_bookings`; the `nikl-expire-holds` pg_cron job |
 | `20261129000000_public_lists_women_only.sql` | Follow and like rows public again (P19 revised); `bookings.women_only_declared`; `hold_booking` gains `p_women_only_ok` (P28) |
 | `20261129000100_booking_cancelled_status.sql` | `booking_status` value `cancelled` (its own file: a new enum value can't be used in the transaction that adds it) |
+| `20261204000000_account_data_limits.sql` | `profiles_private.deleted_at`; `delete_my_account`, `my_data`; rate limits (`rate_limit`, `enforce_rate_limit` triggers on posts, stories, follows, likes, saves, reports, bookings and the waitlist, plus their indexes); `price_selection` says "Sold out" when nothing is left |
 | `20261203000000_featured_profiles_passport_views.sql` | `featured_events` (admin-only writes) and the featuring functions; `update_profile`, `set_profile_photo` and **no more direct profile updates** (only `is_private`); `follower_list`, `following_list`; the eight badges, `award_badges` (trigger on a ticket being checked in), `city_passport`; `event_views`, `record_event_view`, `event_stats`; `notification_text` and the push rules know the `badge` type; `cleanup_old` also drops old views |
 | `20261202000000_activity_push_reminders_waitlist.sql` | `pg_net`; notification push columns and the push rules trigger; `profiles_private.notification_prefs` and `share_going`; booking reminder columns; `push_tokens`; Activity, settings, push queue, waitlist, reminder and auto-story functions; follow, like, new-event, booking-confirmed and seats-freed triggers; the `nikl-push`, `nikl-scheduled` and `nikl-cleanup` pg_cron jobs |
 | `20261129000200_checkin_refunds_money.sql` | `tickets.tier_id` (back-filled for single-type bookings) and `checked_in_device`; `bookings.cancelled_at` / `cancel_reason`; refund columns (`requested_by`, `sent_at`, `attempts`, `last_error`, `processed_at`) and one live refund per payment; `confirm_booking` v2; `void_booking`, `cancel_rsvp`, `refund_booking`; the `occurrence_cancelled` and `event_cancelled` triggers; `payment_captured` v2; `guest_list`, `check_in`, `undo_check_in`, `my_checkin_dates`; `add_club_member`, `remove_club_member`; `club_money`; `admin_refunds`, `retry_refund`, `claim_refunds`, `refund_result`; `my_bookings` v2 |
 
-- `tests/`: pgTAP, 237 tests (`profiles_passport_test.sql` 26, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
-- `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments and refunds; `functions/push/index.ts`: push notifications (all Deno Edge Functions).
+- `tests/`: pgTAP, 276 tests (`account_data_limits_test.sql` 34, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
+- `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments and refunds; `functions/push/index.ts`: push notifications; `functions/account/index.ts`: deleting an account (all Deno Edge Functions).
 - `seed.sql`: fictional Bhubaneswar clubs, venues, events, tiers, posts and stories with fixed IDs. On every reset the sample week moves to the coming Saturday (IST), and the sample stories, plus the automatic ones the trigger makes for sample events, last 14 days.
 
 ## 3. How data flows
@@ -335,6 +341,9 @@ Edge Function payments: pay token or Razorpay signature → service role → pay
 | `city_passport(username)` | definer | anon, authenticated | Events and clubs gone to, the categories tried, and every badge with `earned_at` (null when locked). Nothing between people who blocked each other. |
 | `record_event_view(event, viewer, source)` | definer | anon, authenticated | One row per event, IST day and random device id (`web` or `app`); ignores bad ids and unpublished events. |
 | `event_stats(event)` | definer | authenticated | The club's owners and admins (or Nikl admins): views (all, last 7 days, web, app), saves, bookings, tickets, check-ins. |
+| `delete_my_account()` | definer | authenticated | P41. Refuses (22023, with the reason) while the person has a paid ticket for an upcoming date, a hold being paid, or is the only active owner of a live club (approved or suspended, or with any bookings); sole-owned clubs still `pending` or `rejected` are deleted. Cancels upcoming free RSVPs (`void_booking`), deletes posts, stories, follows both ways, likes, saves, story views, tags, waitlist places, badges, push tokens, blocks, club and admin roles, poster AI usage and notifications (theirs and ones they caused); blanks the profile (`username` null, name "Deleted account") and `profiles_private` (phone, birth year, settings; sets `deleted_at`); logs `account.delete`. Returns the person's own `post-media` paths to delete (not ones a club post or story also uses). Safe to run again. Called by the `account` Edge Function. The `profiles_stay_deleted` trigger stops a deleted profile getting a username again (tokens issued before the deletion stay valid up to an hour). |
+| `my_data()` | definer | authenticated | P42. One jsonb document with everything kept about the caller (profile, private details, follows, saves, likes, posts, stories, bookings with tickets and payments, waitlists, badges, clubs, blocks, reports made, the last 500 notifications). |
+| `rate_limit(kind)` / `enforce_rate_limit()` | definer | nobody | S14. The limits table and the BEFORE INSERT trigger that applies it to signed-in people (`auth.uid()` set). Raises `P0001` "You're doing that a lot…" (hint `rate_limited`). |
 | `run_scheduled()` / `cleanup_old()` | definer | nobody | pg_cron `nikl-scheduled` every 10 minutes (reminders, waitlist offers, auto stories) and `nikl-cleanup` nightly (notifications over 90 days, tokens unused for 180 days). |
 
 Triggers:
@@ -412,6 +421,14 @@ All money steps (T30). Runs with `verify_jwt = false`: the pay token (`^[0-9a-f]
 - `POST { action: "process_refunds" }` (T32): needs a signed-in user's token (checked with `auth.getUser`). `claim_refunds`, then per refund: mock payments are `processed` at once; Razorpay ones go to `POST /v1/payments/<payment id>/refund` with `{ amount, speed: "normal" }` and the header `X-Refund-Idempotency: <refund id>`; then `refund_result`. HTTP 409, 429 and 5xx (or no connection) → `retry`; other errors → `failed` and a "REFUND NEEDS A LOOK" log. When payments are off it sends nothing.
 - **Webhooks** (header `X-Razorpay-Signature`): HMAC of the raw body with `RAZORPAY_WEBHOOK_SECRET`, de-duplicated by `X-Razorpay-Event-Id` through `claim_payment_event`. `payment.captured` / `order.paid` → `payment_captured`; `payment.failed` → `payment_failed`; `refund.processed` / `refund.failed` → `refund_result` (an unknown refund is logged as "REFUND NEEDS A LOOK"). **When setting up the Razorpay webhook, tick `refund.processed` and `refund.failed` as well as the payment events:** a refund Razorpay accepts as pending is finished only by that webhook (there is no polling yet). Only a small summary goes in `raw_webhook`, never card or bank details. Unknown orders and wrong amounts are acknowledged and logged as "PAYMENT NEEDS A LOOK".
 - `PAYMENTS_MODE`: `mock` or `razorpay`; anything else or unset = off ("Payments aren't switched on yet"). Friendly database errors (`22023`) go to the payer; others are logged and answered vaguely (HTTP 500).
+
+### Edge Function `account`
+
+Deleting an account (P41). Runs with `verify_jwt = false` and checks the login itself (`auth.getUser` with the bearer token).
+
+- `POST { action: "delete" }` with the person's session: runs `delete_my_account` **as the person** (a client with their token and the request's `apikey`), deletes the returned photo files from `post-media` (only paths in their own folder), then `auth.admin.deleteUser(id, true)` (Supabase's soft delete: the phone or email is scrubbed and sessions end; the `auth.users` row stays so `profiles` and the money records keep their links). Returns `{ deleted: true }`, `{ error: "account", message }` for a refusal (HTTP 200), `{ error: "login" }` (401) or `{ error: "server" }` (500).
+- Every step is safe to repeat: if removing the login fails, running it again finishes the job.
+- Try it locally with `pnpm dev:payments` running; the website's `/account/delete` calls it with `supabase.functions.invoke("account", …)`.
 
 ### Edge Function `push`
 
@@ -509,7 +526,9 @@ Sends due pushes (T33). Runs with `verify_jwt = false`: the caller must send `x-
 | What | Tool | Where | Run |
 |---|---|---|---|
 | Unit tests | Vitest | `packages/utils`, `packages/validation` | `pnpm test` |
-| Database rules | pgTAP | `supabase/tests` (237 tests) | `pnpm db:test` (database running) |
+| Database rules | pgTAP | `supabase/tests` (276 tests) | `pnpm db:test` (database running) |
+| Overselling | pgbench | `scripts/oversell-test.mjs` | `pnpm db:loadtest` (database running) |
+| Release check by hand | 6+ Android phones | [QA_CHECKLIST.md](QA_CHECKLIST.md) | Before the beta and each release |
 | Types and lint | tsc, ESLint | every workspace | `pnpm typecheck`, `pnpm lint` |
 | Web build | `next build` | `apps/web` | `pnpm build` |
 | App health | Expo Doctor, Android bundle | `apps/mobile` | `npx expo-doctor`, `npx expo export --platform android` |

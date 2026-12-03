@@ -85,10 +85,13 @@ const FAILED_TITLE: Record<Kind, { on: string; off: string }> = {
 };
 export const OFFLINE = 'Check your internet connection and try again.';
 
-/** The database functions raise short, plain messages ("Log in to …", "That post isn't available."). */
+/**
+ * The database functions raise short, plain messages ("Log in to …", "That post isn't available.",
+ * and P0001 "You’re doing that a lot…" from the rate limits).
+ */
 export function friendlyMessage(error: { code?: string; message?: string }): string {
   const message = error.message ?? '';
-  const ours = error.code === '22023' || error.code === '54000' || (error.code === '42501' && message.startsWith('Log in'));
+  const ours = error.code === '22023' || error.code === '54000' || error.code === 'P0001' || (error.code === '42501' && message.startsWith('Log in'));
   return ours && message ? message : OFFLINE;
 }
 

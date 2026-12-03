@@ -1,6 +1,6 @@
 # Nikl: Next Steps (who does what)
 
-> Status on **27 Nov 2026**: planning done, weeks 1–4 of development done (login, organizer dashboard, club approval, map and Explore, public event/club pages, the Instagram-style social feed); week 5 (stories, people's posts, moderation) in progress. See [DEV_PLAN.md](DEV_PLAN.md) §7, [docs/FEATURES.md](docs/FEATURES.md) for what works today, and [docs/DEVELOPING.md](docs/DEVELOPING.md) for developers.
+> Status on **4 Dec 2026**: weeks 1–10 of development done. Week 10 is the **feature freeze**: account deletion, data download, privacy notice, terms and refund policy, spam limits, an overselling test, crash screens and an accessibility and speed pass on the app. Next: the release check on phones ([docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md)), live payments when Razorpay is ready, then the closed beta (week 11). See [DEV_PLAN.md](DEV_PLAN.md) §7, [docs/FEATURES.md](docs/FEATURES.md) for what works today, and [docs/DEVELOPING.md](docs/DEVELOPING.md) for developers.
 > Tick the boxes as you go. Prices and timelines are what we know today, so check them when you sign up.
 
 ## The short version
@@ -19,7 +19,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 
 ---
 
-## Try it yourself (weeks 2–8 are done)
+## Try it yourself (weeks 2–10 are done)
 
 **Starting everything** (PowerShell, in the project folder; one tab each):
 
@@ -43,22 +43,22 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 11. **Activity**: tap the heart at the top of Home. Follow your test account from a second test number, like its post or book an event as its friend, and see it arrive. Settings: You → **Notifications**.
 12. **Waitlist**: when a date is full, **Join the waitlist**; free a spot (cancel an RSVP) and the first in line is told in Activity.
 13. **Door check-in on the phone**: add a second test account to your club's **Team** (dashboard, bottom) as door staff, log in with it on the phone, then You → **Door check-in** → pick the date → scan the QR code shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later.
+14. **Your data**: on http://localhost:3000/account press **Download my data**; read http://localhost:3000/privacy, `/terms` and `/refund-policy` (links in the footer). Try **Delete my account** only with a spare test number (your main test account owns a club, so it's refused with the reason). In the app: You → **Settings**.
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).
 
-## What Claude needs next (weeks 7–8)
+## What Claude needs next (week 10)
 
 | # | What | Blocking? |
 |---|---|---|
-| 1 | **Razorpay test keys** (2.4) to switch booking and refunds from pretend payments to real test payments. | No: everything works with pretend payments meanwhile. |
-| 2 | **Test on your phone** with Expo Go (1.2): book an event, see the QR code, and try the door scanner (steps 10–11 above). | No. |
-| 3 | **Register the business** (2.1): payouts to clubs (Razorpay Route) can't start without it. | Payouts only. Everything else keeps going. |
-| 3b | **Firebase for push notifications** (1.8), when you want real pushes on your phone. | No: Activity works without it. |
-| 3c | **PostHog key** (1.9) for anonymous usage analytics. | No: nothing is sent until then. |
-| 4 | Two **open questions** in DECISIONS.md: who pays Razorpay's fee on refunds, and whether guests may cancel paid bookings. | No: today Nikl absorbs the fee and only clubs refund. |
-| 5 | **Restrict your Mapbox token** (1.5, last step). | No, but do it before sharing links widely. |
-| 6 | Decide the **domain** (2.5), since public event links will look like `nikl.app/e/...`. | No, the links can change later. |
-| 7 | **Anthropic key** (1.6): on hold, as you asked. | No. |
+| 1 | **Run the release check** ([docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md)) on 6+ Android phones, mostly cheap ones (friends' phones are fine), and send Claude what failed. | **Yes, for the beta.** Claude fixes what you find. |
+| 2 | **Grievance officer and business name** (2.6): tell Claude a name and an email address for complaints (they're public, fine to share in chat), then give `/privacy`, `/terms` and `/refund-policy` to a lawyer. | Before the beta goes beyond friends. |
+| 3 | **Razorpay test keys** (2.4), then live keys (2.4b) for the "live payments with small real amounts" step of week 10. | Live payments only. Pretend payments work meanwhile. |
+| 4 | **Register the business** (2.1): Razorpay live mode, payouts to clubs, SMS login (2.3) and Google Play all wait on it. | Yes, for launch. |
+| 5 | **Firebase for push notifications** (1.8), when you want real pushes. | No: Activity works without it. |
+| 6 | **PostHog key** (1.9) for anonymous usage analytics. | No. |
+| 7 | Two **open questions** in DECISIONS.md: who pays Razorpay's fee on refunds, and whether guests may cancel paid bookings. | No: today Nikl absorbs the fee and only clubs refund. |
+| 8 | **Restrict your Mapbox token** (1.5) and decide the **domain** (2.5). | No, but before sharing links widely. |
 
 *Making yourself an admin on the hosted project comes later: phone login there waits for MSG91 (2.3). Then run this once in Supabase → SQL Editor, with your number: `insert into public.platform_admins (user_id) select id from auth.users where phone = '91XXXXXXXXXX';`*
 
@@ -204,8 +204,10 @@ Indian rules (TRAI) require every business that sends SMS to register on a DLT p
 - [ ] Ask a **trademark agent** to search and file "Nikl" at **IP India** in classes **9** (software), **41** (events) and **42** (online platform). E-filing is about ₹4,500 per class for startups and individuals, about ₹9,000 for other companies.
 
 ### 2.6 Legal review
-- [ ] A lawyer reviews the **privacy notice** (DPDP Act), **terms**, **refund policy** and **organizer agreement**. Claude drafts first versions.
-- [ ] Appoint a **grievance officer**; their contact goes in the app.
+- [x] Claude drafted the **privacy notice**, **terms** and **refund policy** (4 Dec 2026): `/privacy`, `/terms`, `/refund-policy` on the website, linked from the login screens, the footer and the app's Settings. They describe what Nikl actually does today.
+- [ ] Appoint a **grievance officer** (you, at first, is fine): tell Claude their **name and an email address** that gets answered. These are public on the privacy page, so they're fine to share in chat. Claude adds them and the business name to `apps/web/src/lib/legal.ts`.
+- [ ] A lawyer reviews the three pages (DPDP Act notice, refund rules, liability) and an **organizer agreement** (Claude can draft it). Send Claude their changes.
+- [ ] For **Google Play**: the privacy policy link is `https://<your domain>/privacy` and the account deletion link is `https://<your domain>/account/delete`.
 
 ---
 

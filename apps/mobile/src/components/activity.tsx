@@ -56,7 +56,7 @@ function ActorAvatar({ item }: { item: ActivityItem }) {
     return <ClubAvatar name={name} logoUrl={item.actor_avatar} category={item.actor_category ?? 'other'} size={AVATAR} />;
   }
   return (
-    <View style={[styles.system, { backgroundColor: t.surface2 }]} accessible={false} importantForAccessibility="no-hide-descendants">
+    <View style={[styles.system, { backgroundColor: t.surface2 }]} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={styles.systemEmoji}>{SYSTEM_EMOJI[item.type] ?? '🔔'}</Text>
     </View>
   );
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     top: 5,
     right: 3,
     minWidth: 18,
-    height: 18,
+    minHeight: 18,
     borderRadius: 9,
     borderWidth: 2,
     paddingHorizontal: 3,
@@ -133,5 +133,5 @@ const styles = StyleSheet.create({
   body: { fontSize: fontSize.md, lineHeight: 19 },
   time: { fontSize: fontSize.sm },
   thumb: { width: 44, height: 55, borderRadius: radius.sm },
-  side: { height: 34 },
+  side: { minHeight: 34 },
 });

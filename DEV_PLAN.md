@@ -344,6 +344,21 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Not yet: story replies, "Join me", friend tags, private accounts / follow requests, "Today" and "Last few spots" automatic stories (need a scheduler), activity screen (week 8) | ⏳ |
 | Known: Expo Doctor flags a few Expo patch versions newer than our 2-week package age rule (e.g. expo 58.1.0, expo-crypto 58.0.9); update with `npx expo install --fix` once they're old enough | ⏳ |
 
+### Week 10 status (4 Dec 2026): feature freeze and release prep
+
+| Item | Status |
+|---|---|
+| Feature freeze (P44): only fixes, speed, accessibility and launch blockers until launch | ✅ |
+| Your data and account: delete my account (app, website, `account` server function), download my data (P41–P42) | ✅ Migration `20261204000000`; 34 new database tests (276 in total); tried end to end with a test account and on the website |
+| Privacy notice, terms and refund policy on the website, linked from login, the footer and the app (P43) | ✅ Beta versions; lawyer review and grievance officer pending (NEXT_STEPS 2.6) |
+| Limits against spam and scripts (S14); full events say "Sold out" | ✅ Database tests |
+| Overselling test: 320 bookings at once on 50 tickets and 40 spots (T38, `pnpm db:loadtest`) | ✅ Exactly 50 and 40 given out |
+| Crash screens (website and app) | ✅ |
+| App accessibility pass (labels, roles, touch sizes, large fonts, contrast) and speed pass for cheap phones (list tuning, image caching, one shared event list, shorter ticket lists) | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone or with TalkBack.** |
+| Release check on 6+ Android phones ([docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md)) | ⏳ Founder and testers |
+| Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
+| Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
+
 ### Week 9 status (3 Dec 2026): featured events, profiles, City Passport, analytics
 
 | Item | Status |

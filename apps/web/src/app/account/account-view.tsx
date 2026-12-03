@@ -65,7 +65,7 @@ export function AccountView() {
     <div className="card">
       <span className="ok-badge" aria-hidden="true">✓</span>
       <h1>You&apos;re in</h1>
-      <p>Login works. Your profile, tickets and saved plans will live here.</p>
+      <p>Your tickets, profile and settings.</p>
       <dl className="kv">
         <dt>Phone</dt>
         <dd>{view.phone ? formatIndianPhone(view.phone) : "Not available"}</dd>
@@ -85,7 +85,53 @@ export function AccountView() {
       <button className="btn block" onClick={signOut}>
         Log out
       </button>
+      <YourData />
     </div>
+  );
+}
+
+/** "Download my data" and "Delete my account" (DPDP Act rights; DECISIONS.md P41). */
+function YourData() {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function download() {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setBusy(true);
+    setProblem(null);
+    const { data, error } = await supabase.rpc("my_data");
+    setBusy(false);
+    if (error || !data) {
+      setProblem("Couldn't get your data. Try again in a minute.");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nikl-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <section className="stack your-data" aria-labelledby="your-data-title">
+      <h2 id="your-data-title">Your data</h2>
+      <p className="muted small">
+        Everything Nikl keeps about you, as a file. See the <Link href="/privacy">privacy notice</Link>.
+      </p>
+      <button className="btn block" type="button" onClick={download} disabled={busy}>
+        {busy ? "Getting your data…" : "Download my data"}
+      </button>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+      <Link className="btn block danger-text" href="/account/delete">
+        Delete my account
+      </Link>
+    </section>
   );
 }
 

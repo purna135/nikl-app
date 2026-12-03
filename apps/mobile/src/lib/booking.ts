@@ -3,9 +3,9 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { Database } from '@nikl/supabase';
 import type { Nullable } from './explore';
-import { onDevMachine } from './dev-host';
 import { readSaved, writeSaved } from './offline';
 import { supabase } from './supabase';
+import { WEB_URL } from './web';
 
 type BookingRow = Database['public']['Functions']['my_bookings']['Returns'][number];
 
@@ -28,11 +28,11 @@ export type Hold = Quote & { booking_id: string; status: string; hold_expires_at
 const NETWORK = 'Couldn’t reach Nikl. Check your internet connection and try again.';
 
 /**
- * The database explains booking problems in plain words (code 22023, e.g. "Only 2 Regular left.");
- * show those as they are, and a general message for anything else.
+ * The database explains booking problems in plain words (code 22023, e.g. "Only 2 Regular left.";
+ * P0001, "You’re doing that a lot…"); show those as they are, and a general message for anything else.
  */
 export function bookingMessage(error: { code?: string; message?: string } | null | undefined, fallback = NETWORK): string {
-  if (error?.code === '22023' && error.message) return error.message;
+  if ((error?.code === '22023' || error?.code === 'P0001') && error.message) return error.message;
   if (error?.code === '42501') return 'Log in to book.';
   return fallback;
 }
@@ -117,8 +117,6 @@ export async function fetchWallet(userId: string): Promise<Wallet> {
   }
 }
 
-const WEB_URL = onDevMachine(process.env.EXPO_PUBLIC_WEB_URL);
-
 /** False on copies of the app without the website's address, where nobody can pay. */
 export const paymentsConfigured = Boolean(WEB_URL);
 export const PAYMENTS_OFF = 'Payments aren’t set up on this copy of the app yet.';
@@ -130,7 +128,7 @@ export const PAYMENTS_OFF = 'Payments aren’t set up on this copy of the app ye
 export async function openPayPage(payToken: string): Promise<void> {
   if (!WEB_URL) throw new BookingError(PAYMENTS_OFF);
   const back = Linking.createURL('tickets');
-  const url = `${WEB_URL.replace(/\/+$/, '')}/pay/${encodeURIComponent(payToken)}?return=${encodeURIComponent(back)}`;
+  const url = `${WEB_URL}/pay/${encodeURIComponent(payToken)}?return=${encodeURIComponent(back)}`;
   try {
     await WebBrowser.openAuthSessionAsync(url, back);
   } catch {

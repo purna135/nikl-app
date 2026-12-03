@@ -33,6 +33,6 @@ export function FilterChip({
 }
 
 const styles = StyleSheet.create({
-  chip: { height: CHIP_HEIGHT, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
+  chip: { minHeight: CHIP_HEIGHT, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
   text: { fontSize: fontSize.md, fontWeight: '600' },
 });

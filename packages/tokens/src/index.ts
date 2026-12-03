@@ -40,7 +40,7 @@ export const palette: Record<ThemeName, Palette> = {
     surface: '#FFFFFF',
     surface2: '#F2F2F5',
     ink: '#0E0F13',
-    muted: '#6E717B',
+    muted: '#686B75',
     hair: '#EBEBF0',
     line: '#DCDCE3',
     accent: '#D81B60',
