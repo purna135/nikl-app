@@ -33,7 +33,7 @@ function goHome() {
 /**
  * Delete my account (Settings → Your account). Says plainly what goes and what stays, asks the
  * person to type "delete", then asks once more. The server may refuse (an upcoming paid ticket, a
- * club they're the only owner of); its reason is shown as it is.
+ * live club they're the only organizer of); its reason is shown as it is.
  */
 export default function DeleteAccountScreen() {
   const t = useNiklTheme();

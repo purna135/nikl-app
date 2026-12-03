@@ -1,4 +1,5 @@
--- Week 7: check-in, refunds, cancellations, the refund queue, the money summary and door staff.
+-- Week 7: check-in, refunds, cancellations, the refund queue, the money summary and organizers
+-- (week 10: one organizer role, P45).
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(48);
@@ -68,19 +69,19 @@ grant select on codes to authenticated, service_role;
 select ok((select bool_and(tier_id = (select regular from ids)) from public.tickets where occurrence_id = (select gig from ids)),
   'tickets remember their ticket type');
 
--- Team: the owner adds door staff
+-- Organizers: the club's creator adds a second organizer
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000005", "role": "authenticated"}';
 select throws_ok($$ select public.add_club_member((select club from ids), 'ankit7') $$, '42501', null,
-  'only owners and admins add people');
+  'only organizers add people');
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000001", "role": "authenticated"}';
 select is(public.add_club_member((select club from ids), '@Ankit7'), 'd1000000-0000-0000-0000-000000000004'::uuid,
-  'the owner adds door staff by username');
+  'an organizer adds another organizer by username');
 
 -- Guest list
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
-select is((select count(*)::int from public.guest_list((select gig from ids))), 2, 'door staff see the guest list');
-select ok((select bool_and(total_paise is null) from public.guest_list((select gig from ids))), 'but not what people paid');
+select is((select count(*)::int from public.guest_list((select gig from ids))), 2, 'organizers see the guest list');
+select ok((select bool_and(total_paise is not null) from public.guest_list((select gig from ids))), 'and what people paid');
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000005", "role": "authenticated"}';
 select throws_ok($$ select * from public.guest_list((select gig from ids)) $$, '42501', null, 'others can''t see the guest list');
 select throws_ok($$ select * from public.check_in((select gig from ids), (select gig1 from codes)) $$, '42501', null,
@@ -103,7 +104,7 @@ select is((select status::text from public.bookings where id = (select booking_i
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
 select lives_ok($$ select public.undo_check_in((select id from public.tickets where code = (select gig1 from codes))) $$,
-  'door staff can undo a check-in');
+  'organizers can undo a check-in');
 reset role;
 select results_eq(
   $$ select t.status::text, b.status::text from public.tickets t join public.bookings b on b.id = t.booking_id
@@ -113,8 +114,8 @@ select results_eq(
 
 -- Refunds by the club
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
-select throws_ok($$ select public.refund_booking((select booking_id from asha_hold)) $$, '42501', null, 'door staff can''t refund');
+set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000005", "role": "authenticated"}';
+select throws_ok($$ select public.refund_booking((select booking_id from asha_hold)) $$, '42501', null, 'people outside the club can''t refund');
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000001", "role": "authenticated"}';
 select is(public.refund_booking((select booking_id from asha_hold), 'Venue changed'), 'refunded', 'the club refunds a booking');
 reset role;
@@ -205,23 +206,22 @@ select results_eq(
      from public.club_money((select club from ids)) where occurrence_id = (select gig from ids) $$,
   $$ values (1, 50000::bigint, 2000::bigint, 104000::bigint, 'upcoming'::text) $$,
   'the money summary shows each date''s sales, fees and refunds');
-set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
-select throws_ok($$ select * from public.club_money((select club from ids)) $$, '42501', null, 'door staff don''t see the money');
-select is((select count(*)::int from public.my_checkin_dates() where occurrence_id = (select gig from ids)), 1,
-  'door staff see the dates they work');
-
--- Team rules
-select throws_ok($$ select public.add_club_member((select club from ids), 'omar7') $$, '42501', null, 'door staff can''t add people');
-set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000001", "role": "authenticated"}';
-select public.add_club_member((select club from ids), 'omar7', 'admin');
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000005", "role": "authenticated"}';
-select throws_ok($$ select public.add_club_member((select club from ids), 'ravi7', 'admin') $$, '42501', 'Only the owner can add admins.',
-  'admins can''t add admins');
+select throws_ok($$ select * from public.club_money((select club from ids)) $$, '42501', null, 'people outside the club don''t see the money');
+set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
+select is((select count(*)::int from public.my_checkin_dates() where occurrence_id = (select gig from ids)), 1,
+  'every organizer sees the club''s dates for check-in');
+
+-- Organizer rules
+select lives_ok($$ select public.add_club_member((select club from ids), 'omar7') $$, 'any organizer adds another organizer');
+select throws_ok($$ select public.add_club_member((select club from ids), 'omar7') $$, '22023', 'They''re already an organizer.',
+  'nobody is added twice');
+set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000005", "role": "authenticated"}';
 select throws_ok($$ select public.remove_club_member((select club from ids), 'd1000000-0000-0000-0000-000000000001') $$, '22023',
-  'The owner can''t be removed.', 'the owner can''t be removed');
+  'The person who created the club can''t be removed.', 'the person who created the club can''t be removed');
 set local request.jwt.claims to '{"sub": "d1000000-0000-0000-0000-000000000004", "role": "authenticated"}';
 select lives_ok($$ select public.remove_club_member((select club from ids), 'd1000000-0000-0000-0000-000000000004') $$,
-  'door staff can leave the team');
+  'an organizer can leave');
 select is((select count(*)::int from public.my_checkin_dates() where occurrence_id = (select gig from ids)), 0,
   'and then no longer see the club''s dates');
 

@@ -135,7 +135,7 @@ export default function DoorScreen() {
   } else {
     body = (
       <View style={styles.pad}>
-        <EmptyState emoji="🔐" title="Log in first" body="Door check-in is for the club’s team." action={{ label: 'Log in', onPress: () => router.push('/login') }} />
+        <EmptyState emoji="🔐" title="Log in first" body="Door check-in is for the club’s organizers." action={{ label: 'Log in', onPress: () => router.push('/login') }} />
       </View>
     );
   }

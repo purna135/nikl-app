@@ -90,7 +90,7 @@ async function Guests({ params, searchParams }: Props) {
     return (
       <div className="stack">
         {back}
-        <p className="notice notice-bad">Only the club&apos;s team can see the guest list.</p>
+        <p className="notice notice-bad">Only the club&apos;s organizers can see the guest list.</p>
       </div>
     );
   }

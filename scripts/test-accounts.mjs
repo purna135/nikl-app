@@ -13,14 +13,14 @@ const CONTAINER = process.env.NIKL_DB_CONTAINER ?? "supabase_db_nikl";
 
 /** phone (no +), username, name, what the account is for */
 export const ACCOUNTS = [
-  { phone: "919876543210", username: "nikl.admin", name: "Nikl Admin", kind: "Nikl admin: approves clubs, checks posts, refunds, features events" },
-  { phone: "919000000001", username: "test.owner", name: "Owner Test", kind: "Club owner of Nikl Test Club: everything, including adding admins" },
-  { phone: "919000000002", username: "test.manager", name: "Manager Test", kind: "Club admin of Nikl Test Club: events, posts, money, refunds; adds door staff, not admins" },
-  { phone: "919000000003", username: "test.door", name: "Door Test", kind: "Door staff of Nikl Test Club: check-in only" },
-  { phone: "919000000004", username: "test.guest", name: "Guest Test", kind: "Regular person: has an RSVP ticket, follows clubs, friends with test.friend" },
-  { phone: "919000000005", username: "test.friend", name: "Friend Test", kind: "Regular person: friends with test.guest, going to the same run" },
-  { phone: "919000000006", username: "test.newclub", name: "New Club Test", kind: "Owner of a club page still waiting for approval" },
-  { phone: "919999999999", username: null, name: null, kind: "Brand-new person: no profile yet (try sign-up and the 18+ check)" },
+  { phone: "919876543210", username: "nikl.admin", name: "Nikl Admin", kind: "Nikl admin: approves clubs, checks posts and profiles, refunds, features events" },
+  { phone: "917000000001", username: "test.owner", name: "Owner Test", kind: "Organizer: created Nikl Test Club, does everything for it" },
+  { phone: "917000000002", username: "test.cohost", name: "Cohost Test", kind: "Organizer: a second organizer of Nikl Test Club (can do everything too)" },
+  { phone: "917000000003", username: null, name: null, kind: "Brand-new person: try signing up as an organizer (Host events too)" },
+  { phone: "917000000004", username: "test.guest", name: "Guest Test", kind: "User: has an RSVP ticket, follows the club, friends with test.friend" },
+  { phone: "917000000005", username: "test.friend", name: "Friend Test", kind: "User: friends with test.guest, going to the same run" },
+  { phone: "917000000006", username: "test.newclub", name: "New Club Test", kind: "Organizer whose new club is still waiting for approval" },
+  { phone: "919999999999", username: null, name: null, kind: "Brand-new person: try signing up as a user (the default) and the 18+ check" },
 ];
 
 function psql(sql) {
@@ -63,7 +63,7 @@ async function main() {
   const api = localKeys();
   const ids = {};
   for (const a of ACCOUNTS) ids[a.phone] = await ensureUser(api, a.phone);
-  const [admin, owner, manager, door, guest, friend, newclub] = ACCOUNTS.map((a) => ids[a.phone]);
+  const [admin, owner, cohost, , guest, friend, newclub] = ACCOUNTS.map((a) => ids[a.phone]);
 
   // Profiles (only filled where still empty, so your own edits stay)
   for (const a of ACCOUNTS) {
@@ -76,15 +76,14 @@ async function main() {
   }
   psql(`insert into public.platform_admins (user_id) values ('${admin}') on conflict do nothing;`);
 
-  // Nikl Test Club with a team: owner, admin, door staff
+  // Nikl Test Club with two organizers (P45: every organizer can do everything)
   if (!psql(`select id from public.clubs where handle = 'nikl.test.club';`)) {
     psql(asUser(owner, `select public.create_club('Nikl Test Club', 'nikl.test.club', 'music', null, 'Patia', 'A club for trying Nikl.');`));
   }
   const club = psql(`update public.clubs set review_status = 'approved' where handle = 'nikl.test.club' returning id;`);
   psql(`insert into public.club_members (club_id, user_id, role, status) values
           ('${club}', '${owner}', 'owner', 'active'),
-          ('${club}', '${manager}', 'admin', 'active'),
-          ('${club}', '${door}', 'checkin', 'active')
+          ('${club}', '${cohost}', 'admin', 'active')
         on conflict (club_id, user_id) do nothing;`);
 
   // Upcoming events: a free run, a paid gig, a women-only workshop (made again once they're over)

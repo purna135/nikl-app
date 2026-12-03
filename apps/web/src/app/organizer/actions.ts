@@ -473,23 +473,19 @@ export async function refundBookingAction(fd: FormData): Promise<void> {
 }
 
 // -----------------------------------------------------------------------------
-// Team: door staff (P32)
+// Organizers: every organizer can do everything (P45)
 // -----------------------------------------------------------------------------
 export async function addTeamMemberAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const clubId = text(fd, "clubId");
   const username = text(fd, "username");
-  const role = text(fd, "role") === "admin" ? "admin" : "checkin";
   if (!clubId || !UUID.test(clubId)) return { ok: false, message: "Something went wrong. Refresh and try again." };
   if (!username) return { ok: false, message: "Type their Nikl username.", fieldErrors: { username: "Type their Nikl username." } };
   const { supabase, user } = await signedIn();
   if (!user) return { ok: false, message: "Your session expired. Log in again." };
-  const { error } = await supabase.rpc("add_club_member", { p_club_id: clubId, p_username: username.slice(0, 40), p_role: role });
+  const { error } = await supabase.rpc("add_club_member", { p_club_id: clubId, p_username: username.slice(0, 40) });
   if (error) return { ok: false, message: dbErrorMessage(error) };
   refresh();
-  return {
-    ok: true,
-    message: role === "admin" ? "Added as an admin." : "Added. They can scan tickets in the Nikl app (You → Door check-in).",
-  };
+  return { ok: true, message: "Added. They can now run this club's events, money and check-in too." };
 }
 
 export async function removeTeamMemberAction(fd: FormData): Promise<void> {

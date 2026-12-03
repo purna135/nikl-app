@@ -45,7 +45,7 @@ export default function CheckinDatesScreen() {
 
   let body;
   if (!authLoading && !userId) {
-    body = <EmptyState emoji="🔐" title="Log in first" body="Door check-in is for the club’s team." action={{ label: 'Log in', onPress: () => router.push('/login') }} />;
+    body = <EmptyState emoji="🔐" title="Log in first" body="Door check-in is for the club’s organizers." action={{ label: 'Log in', onPress: () => router.push('/login') }} />;
   } else if (list.loading || authLoading) {
     body = <ActivityIndicator color={t.muted} accessibilityLabel="Loading your dates" style={{ marginTop: space.xl }} />;
   } else if (list.failed && !list.data) {
@@ -55,7 +55,7 @@ export default function CheckinDatesScreen() {
       <EmptyState
         emoji="🚪"
         title="No dates to check in"
-        body="Dates show up here a week before they start, for the club’s owner, admins and door staff."
+        body="Dates show up here a week before they start, for the club’s organizers."
       />
     );
   } else {

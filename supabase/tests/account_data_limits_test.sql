@@ -1,17 +1,19 @@
 -- Week 10: delete my account, download my data, rate limits.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(37);
 
 insert into auth.users (id, phone, aud, role) values
   ('a7000000-0000-0000-0000-000000000001', '919000000101', 'authenticated', 'authenticated'),  -- club owner
   ('a7000000-0000-0000-0000-000000000002', '919000000102', 'authenticated', 'authenticated'),  -- asha (deletes her account)
-  ('a7000000-0000-0000-0000-000000000003', '919000000103', 'authenticated', 'authenticated');  -- ravi
+  ('a7000000-0000-0000-0000-000000000003', '919000000103', 'authenticated', 'authenticated'),  -- ravi
+  ('a7000000-0000-0000-0000-000000000004', '919000000104', 'authenticated', 'authenticated');  -- meena (second organizer)
 update public.profiles set username = 'owner10', name = 'Owner' where id = 'a7000000-0000-0000-0000-000000000001';
 update public.profiles set username = 'asha10', name = 'Asha', bio = 'Runs and gigs',
   avatar_url = 'a7000000-0000-0000-0000-000000000002/a1111111-1111-1111-1111-111111111111.jpg'
 where id = 'a7000000-0000-0000-0000-000000000002';
 update public.profiles set username = 'ravi10', name = 'Ravi' where id = 'a7000000-0000-0000-0000-000000000003';
+update public.profiles set username = 'meena10', name = 'Meena' where id = 'a7000000-0000-0000-0000-000000000004';
 update public.profiles_private set dob_year = 1998, phone = '+919000000102' where id = 'a7000000-0000-0000-0000-000000000002';
 update public.profiles_private set dob_year = 1998 where id = 'a7000000-0000-0000-0000-000000000003';
 insert into storage.objects (bucket_id, name, owner) values
@@ -125,6 +127,16 @@ set local request.jwt.claims to '{"sub": "a7000000-0000-0000-0000-000000000002",
 select is(public.delete_my_account(), '{}'::text[], 'running it again is safe');
 select throws_ok($$ select public.update_profile('Asha', 'asha10', null, null, array['fitness', 'music', 'food']) $$, '42501',
   'This account was deleted.', 'an old login can''t bring the profile back');
+
+-- A club with a second organizer carries on without the person who created it (P45)
+set local request.jwt.claims to '{"sub": "a7000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select public.add_club_member((select club from ids), 'meena10');
+select lives_ok($$ select public.delete_my_account() $$, 'a club''s creator can leave once there''s another organizer');
+reset role;
+select is((select role::text from public.club_members where club_id = (select club from ids) and user_id = 'a7000000-0000-0000-0000-000000000004'),
+  'owner', 'the other organizer takes over the club');
+select is((select count(*)::int from public.club_members where club_id = (select club from ids)), 1, 'and runs it alone now');
+set local role authenticated;
 
 -- Rate limits: 200 follows an hour
 reset role;

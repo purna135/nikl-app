@@ -6,6 +6,7 @@ import { EventCard } from '@/components/event-card';
 import { CityPassport } from '@/components/passport';
 import { PersonPostGrid, ProfileHeader } from '@/components/people';
 import { Button, EmptyState, Screen, T } from '@/components/ui';
+import { openWebPage } from '@/lib/web';
 import { useAuth } from '@/lib/auth';
 import { fetchCheckinDates } from '@/lib/checkin';
 import { useExploreEvents } from '@/lib/explore';
@@ -109,6 +110,13 @@ function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) 
       {profile?.username ? <MyProfileAndPosts profile={profile} username={profile.username} details={details} /> : null}
       <SavedEvents />
       <SettingsRow
+        emoji="🎪"
+        title="Host events"
+        sub="Create or run your club on the website (log in with the same number)"
+        hint="Opens the organizer dashboard on the website"
+        onPress={() => void openWebPage('/organizer')}
+      />
+      <SettingsRow
         emoji="⚙️"
         title="Settings"
         sub="Notifications, reminders, privacy"
@@ -157,7 +165,7 @@ function SettingsRow({ emoji, title, sub, hint, onPress }: { emoji: string; titl
 }
 
 /**
- * For a club's team (owner, admins, door staff): opens door check-in. Shown only while they have
+ * For a club's organizers: opens door check-in. Shown only while they have
  * a date to work, from a week before it until just after it ends.
  */
 function DoorCheckinRow({ userId }: { userId: string }) {

@@ -16,6 +16,9 @@ export function ProfileSetupForm({ next, initial }: { next: string; initial: Ini
   const [area, setArea] = useState(initial.area);
   const [interests, setInterests] = useState<string[]>(initial.interests);
   const [dobYear, setDobYear] = useState(initial.dobYear);
+  // First sign-up only: going to events (the default) or hosting too (P45). Hosts go on to create a club.
+  const firstTime = !initial.username;
+  const [hosting, setHosting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ export function ProfileSetupForm({ next, initial }: { next: string; initial: Ini
       setProblem(error.code === "23505" ? "That username is taken. Try another one." : error.code === "22023" || error.code === "P0001" ? error.message : "That didn't save. Try again.");
       return;
     }
-    router.replace(next);
+    router.replace(firstTime && hosting ? "/organizer?welcome=host" : next);
     router.refresh();
   }
 
@@ -110,6 +113,20 @@ export function ProfileSetupForm({ next, initial }: { next: string; initial: Ini
         </div>
         {err("interests")}
       </fieldset>
+      {firstTime && (
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>How will you use Nikl?</legend>
+          <label className="check">
+            <input type="radio" name="use" checked={!hosting} onChange={() => setHosting(false)} />
+            Go to events
+          </label>
+          <label className="check">
+            <input type="radio" name="use" checked={hosting} onChange={() => setHosting(true)} />
+            Host events too (you&apos;ll create your club next)
+          </label>
+          <p className="hint" style={{ margin: 0 }}>You can start a club any time later too.</p>
+        </fieldset>
+      )}
       {problem && (
         <p className="error" role="alert">
           {problem}

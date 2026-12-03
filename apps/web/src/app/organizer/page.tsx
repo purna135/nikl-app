@@ -12,7 +12,7 @@ import { TeamPanel } from "./team-panel";
 
 export const metadata: Metadata = { title: "Organizer dashboard" };
 
-export default function OrganizerPage({ searchParams }: { searchParams: Promise<{ club?: string; posted?: string; story?: string; error?: string }> }) {
+export default function OrganizerPage({ searchParams }: { searchParams: Promise<{ club?: string; posted?: string; story?: string; error?: string; welcome?: string }> }) {
   return (
     <>
       <OrganizerHeader />
@@ -41,8 +41,8 @@ function summarizeDates(occurrences: { starts_at: string; status: string; seats_
   return { next: upcoming[0], moreDates: Math.max(0, upcoming.length - 1), going: upcoming.reduce((s, o) => s + o.seats_taken, 0) };
 }
 
-async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: string; posted?: string; story?: string; error?: string }> }) {
-  const { club: clubParam, posted, story, error } = await searchParams;
+async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: string; posted?: string; story?: string; error?: string; welcome?: string }> }) {
+  const { club: clubParam, posted, story, error, welcome } = await searchParams;
   const { supabase, user } = await requireUser("/organizer");
   const [admin, { data: memberships }] = await Promise.all([
     isPlatformAdmin(supabase),
@@ -87,7 +87,7 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
       <div className="stack">
         {adminBanner}
         <section className="panel">
-          <h1>Create your club page</h1>
+          <h1>{welcome === "host" ? "Welcome! Now create your club" : "Create your club page"}</h1>
           <p className="muted">
             Your page is where people follow you and book your events. Nikl reviews new pages before they go public, usually
             within a day. You can set up events straight away; they go live once your page is approved.
@@ -200,12 +200,6 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
             </Link>
           )}
         </div>
-        {!canManage && (
-          <p className="notice notice-warn">
-            You&apos;re door staff for this club: scan tickets in the Nikl app (You → Door check-in) or open an event&apos;s guest list.
-            Only owners and admins can change events.
-          </p>
-        )}
         {rows.length === 0 ? (
           <div className="empty">
             <p>No events yet.</p>
@@ -336,7 +330,7 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
         )}
       </section>
 
-      <TeamPanel supabase={supabase} clubId={club.id} myRole={club.role} myId={user.id} />
+      <TeamPanel supabase={supabase} clubId={club.id} myId={user.id} />
     </div>
   );
 }

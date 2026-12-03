@@ -14,9 +14,11 @@ Nikl is "Instagram for events, activities and clubs" in Bhubaneswar. It is for p
 |---|---|
 | **Anyone** | No account needed. |
 | **Logged in** | Signed in with a phone number. |
-| **Club team** | The owner or an admin of a club page. |
-| **Door staff** | People a club added to check guests in. They see the guest list and scan tickets, but can't change events, refund or see money. |
+| **User** | Anyone with an account: explore, book, post, follow. |
+| **Organizer** (also "club team") | A user who created a club, or was added to one. Every organizer can do everything for that club: events, tickets, money, refunds, posts and check-in at the door (P45). |
 | **Nikl admin** | Nikl staff. Added by hand in the database, never through the app. |
+
+There are three kinds of account: **user**, **organizer** and **Nikl admin**, all with the same login. At sign-up people pick **Go to events** (the default) or **Host events too**, which takes them to creating their club; anyone can start a club later too.
 
 How far each feature has been tried:
 
@@ -34,7 +36,7 @@ Four tabs along the bottom:
 | **Home** | Stories (with **Your plans** first), the feed of club posts and posts from people you follow, "Clubs you might like". A **+** button at the top makes a post or shares your plans; the **heart** opens Activity (with a count of new items). |
 | **Explore** | Everything on in the next 60 days, on a map or as a list, with filters and search. |
 | **Tickets** | Your bookings: **In progress** (unpaid, with a countdown), **Upcoming** with QR codes, **Waitlist**, **Refunds and cancellations**, and **Past**. |
-| **You** | Log in, your profile with your counts, your posts, your Saved events, **Door check-in** (only for club teams and door staff), **Notifications** (settings), log out. |
+| **You** | Log in, your profile with your counts, your posts, your Saved events, **Door check-in** (only for organizersstaff), **Notifications** (settings), log out. |
 
 Other screens open on top of the tabs: **Log in**, **Set up your profile**, an **event** screen, **Book** (pick tickets), a **club** profile, a **person's** profile, a single **post**, the full-screen **story viewer**, the two composers, **New post** and **Share your plans**, **Activity**, **Notification settings**, and for club teams the **Door check-in** list and scanner.
 
@@ -60,7 +62,7 @@ While the app is being built, there are two ways to run it on a phone:
 | `/organizer` | Organizer dashboard: create a club page, manage events, money, stories, posts and the team. | Logged in (tools need club team) |
 | `/organizer/events/new` | New event form. | Club team |
 | `/organizer/events/<id>` | Manage one event. | Club team |
-| `/organizer/events/<id>/guests/<date>` | Guest list and check-in for one date; refunds. | Club team and door staff (refunds: club team) |
+| `/organizer/events/<id>/guests/<date>` | Guest list and check-in for one date; refunds. | Organizers |
 | `/organizer/posts/new` | New club post. | Club team |
 | `/organizer/stories/new` | New club story. | Club team |
 | `/admin/clubs` | Review new club pages. | Nikl admin |
@@ -214,7 +216,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 - **Follow and like lists are public, like Instagram** (decision P19, the founder's choice): anyone can see who follows a person or club and who liked a post, plus the counts. No screen lists them yet (coming with profile pages).
 - **Blocks are private**, and so are **saves**, your phone number and your birth year.
 - **People's stories** go to their followers only. **Friends-only posts** go to friends only.
-- **Guest lists** are seen only by the club's team and door staff. Door staff don't see what people paid.
+- **Guest lists** are seen only by the club's organizers.
 - **Friends going** (decision P34): when you book a public event, your friends (people who follow each other) are told, unless you switch off **Let friends see when I'm going** in the app's notification settings. Nobody else sees your bookings.
 
 ### 14. Report, block and delete (app)
@@ -350,7 +352,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 - **What it does** (decision P26): on an event's manage page (`/organizer/events/<id>`), the **Promo codes** panel lists the club's codes for that event or for all events (code, % or ₹ off, how often used, end date) with **Switch off** / **Switch on**. Below it, add a code: 3 to 20 letters or numbers (for example `EARLY10`), % off (1 to 100) or ₹ off, an optional use limit, an optional last day (India time), and "Works for all of the club's events".
 - **How it works for people:** a code works once per person, only while it's switched on and not used up or past its last day. The 4% booking fee is worked out on the price after the discount. There's no screen to edit a code: switch it off and add a new one.
-- **Who:** Club owners and admins. Door staff don't see the panel.
+- **Who:** Organizers.
 - **Today:** Making codes: tried in the browser. Booking with a code: built and covered by the automatic tests.
 
 ### 27. Website profile set-up
@@ -361,14 +363,14 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ### 28. Check-in at the door
 
-- **What it does** (decisions P29, T16): door staff scan each guest's QR code. The first scan wins:
+- **What it does** (decisions P29, T16): organizers scan each guest's QR code. The first scan wins:
   - **Green, "Let them in"** with the name, ticket type and how many it admits.
   - **Amber, "Already checked in at 7:42 PM by Ankit"** for a second scan, or **"Ticket for another date"**.
   - **Red** for a refunded or cancelled ticket, or a code that isn't for this event.
   - Mistakes can be undone.
 - **No signal at the venue?** The app saves the date's guest list when the scanner opens. Without internet it checks scans against that list, shows "Checked in (offline, will sync)", and sends them when the connection is back. If someone else scanned the same ticket first, or it was refunded meanwhile, it says so after syncing. Logging out removes the saved guest lists from the phone.
-- **Where:** App: You → **Door check-in** (shown to club teams and door staff), pick the date, then scan, type a code or search by name. Website: on an event's manage page, **Guest list and check-in →** under each date opens `/organizer/events/<id>/guests/<date>`: a box to type a code (a USB QR scanner types into it too), the guest list with search, **Check in** and **Undo** per ticket, and "12 of 40 in".
-- **Who:** Club team and door staff.
+- **Where:** App: You → **Door check-in** (shown to organizers), pick the date, then scan, type a code or search by name. Website: on an event's manage page, **Guest list and check-in →** under each date opens `/organizer/events/<id>/guests/<date>`: a box to type a code (a USB QR scanner types into it too), the guest list with search, **Check in** and **Undo** per ticket, and "12 of 40 in".
+- **Who:** Organizers.
 - **Today:** Website: tried in the browser (typed codes, a repeat scan, undo). App scanner: built, not yet tested on a phone (it needs the camera).
 
 ### 29. Refunds and cancellations
@@ -387,10 +389,10 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **Who:** Club owners and admins.
 - **Today:** Tried in the browser.
 
-### 31. The club's team
+### 31. The club's organizers
 
-- **What it does** (decision P32): the dashboard's **Team** panel lists the owner, admins and door staff. Owners and admins add people by their Nikl username: door staff, or (owner only) admins. Owners can remove anyone else, admins can remove door staff, and anyone can **Leave**. People get a message when added (it shows in the Activity screen from week 8).
-- **Who:** Club team; door staff see the list and can leave.
+- **What it does** (decision P45, replacing P32's roles): the dashboard's **Organizers** panel lists everyone who runs the club. Any organizer adds another by their Nikl username (up to 20), and they can do everything too. Organizers can remove each other and anyone can **Leave**; the person who created the club can't be removed. People get an Activity message when added.
+- **Who:** Organizers.
 - **Today:** Built and covered by the automatic tests; the panel shows in the browser.
 
 ### 32. Nikl admin: refunds
@@ -502,7 +504,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ## Try it yourself
 
-The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, `pnpm db:accounts` makes a test login for every kind of account (Nikl admin, club owner, club admin, door staff, regular people, a new organizer, a brand-new person); all use the code **123456**, and the list is in NEXT_STEPS.md step 4. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
+The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, `pnpm db:accounts` makes a test login for every kind of account (Nikl admin, two organizers of one club, users, a new organizer, and brand-new people to try sign-up); all use the code **123456**, and the list is in NEXT_STEPS.md step 4. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
 
 ## What's not built yet
 

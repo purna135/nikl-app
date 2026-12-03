@@ -8,7 +8,7 @@ import { readSaved, removeSaved, removeSavedWhere, writeSaved } from './offline'
 import { supabase } from './supabase';
 
 /**
- * Door check-in for a club's team (owner, admins and check-in staff).
+ * Door check-in for a club's organizers (DECISIONS.md P45).
  *
  * The scanner asks the server first. When the phone can't reach it, it decides from the guest list
  * saved when the screen opened: a valid ticket is marked used on the phone and queued, and the
@@ -21,7 +21,7 @@ type Fns = Database['public']['Functions'];
 /** A date the signed-in person works the door for. */
 export type CheckinDate = Nullable<Fns['my_checkin_dates']['Returns'][number], 'ends_at' | 'venue_name'>;
 
-/** One ticket on a date's guest list. `total_paise` is null for door staff. */
+/** One ticket on a date's guest list. */
 export type Guest = Nullable<
   Fns['guest_list']['Returns'][number],
   'tier_name' | 'checked_in_at' | 'checked_in_by_name' | 'guest_username' | 'guest_name' | 'total_paise'

@@ -33,7 +33,7 @@ export default function PrivacyPage() {
           <strong>Women-only events:</strong> when you book one, that you confirmed you&apos;re a woman. Nothing else.
         </li>
         <li>
-          <strong>Your phone:</strong> a notification token if you allow notifications. The camera only when a club team
+          <strong>Your phone:</strong> a notification token if you allow notifications. The camera only when a club&apos;s organizer
           scans tickets, and photos only when you pick them. Nikl doesn&apos;t use your location.
         </li>
         <li>

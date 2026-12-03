@@ -48,15 +48,15 @@ Missing values (or the `replace-with-…` placeholders) count as "not connected"
 | Number | Username | What it is |
 |---|---|---|
 | 98765 43210 | (yours) | **Nikl admin**: approves clubs, checks posts and profiles, refunds, features events |
-| 90000 00001 | `test.owner` | **Club owner** of Nikl Test Club: everything, including adding admins |
-| 90000 00002 | `test.manager` | **Club admin** of Nikl Test Club: events, posts, money, refunds; adds door staff, not admins |
-| 90000 00003 | `test.door` | **Door staff** of Nikl Test Club: guest list and check-in only |
-| 90000 00004 | `test.guest` | **Regular person**: RSVP'd to the Test Sunrise Run, follows the club, friends with `test.friend` |
-| 90000 00005 | `test.friend` | **Regular person**: friends with `test.guest`, going to the same run |
-| 90000 00006 | `test.newclub` | **New organizer**: owns Waiting Test Club, still waiting for approval |
-| 99999 99999 | (none yet) | **Brand-new person**: no profile, to try sign-up and the 18+ check |
+| 70000 00001 | `test.owner` | **Organizer**: created Nikl Test Club, does everything for it |
+| 70000 00002 | `test.cohost` | **Organizer**: a second organizer of Nikl Test Club (can do everything too) |
+| 70000 00003 | (none yet) | **Brand-new person**: try signing up as an organizer (**Host events too**) |
+| 70000 00004 | `test.guest` | **User**: RSVP'd to the Test Sunrise Run, follows the club, friends with `test.friend` |
+| 70000 00005 | `test.friend` | **User**: friends with `test.guest`, going to the same run |
+| 70000 00006 | `test.newclub` | **Organizer** whose new club is still waiting for approval |
+| 99999 99999 | (none yet) | **Brand-new person**: try signing up as a user (the default) and the 18+ check |
 
-- Kinds of account: there's one kind of login. What someone can do comes from **Nikl admin** (`platform_admins`) and their **club role** (`club_members.role`: `owner`, `admin`, `checkin`, P32). Everyone else is a regular person. A person with no username hasn't finished sign-up yet.
+- **Three kinds of account (P45): user, organizer, Nikl admin.** One login for all. An **organizer** is a user who is an active member of a club (`club_members`); every organizer can do everything for that club. The database keeps `owner` for the person who created the club (only so they can't be removed) and `admin` for everyone they add; `checkin` is no longer allowed (`club_members_organizers` check). A **Nikl admin** is in `platform_admins`, added by hand. A person with no username hasn't finished sign-up yet. The test numbers (70000 0000x) are kept apart from the ones the database tests use (90000 000xx).
 - Making another number a Nikl admin by hand (Studio's SQL editor; Auth stores phones without the `+`): `insert into public.platform_admins (user_id) select id from auth.users where phone = '91XXXXXXXXXX';`
 
 - The review switch (`app_settings.moderation_mode`) starts as `review` after every reset, so people's photo posts wait in `/admin/moderation` until you approve them.
@@ -196,7 +196,7 @@ Key modules in `src/lib/` and `src/components/`:
 
 - `config.toml`: local settings (phone sign-up on, test OTP numbers, analytics off).
 - `config.toml` also sets `verify_jwt = false` for `payments` (the pay token and Razorpay signatures prove requests instead), `push` (a shared secret) and `account` (checks the login itself with `auth.getUser`).
-- `migrations/`: applied in filename order (15 files).
+- `migrations/`: applied in filename order (16 files).
 
 | Migration | What it adds |
 |---|---|
@@ -211,12 +211,13 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261128000000_bookings.sql` | `promo_codes`; booking columns (`subtotal_paise`, `discount_paise`, `promo_code_id`, `pay_token`, `confirmed_at`), `tickets.admits`, `payment_events`; pricing, hold, confirm, expiry and payment functions; `my_bookings`; the `nikl-expire-holds` pg_cron job |
 | `20261129000000_public_lists_women_only.sql` | Follow and like rows public again (P19 revised); `bookings.women_only_declared`; `hold_booking` gains `p_women_only_ok` (P28) |
 | `20261129000100_booking_cancelled_status.sql` | `booking_status` value `cancelled` (its own file: a new enum value can't be used in the transaction that adds it) |
+| `20261205000000_organizers.sql` | One organizer role (P45): door staff become organizers, `club_members_organizers` check; `add_club_member(club, username)` for any organizer; `remove_club_member` lets organizers remove each other; the `club_team` notification text; `delete_my_account` refuses only a live club's **only** organizer and hands a club to the longest-serving other organizer |
 | `20261204000000_account_data_limits.sql` | `profiles_private.deleted_at`; `delete_my_account`, `my_data`; rate limits (`rate_limit`, `enforce_rate_limit` triggers on posts, stories, follows, likes, saves, reports, bookings and the waitlist, plus their indexes); `price_selection` says "Sold out" when nothing is left |
 | `20261203000000_featured_profiles_passport_views.sql` | `featured_events` (admin-only writes) and the featuring functions; `update_profile`, `set_profile_photo` and **no more direct profile updates** (only `is_private`); `follower_list`, `following_list`; the eight badges, `award_badges` (trigger on a ticket being checked in), `city_passport`; `event_views`, `record_event_view`, `event_stats`; `notification_text` and the push rules know the `badge` type; `cleanup_old` also drops old views |
 | `20261202000000_activity_push_reminders_waitlist.sql` | `pg_net`; notification push columns and the push rules trigger; `profiles_private.notification_prefs` and `share_going`; booking reminder columns; `push_tokens`; Activity, settings, push queue, waitlist, reminder and auto-story functions; follow, like, new-event, booking-confirmed and seats-freed triggers; the `nikl-push`, `nikl-scheduled` and `nikl-cleanup` pg_cron jobs |
 | `20261129000200_checkin_refunds_money.sql` | `tickets.tier_id` (back-filled for single-type bookings) and `checked_in_device`; `bookings.cancelled_at` / `cancel_reason`; refund columns (`requested_by`, `sent_at`, `attempts`, `last_error`, `processed_at`) and one live refund per payment; `confirm_booking` v2; `void_booking`, `cancel_rsvp`, `refund_booking`; the `occurrence_cancelled` and `event_cancelled` triggers; `payment_captured` v2; `guest_list`, `check_in`, `undo_check_in`, `my_checkin_dates`; `add_club_member`, `remove_club_member`; `club_money`; `admin_refunds`, `retry_refund`, `claim_refunds`, `refund_result`; `my_bookings` v2 |
 
-- `tests/`: pgTAP, 276 tests (`account_data_limits_test.sql` 34, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
+- `tests/`: pgTAP, 279 tests (`account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
 - `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments and refunds; `functions/push/index.ts`: push notifications; `functions/account/index.ts`: deleting an account (all Deno Edge Functions).
 - `seed.sql`: fictional Bhubaneswar clubs, venues, events, tiers, posts and stories with fixed IDs. On every reset the sample week moves to the coming Saturday (IST), and the sample stories, plus the automatic ones the trigger makes for sample events, last 14 days.
 
@@ -313,12 +314,12 @@ Edge Function payments: pay token or Razorpay signature → service role → pay
 | `void_booking(booking, reason)` | definer | nobody | Cancels a `confirmed` / `checked_in` booking: gives back `sold` and `seats_taken`, voids its tickets, gives back the promo use, queues a full `pending` refund for each captured payment (`on conflict do nothing`: one live refund per payment), sets `refunded` (paid) or `cancelled` (free). |
 | `cancel_rsvp(booking)` | definer | authenticated | Your own free, confirmed booking before the date starts (P30). Paid ones: "Paid bookings can only be refunded by the club." |
 | `refund_booking(booking, reason)` | definer | authenticated | The event club's owners and admins, or a Nikl admin. Not after check-in (Nikl admins can). Calls `void_booking`, notifies the guest (`booking_refunded` / `booking_cancelled`), writes `audit_log`. Returns the new status. |
-| `guest_list(occurrence)` | definer | authenticated | Club staff (`can_staff_occurrence`, so door staff too). Every ticket of the date with its code, type, status, check-in time and who, the booking, the guest's name and username; `total_paise` only for owners and admins. |
+| `guest_list(occurrence)` | definer | authenticated | The club's organizers (`can_staff_occurrence`). Every ticket of the date with its code, type, status, check-in time and who, the booking, the guest's name and username; `total_paise` too (all organizers see money, P45). |
 | `check_in(occurrence, code, scanned_at, device)` | definer | authenticated | Club staff. Accepts the QR text `NIKL:<date id>:<code>` or a typed code (any case, with or without `NKL-`). Locks the ticket; first scan wins. Returns `ok`, `already` (with when and by whom), `void`, `wrong_date` (only if the caller staffs that date too) or `not_found`. `scanned_at` (offline scans) is kept within the last day. A booking with a used ticket becomes `checked_in`. |
 | `undo_check_in(ticket)` | definer | authenticated | Club staff. Makes a used ticket valid again; the booking goes back to `confirmed` when none of its tickets is used. |
 | `my_checkin_dates()` | definer | authenticated | Scheduled dates of published events in clubs where the caller is active staff, from 12 hours after the end to 7 days ahead, with ticket and check-in counts and the caller's role. |
-| `add_club_member(club, username, role)` | definer | authenticated | Owners and admins add door staff (`checkin`); only the owner adds admins; never a second owner. Notifies the person (`club_team`). |
-| `remove_club_member(club, user)` | definer | authenticated | Owners remove anyone but the owner; admins remove door staff; anyone can leave. |
+| `add_club_member(club, username)` | definer | authenticated | Any organizer adds another organizer (role `admin`), up to 20 per club. Notifies the person (`club_team`: "You're now an organizer of …"). |
+| `remove_club_member(club, user)` | definer | authenticated | Any organizer removes another, and anyone can leave; the person who created the club (`owner`) can't be removed. |
 | `club_money(club)` | definer | authenticated | Owners and admins (or Nikl admins). Per non-draft date: bookings, tickets, check-ins, sales (subtotal − discount of confirmed bookings), fees, refunds, and the payout state `upcoming` / `holding` (ended under 24 h ago) / `ready` / `cancelled` with `payout_after` (P31). |
 | `admin_refunds()` | definer | authenticated | Nikl admins. Up to 200 refunds, unfinished first, with the event, guest, provider, tries and last error. |
 | `retry_refund(refund)` | definer | authenticated | Nikl admins. A `failed` refund is sent again as a **new** refund row (new id, so a new Razorpay idempotency key), unless the payment already has a live refund; the failed row stays as history; writes `audit_log`. |
@@ -458,7 +459,7 @@ Sends due pushes (T33). Runs with `verify_jwt = false`: the caller must send `x-
 38 tables in `public` (`featured_events` and `event_views` are new in week 9; `event_views` has no access for apps at all). Several exist ahead of their features (`payouts`, `post_tags`, badges). `notifications` is the Activity list (and the push queue: `push_after`, `push_claimed_at`, `push_attempts`, `push_sent_at`, `push_error`).
 
 - **People:** `profiles` (public), `profiles_private` (owner-only; also `notification_prefs` and `share_going`), `platform_admins`, `push_tokens` (owner reads; written only by functions).
-- **Clubs and places:** `clubs`, `club_members` (`owner` / `admin` / `checkin`), `club_payout_settings`, `venues` (PostGIS `location`, plus generated `lat` / `lng`).
+- **Clubs and places:** `clubs`, `club_members` (organizers: `owner` = created the club, `admin` = added later; P45), `club_payout_settings`, `venues` (PostGIS `location`, plus generated `lat` / `lng`).
 - **Events:** `events` (the series; `published_at` is set on publish), `event_occurrences` (one row per date), `ticket_tiers` (per date).
 - **Money, server-only:** `bookings` (status, prices in paise, `promo_code_id`, `hold_expires_at`, unique `idempotency_key` and `pay_token`, `confirmed_at`), `booking_items`, `payments` (unique `provider_order_id`), `refunds` (one `pending` or `processed` per payment; `sent_at`, `attempts`, `last_error`), `payouts`, `tickets` (`code`, `admits`, `tier_id`, `checked_in_at` / `_by` / `_device`), `waitlist`, `payment_events` (webhook IDs). Plus `promo_codes` (club admins, under RLS).
 - **Social:** `follows` (clubs and people), `posts` (`author_type` club or user; `visibility` public or friends; `moderation_status`; `moderation_note`, up to 300 characters, the reason shown to the author), `post_media`, `post_tags`, `likes`, `saves`, `stories` (`kind` `event_auto` / `custom` / `your_plan`; `template` jsonb with `kicker` and `note`; `expires_at` 24 hours; `moderation_note`), `story_views`, `notifications`.
@@ -535,7 +536,7 @@ Sends due pushes (T33). Runs with `verify_jwt = false`: the caller must send `x-
 | What | Tool | Where | Run |
 |---|---|---|---|
 | Unit tests | Vitest | `packages/utils`, `packages/validation` | `pnpm test` |
-| Database rules | pgTAP | `supabase/tests` (276 tests) | `pnpm db:test` (database running) |
+| Database rules | pgTAP | `supabase/tests` (279 tests) | `pnpm db:test` (database running) |
 | Overselling | pgbench | `scripts/oversell-test.mjs` | `pnpm db:loadtest` (database running) |
 | Release check by hand | 6+ Android phones | [QA_CHECKLIST.md](QA_CHECKLIST.md) | Before the beta and each release |
 | Types and lint | tsc, ESLint | every workspace | `pnpm typecheck`, `pnpm lint` |

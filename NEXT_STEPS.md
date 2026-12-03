@@ -40,15 +40,15 @@ Secrets go in your **password manager** and the service's own settings page (Sup
    | Number | Username | What it is |
    |---|---|---|
    | 98765 43210 | (yours) | **Nikl admin**: approves clubs, checks posts and profiles, refunds, features events |
-   | 90000 00001 | `test.owner` | **Club owner** of Nikl Test Club: everything, including adding admins |
-   | 90000 00002 | `test.manager` | **Club admin** of Nikl Test Club: events, posts, money, refunds; adds door staff, not admins |
-   | 90000 00003 | `test.door` | **Door staff** of Nikl Test Club: guest list and check-in only |
-   | 90000 00004 | `test.guest` | **Regular person**: RSVP'd to the Test Sunrise Run, follows the club, friends with `test.friend` |
-   | 90000 00005 | `test.friend` | **Regular person**: friends with `test.guest`, going to the same run |
-   | 90000 00006 | `test.newclub` | **New organizer**: owns Waiting Test Club, still waiting for approval |
-   | 99999 99999 | (none yet) | **Brand-new person**: no profile, to try sign-up and the 18+ check |
+   | 70000 00001 | `test.owner` | **Organizer**: created Nikl Test Club, does everything for it |
+   | 70000 00002 | `test.cohost` | **Organizer**: a second organizer of Nikl Test Club (can do everything too) |
+   | 70000 00003 | (none yet) | **Brand-new person**: try signing up as an organizer (**Host events too**) |
+   | 70000 00004 | `test.guest` | **User**: RSVP'd to the Test Sunrise Run, follows the club, friends with `test.friend` |
+   | 70000 00005 | `test.friend` | **User**: friends with `test.guest`, going to the same run |
+   | 70000 00006 | `test.newclub` | **Organizer** whose new club is still waiting for approval |
+   | 99999 99999 | (none yet) | **Brand-new person**: try signing up as a user (the default) and the 18+ check |
 
-   Use a different browser (or a private window) for each login on the computer, and the phone for another. For example: book as `test.guest` on the phone, then check them in as `test.door`.
+   Use a different browser (or a private window) for each login on the computer, and the phone for another. For example: book as `test.guest` on the phone, then check them in as `test.owner`. Try signing up with `70000 00003` and pick **Host events too**.
 5. Open http://localhost:3000/organizer. On your local copy this test account is also a **Nikl admin** (club approvals at http://localhost:3000/admin/clubs, moderation at http://localhost:3000/admin/moderation). A database reset removes that; ask Claude to add it back, or run the SQL in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 6. Try: create a club page → add an event and **tap the map to drop the venue pin** → approve the club → press **New post**, add a photo and pick the event → it shows on your club page and in the app's Home feed.
 7. On your phone (1.2): **Home** is the social feed: tap a story circle to watch stories, tap **+** to post photos or share your plans, use ⋯ on a post to report or block. Your posts (and whether they're still being checked) are under **You**. Explore shows the list in Expo Go (the map needs the test build, 1.7).
@@ -57,7 +57,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 10. **Your ticket's QR code** is on **Tickets** (website and app). As an organizer, open your event in http://localhost:3000/organizer and press **Guest list and check-in →** under a date: type a ticket code to check it in, try it twice, press **Undo**, then **Refund** a booking and see it on http://localhost:3000/admin/refunds and on the guest's Tickets page.
 11. **Activity**: tap the heart at the top of Home. Follow your test account from a second test number, like its post or book an event as its friend, and see it arrive. Settings: You → **Notifications**.
 12. **Waitlist**: when a date is full, **Join the waitlist**; free a spot (cancel an RSVP) and the first in line is told in Activity.
-13. **Door check-in on the phone**: add a second test account to your club's **Team** (dashboard, bottom) as door staff, log in with it on the phone, then You → **Door check-in** → pick the date → scan the QR code shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later.
+13. **Door check-in on the phone**: log in on the phone as an organizer (`test.owner` or `test.cohost`, 70000 00001 or 00002), then You → **Door check-in** → pick the date → scan the QR code of `test.guest`'s ticket shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later. Add more organizers from the dashboard's **Organizers** panel.
 14. **Your data**: on http://localhost:3000/account press **Download my data**; read http://localhost:3000/privacy, `/terms` and `/refund-policy` (links in the footer). Try **Delete my account** only with a spare test number (your main test account owns a club, so it's refused with the reason). In the app: You → **Settings**.
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).

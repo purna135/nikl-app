@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput,
 import { BBSR_AREAS, CATEGORIES, type Area, type CategoryId } from '@nikl/utils';
 import { profileSetupSchema } from '@nikl/validation';
 import { Button, Screen, T } from '@/components/ui';
+import { openWebPage } from '@/lib/web';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { radius, space, touchTarget, useNiklTheme } from '@/theme';
@@ -27,6 +28,8 @@ export default function ProfileSetupScreen() {
   const [birthYear, setBirthYear] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Going to events (the default) or hosting too (DECISIONS.md P45). Hosts create their club next.
+  const [hosting, setHosting] = useState(false);
 
   const toggleInterest = (id: CategoryId) =>
     setInterests((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
@@ -59,6 +62,10 @@ export default function ProfileSetupScreen() {
     if (rpcError) {
       setError(['22023', '23505'].includes(rpcError.code) ? rpcError.message : 'Something went wrong. Please try again.');
       return;
+    }
+    if (hosting) {
+      // Creating and running a club is on the website for now (log in there with the same number).
+      void openWebPage('/organizer?welcome=host');
     }
     if (router.canGoBack()) router.back();
     else router.replace('/profile');
@@ -164,6 +171,29 @@ export default function ProfileSetupScreen() {
             accessibilityLabel="Year you were born"
           />
           <T variant="small">Nikl is for people 18 and over. Only you can see this.</T>
+        </View>
+
+        <View style={styles.field}>
+          <T style={styles.label}>How will you use Nikl?</T>
+          <View style={styles.chips}>
+            {[
+              { on: false, label: 'Go to events' },
+              { on: true, label: 'Host events too' },
+            ].map((o) => (
+              <Pressable
+                key={o.label}
+                onPress={() => setHosting(o.on)}
+                style={chip(hosting === o.on)}
+                hitSlop={3}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: hosting === o.on }}>
+                <Text style={chipText(hosting === o.on)}>{o.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <T variant="small">
+            {hosting ? 'Next, you’ll create your club on the Nikl website (log in there with the same number).' : 'You can start a club any time later too.'}
+          </T>
         </View>
 
         {error && (

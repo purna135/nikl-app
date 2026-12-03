@@ -35,8 +35,8 @@ export default function DeleteAccountPage() {
         <ul>
           <li>If you have paid tickets for upcoming events, delete your account after they&apos;re over, or ask the club for a refund first.</li>
           <li>
-            If you&apos;re the only owner of a live club, make someone else an owner first. A club page still waiting for approval is
-            removed with your account.
+            If you&apos;re the only organizer of a live club, add another organizer first (they take it over). A club page still
+            waiting for approval is removed with your account.
           </li>
           <li>Want a copy of your data? Use &ldquo;Download my data&rdquo; on your account page first.</li>
         </ul>

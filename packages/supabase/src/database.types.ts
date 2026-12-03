@@ -916,7 +916,7 @@ isOneToOne: false
           }
           Functions: {
             "add_club_member":
-{ Args: { "p_club_id": string,"p_role"?: Database["public"]['Enums']["club_role"],"p_username": string }; Returns: string
+{ Args: { "p_club_id": string,"p_username": string }; Returns: string
                            },
 "admin_featured":
 { Args: Record<PropertyKey, never>; Returns: {
