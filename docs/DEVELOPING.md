@@ -23,6 +23,7 @@ Setup steps live in [README.md](../README.md#setup), so they aren't repeated her
 | `pnpm db:reset` | Rebuild the local database from migrations and seed |
 | `pnpm db:types` | Regenerate `packages/supabase/src/database.types.ts` from the local database |
 | `pnpm db:test` | pgTAP database tests in `supabase/tests` |
+| `pnpm db:accounts` | Test logins for every kind of account on the local database (see "Test logins" below) |
 | `pnpm db:loadtest` | Overselling test (T38): 300 test people, 320 booking attempts from 40 connections at once (pgbench in the database container); local database only, cleans up after itself (`scripts/oversell-test.mjs`) |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Every workspace, through Turborepo |
 | `pnpm build` | Production build of the website |
@@ -42,13 +43,21 @@ Missing values (or the `replace-with-…` placeholders) count as "not connected"
 
 ### Test logins and admin rights (local only)
 
-- Test numbers come from `supabase/config.toml` (`[auth.sms.test_otp]`): **98765 43210** or **99999 99999**, code **123456**. No SMS is sent. Use both to test following, friends-only posts and "Your plans" from two sides.
-- `seed.sql` creates no users and no Nikl admins. To reach `/admin/clubs` and `/admin/moderation`, log in once, then run this in Studio's SQL editor (Auth stores phones without the `+`). Repeat after every `pnpm db:reset`:
+- **`pnpm db:accounts`** (`scripts/test-accounts.mjs`) makes one test login for every kind of account, on the local database only. Every number's code is **123456** (they're in `supabase/config.toml`, `[auth.sms.test_otp]`; no SMS is sent). It also makes **Nikl Test Club** (approved) with a free run, a paid gig and a women-only workshop, and **Waiting Test Club** (pending). Safe to run again; run it after every `pnpm db:reset`. New numbers in `config.toml` need `supabase stop` then `supabase start`.
 
-```sql
-insert into public.platform_admins (user_id)
-select id from auth.users where phone = '919876543210';
-```
+| Number | Username | What it is |
+|---|---|---|
+| 98765 43210 | (yours) | **Nikl admin**: approves clubs, checks posts and profiles, refunds, features events |
+| 90000 00001 | `test.owner` | **Club owner** of Nikl Test Club: everything, including adding admins |
+| 90000 00002 | `test.manager` | **Club admin** of Nikl Test Club: events, posts, money, refunds; adds door staff, not admins |
+| 90000 00003 | `test.door` | **Door staff** of Nikl Test Club: guest list and check-in only |
+| 90000 00004 | `test.guest` | **Regular person**: RSVP'd to the Test Sunrise Run, follows the club, friends with `test.friend` |
+| 90000 00005 | `test.friend` | **Regular person**: friends with `test.guest`, going to the same run |
+| 90000 00006 | `test.newclub` | **New organizer**: owns Waiting Test Club, still waiting for approval |
+| 99999 99999 | (none yet) | **Brand-new person**: no profile, to try sign-up and the 18+ check |
+
+- Kinds of account: there's one kind of login. What someone can do comes from **Nikl admin** (`platform_admins`) and their **club role** (`club_members.role`: `owner`, `admin`, `checkin`, P32). Everyone else is a regular person. A person with no username hasn't finished sign-up yet.
+- Making another number a Nikl admin by hand (Studio's SQL editor; Auth stores phones without the `+`): `insert into public.platform_admins (user_id) select id from auth.users where phone = '91XXXXXXXXXX';`
 
 - The review switch (`app_settings.moderation_mode`) starts as `review` after every reset, so people's photo posts wait in `/admin/moderation` until you approve them.
 

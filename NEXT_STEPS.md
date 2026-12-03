@@ -34,6 +34,21 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 2. In PowerShell in the project folder, run `pnpm dev:web`.
 3. Open http://localhost:3000/explore: the map of sample Bhubaneswar events. Try **Tonight**, **This weekend**, **Free**, a category, or search "patia". Tap a pin, then open an event page and press **Save**.
 4. Open a club page (e.g. http://localhost:3000/c/patia.pacers) and press **Follow**: you'll be asked to log in with `98765 43210`, code `123456`, then come straight back.
+
+   **Test logins for every kind of account** (code `123456` for all; run `pnpm db:accounts` once, and again after a database reset):
+
+   | Number | Username | What it is |
+   |---|---|---|
+   | 98765 43210 | (yours) | **Nikl admin**: approves clubs, checks posts and profiles, refunds, features events |
+   | 90000 00001 | `test.owner` | **Club owner** of Nikl Test Club: everything, including adding admins |
+   | 90000 00002 | `test.manager` | **Club admin** of Nikl Test Club: events, posts, money, refunds; adds door staff, not admins |
+   | 90000 00003 | `test.door` | **Door staff** of Nikl Test Club: guest list and check-in only |
+   | 90000 00004 | `test.guest` | **Regular person**: RSVP'd to the Test Sunrise Run, follows the club, friends with `test.friend` |
+   | 90000 00005 | `test.friend` | **Regular person**: friends with `test.guest`, going to the same run |
+   | 90000 00006 | `test.newclub` | **New organizer**: owns Waiting Test Club, still waiting for approval |
+   | 99999 99999 | (none yet) | **Brand-new person**: no profile, to try sign-up and the 18+ check |
+
+   Use a different browser (or a private window) for each login on the computer, and the phone for another. For example: book as `test.guest` on the phone, then check them in as `test.door`.
 5. Open http://localhost:3000/organizer. On your local copy this test account is also a **Nikl admin** (club approvals at http://localhost:3000/admin/clubs, moderation at http://localhost:3000/admin/moderation). A database reset removes that; ask Claude to add it back, or run the SQL in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 6. Try: create a club page → add an event and **tap the map to drop the venue pin** → approve the club → press **New post**, add a photo and pick the event → it shows on your club page and in the app's Home feed.
 7. On your phone (1.2): **Home** is the social feed: tap a story circle to watch stories, tap **+** to post photos or share your plans, use ⋯ on a post to report or block. Your posts (and whether they're still being checked) are under **You**. Explore shows the list in Expo Go (the map needs the test build, 1.7).

@@ -270,8 +270,15 @@ max_frequency = "5s"
 # Keys are the phone number with country code and without the + prefix.
 # Nikl local dev: these numbers always accept 123456 and never send a real SMS.
 [auth.sms.test_otp]
+# Local test logins (code 123456). What each one is: `pnpm db:accounts` and docs/DEVELOPING.md.
 919999999999 = "123456"
 919876543210 = "123456"
+919000000001 = "123456"
+919000000002 = "123456"
+919000000003 = "123456"
+919000000004 = "123456"
+919000000005 = "123456"
+919000000006 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
