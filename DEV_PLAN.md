@@ -359,6 +359,7 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
 | Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
 | Three kinds of account (P45): user, organizer, Nikl admin; one organizer role; sign-up choice | ✅ Migration `20261205000000`; tried on the website |
+| Founder feedback, round 5 (D13): event page redesign (poster hero, friends going, facts card, map, comment preview, Hosted by, price + Book footer, report); Follow buttons ink | ✅ Migration `20261208000200`; 350 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 4 (D12): cards stay put after Follow, Follow / Following, calmer info section (no time), more than one Your plans story, richer sharing | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 3 (P51, D12): organizers told about event comments; Instagram-style event card (club header with Follow, square poster, double tap to like, calendar tile, price and Book on the right) | ✅ Migration `20261208000100`; 346 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 2 (P51, D11): like, comment on and share events; Featured banners; full-width Home filters; icon-only tabs | ✅ Migration `20261208000000`; 341 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |

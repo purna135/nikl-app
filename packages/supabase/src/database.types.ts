@@ -1222,6 +1222,11 @@ isOneToOne: false
 "free_spots":
 { Args: { "p_occurrence_id": string }; Returns: number
                            },
+"friends_going":
+{ Args: { "p_event_id": string }; Returns: {
+              "avatar_url": string,"name": string,"total": number,"user_id": string,"username": string
+            }[]
+                           },
 "guest_list":
 { Args: { "p_occurrence_id": string }; Returns: {
               "admits": number,"booked_at": string,"booking_id": string,"booking_status": string,"checked_in_at": string,"checked_in_by_name": string,"guest_id": string,"guest_name": string,"guest_username": string,"ticket_code": string,"ticket_id": string,"ticket_status": string,"tier_name": string,"total_paise": number

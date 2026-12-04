@@ -69,7 +69,7 @@ function DateTile({ startsAt }: { startsAt: string }) {
   );
 }
 
-/** Follow (filled) or Following (quiet, with a tick); tap Following to undo. */
+/** Follow (ink, so it doesn't look like Book) or Following (quiet, with a tick); tap Following to undo. */
 function FollowButton({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
   const t = useNiklTheme();
   return (
@@ -79,9 +79,9 @@ function FollowButton({ name, on, onPress }: { name: string; on: boolean; onPres
       accessibilityRole="togglebutton"
       accessibilityLabel={`Follow ${name}`}
       accessibilityState={{ checked: on }}
-      style={({ pressed }) => [styles.follow, { backgroundColor: on ? t.surface2 : t.accent, opacity: pressed ? 0.75 : 1 }]}>
+      style={({ pressed }) => [styles.follow, { backgroundColor: on ? t.surface2 : t.ink, opacity: pressed ? 0.75 : 1 }]}>
       {on && <Icon name={ICONS.check} size={14} color={t.ink} />}
-      <Text style={[styles.followText, { color: on ? t.ink : t.onAccent }]}>{on ? 'Following' : 'Follow'}</Text>
+      <Text style={[styles.followText, { color: on ? t.ink : t.app }]}>{on ? 'Following' : 'Follow'}</Text>
     </Pressable>
   );
 }

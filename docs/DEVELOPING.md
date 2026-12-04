@@ -149,7 +149,7 @@ Package age rule: pnpm refuses package versions younger than about two weeks (su
 | Door scanner | `checkin/[occurrenceId].tsx` | `expo-camera` QR scanning (a code is read again only after ~3 s out of view), result card (green / amber / red, haptics, screen-reader announcement), Undo, counts, offline banner and sync notices, typed codes, name search; pull to refresh |
 | Log in | `login.tsx` | Modal; sends new users to profile set-up |
 | Profile set-up | `profile-setup.tsx` | `complete_profile`; swipe-back disabled |
-| Event | `event/[slug].tsx` | Dates, venue, Open in Maps, Share, Share to your plans, Save; Book / RSVP (login first) |
+| Event | `event/[slug].tsx` | D13: poster hero with floating back / share / save / ⋯ (report) and a title bar that fades in (`Animated.ScrollView`); like / comment / share; friends going (`friends_going`); facts card (when, where, price); About with Read more; dates and tickets; Mapbox static map; comment preview (`lib/event-page.ts`); Hosted by with Follow; price + Book / RSVP / waitlist footer |
 | Links | `+native-intent.tsx` | `redirectSystemPath`: unwraps dev-client launch URLs, then `appPathForLink` (`lib/links.ts`): `/e/<slug>` → `/event/<slug>`, `/c/<handle>` → `/club/<handle>`, `/u/…`, `/post/…`, `/tickets`, `/explore`, `/profile`, `/checkin`, `/activity`; anything else → Home. Never throws |
 | Book | `book/[slug].tsx` | Date, ± per tier (`tierAvailability`, `stepQuantity`), promo, live quote, `hold_booking`; free → Tickets, paid → `openPayPage`. Shows an existing hold for the event |
 | Club | `club/[handle]/index.tsx` (+ `followers.tsx`) | Stats (`follower_count`), Follow, Posts / Upcoming tabs |
@@ -201,7 +201,7 @@ Key modules in `src/lib/` and `src/components/`:
 
 - `config.toml`: local settings (phone sign-up on, test OTP numbers, analytics off).
 - `config.toml` also sets `verify_jwt = false` for `payments` (the pay token and Razorpay signatures prove requests instead), `push` (a shared secret) and `account` (checks the login itself with `auth.getUser`).
-- `migrations/`: applied in filename order (21 files).
+- `migrations/`: applied in filename order (22 files).
 
 | Migration | What it adds |
 |---|---|
@@ -216,6 +216,7 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261128000000_bookings.sql` | `promo_codes`; booking columns (`subtotal_paise`, `discount_paise`, `promo_code_id`, `pay_token`, `confirmed_at`), `tickets.admits`, `payment_events`; pricing, hold, confirm, expiry and payment functions; `my_bookings`; the `nikl-expire-holds` pg_cron job |
 | `20261129000000_public_lists_women_only.sql` | Follow and like rows public again (P19 revised); `bookings.women_only_declared`; `hold_booking` gains `p_women_only_ok` (P28) |
 | `20261129000100_booking_cancelled_status.sql` | `booking_status` value `cancelled` (its own file: a new enum value can't be used in the transaction that adds it) |
+| `20261208000200_friends_going.sql` | D13: `friends_going(event)`: up to 3 friends (mutual follows) with a confirmed or checked-in booking for the event, newest first, plus the total; respects `share_going` and blocks; logged-in only |
 | `20261208000100_event_comment_notices.sql` | P51: `add_comment` tells an event's organizers (`comment` notices with `target_type = 'event'`, the event's title, slug and poster; not their own comments or people they blocked); `notification_text` says "… commented on <event>" and opens `/event/<slug>?comments=1`; `explore_events` adds `club_id` and `club_logo_url` (dropped and re-created, grants restored) |
 | `20261208000000_event_engagement.sql` | P51: `event_likes`; `comments.event_id` (one of post, Moment or event); `event_open_for_comments`, `set_event_like`, `event_engagement` (likes, liked, comments for up to 300 events); `add_comment` and `comments_for` take `p_event_id` (last, default null), `delete_comment` lets a club's organizers delete comments on its events; the `event_like` rate limit; the admin queue shows a comment's event; `my_data` and `delete_my_account` know event likes and comments |
 | `20261207000100_comments_moments_clubs.sql` | P48–P50: `moderation_mode` → `publish` (pending posts, stories and profile changes made live); `moments`, `moment_likes`, `comments` (no direct app access); `moment_visible`, `can_see_post`; `start_moment`, `moment_video` (service role), `delete_moment`, `moments_feed` (videos + photo posts), `set_moment_like`, `my_moments`; `add_comment`, `delete_comment`, `comments_for`, `comment_counts`; rate limits for comments, Moments and Moment likes; `club_directory`; reports, the admin queue, `moderate_content`, `notification_text` and the push rules know comments and Moments |
@@ -227,7 +228,7 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261202000000_activity_push_reminders_waitlist.sql` | `pg_net`; notification push columns and the push rules trigger; `profiles_private.notification_prefs` and `share_going`; booking reminder columns; `push_tokens`; Activity, settings, push queue, waitlist, reminder and auto-story functions; follow, like, new-event, booking-confirmed and seats-freed triggers; the `nikl-push`, `nikl-scheduled` and `nikl-cleanup` pg_cron jobs |
 | `20261129000200_checkin_refunds_money.sql` | `tickets.tier_id` (back-filled for single-type bookings) and `checked_in_device`; `bookings.cancelled_at` / `cancel_reason`; refund columns (`requested_by`, `sent_at`, `attempts`, `last_error`, `processed_at`) and one live refund per payment; `confirm_booking` v2; `void_booking`, `cancel_rsvp`, `refund_booking`; the `occurrence_cancelled` and `event_cancelled` triggers; `payment_captured` v2; `guest_list`, `check_in`, `undo_check_in`, `my_checkin_dates`; `add_club_member`, `remove_club_member`; `club_money`; `admin_refunds`, `retry_refund`, `claim_refunds`, `refund_result`; `my_bookings` v2 |
 
-- `tests/`: pgTAP, 346 tests (`event_engagement_test.sql` 29, `comments_moments_test.sql` 30, `poster_check_test.sql` 8, `account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
+- `tests/`: pgTAP, 350 tests (`event_engagement_test.sql` 33, `comments_moments_test.sql` 30, `poster_check_test.sql` 8, `account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
 - `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments and refunds; `functions/push/index.ts`: push notifications; `functions/account/index.ts`: deleting an account (all Deno Edge Functions).
 - `seed.sql`: fictional Bhubaneswar clubs, venues, events, tiers, posts and stories with fixed IDs. On every reset the sample week moves to the coming Saturday (IST), and the sample stories, plus the automatic ones the trigger makes for sample events, last 14 days.
 
@@ -556,7 +557,7 @@ Sends due pushes (T33). Runs with `verify_jwt = false`: the caller must send `x-
 | What | Tool | Where | Run |
 |---|---|---|---|
 | Unit tests | Vitest | `packages/utils`, `packages/validation` | `pnpm test` |
-| Database rules | pgTAP | `supabase/tests` (346 tests) | `pnpm db:test` (database running) |
+| Database rules | pgTAP | `supabase/tests` (350 tests) | `pnpm db:test` (database running) |
 | Overselling | pgbench | `scripts/oversell-test.mjs` | `pnpm db:loadtest` (database running) |
 | Release check by hand | 6+ Android phones | [QA_CHECKLIST.md](QA_CHECKLIST.md) | Before the beta and each release |
 | Types and lint | tsc, ESLint | every workspace | `pnpm typecheck`, `pnpm lint` |

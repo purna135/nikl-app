@@ -1,7 +1,7 @@
 -- Events are posts too (P51): likes and comments on events.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(33);
 
 insert into auth.users (id, phone, aud, role) values
   ('fa000000-0000-0000-0000-000000000001', '919000000131', 'authenticated', 'authenticated'),  -- organizer
@@ -108,6 +108,31 @@ select public.report_content('comment', (select id from cmt), 'spam');
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000009", "role": "authenticated"}';
 select is((select event_title from public.moderation_queue() where target_id = (select id from cmt)), 'Like Gig',
   'a reported event comment shows its event in the admin queue');
+
+-- Friends going (D13): people you follow who follow you back, with a ticket, who share it
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select public.set_follow_user('fa000000-0000-0000-0000-000000000004', true);
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
+select public.set_follow_user('fa000000-0000-0000-0000-000000000002', true);
+reset role;
+insert into public.bookings (user_id, occurrence_id, status, idempotency_key)
+values ('fa000000-0000-0000-0000-000000000004', (select o.id from public.event_occurrences o where o.event_id = (select ev from ids) limit 1),
+        'confirmed', 'friends-going-test');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select is((select username from public.friends_going((select ev from ids))), 'meena12', 'a friend with a ticket shows as going');
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select is((select count(*)::int from public.friends_going((select ev from ids))), 0, 'people who aren''t friends don''t see them');
+reset role;
+update public.profiles_private set share_going = false where id = 'fa000000-0000-0000-0000-000000000004';
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select is((select count(*)::int from public.friends_going((select ev from ids))), 0, 'nobody sees you if you don''t share that you''re going');
+reset role;
+set local role anon;
+select throws_ok($$ select * from public.friends_going((select ev from ids)) $$, '42501', null, 'logged-out visitors can''t ask');
+reset role;
 
 -- Your data and deleting your account
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';

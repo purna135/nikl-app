@@ -129,9 +129,10 @@ export function FollowButton({
       accessibilityState={{ checked: following }}
       style={({ pressed }) => [
         size === 'sm' ? styles.followSm : styles.followMd,
-        { backgroundColor: following ? t.surface2 : t.accent, opacity: pressed ? 0.85 : 1 },
+        // Ink, not the accent: pink is kept for Book (founder, 4 Dec 2026; D13).
+        { backgroundColor: following ? t.surface2 : t.ink, opacity: pressed ? 0.85 : 1 },
       ]}>
-      <Text style={[styles.followText, size === 'sm' && styles.followTextSm, { color: following ? t.ink : t.onAccent }]}>
+      <Text style={[styles.followText, size === 'sm' && styles.followTextSm, { color: following ? t.ink : t.app }]}>
         {following ? 'Following' : label}
       </Text>
     </Pressable>

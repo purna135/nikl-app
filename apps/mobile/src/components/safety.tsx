@@ -25,7 +25,7 @@ export function useContentMenu() {
 
 /** What the ⋯ menu is about. `person` is the author when it's a person (they can be blocked). */
 export type MenuTarget = {
-  type: 'post' | 'story' | 'user' | 'club';
+  type: 'post' | 'story' | 'user' | 'club' | 'event';
   id: string;
   mine: boolean;
   person: { id: string; handle: string } | null;
@@ -41,10 +41,10 @@ export type MenuOutcome = 'deleted' | 'blocked' | 'unblocked' | 'reported';
 
 type Step = 'menu' | 'report' | 'thanks' | 'block' | 'delete';
 
-const NOUN: Record<MenuTarget['type'], string> = { post: 'post', story: 'story', user: 'person', club: 'club' };
+const NOUN: Record<MenuTarget['type'], string> = { post: 'post', story: 'story', user: 'person', club: 'club', event: 'event' };
 
 /**
- * The ⋯ menu for a post, story, person or club: Report (with reasons), Block / Unblock, or Delete
+ * The ⋯ menu for a post, story, person, club or event: Report (with reasons), Block / Unblock, or Delete
  * for your own. Confirmations happen inside the sheet. `onDone` runs after something changed.
  */
 export function ContentMenu({ target, onClose, onDone }: { target: MenuTarget | null; onClose: () => void; onDone?: (outcome: MenuOutcome) => void }) {

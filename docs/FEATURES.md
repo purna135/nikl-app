@@ -118,8 +118,9 @@ The website has no social feed, no stories and no posts by people. Those live in
 ### 5. Event pages
 
 - **What you see:** The poster (or a soft coloured tile with the category's emoji), the category, the title and the club (tap to open it). Then the next date and time and how many more dates there are, the venue and address, and the price ("Free", "From ₹199" or "Free + paid"). An age limit or "Women only" shows when the club set one. Below: the description, the refund policy and tags. When an event has several dates, each date is listed with its ticket types and "N left" or "Full".
-- **Venue:** The website shows a small map image when the event has a map pin, and a "Get directions" link that opens Google Maps. The app has an "Open in Maps" button when there is a pin.
-- **Share:** The website has **Share** (the device's share menu where there is one, otherwise it copies the link) and **WhatsApp**. In the app, Share opens the phone's share sheet. Until Nikl's own web address is live, the app shares the event name only, without a link.
+- **The app's event page** (D13, 4 Dec 2026): the poster fills the top (on a soft blurred copy of itself) with round **back, share, save and ⋯** buttons over it; a bar with the title fades in as you scroll. Then the category (and Women only / age limit), the title, "by" the club, **like, comment and share**, "12 likes · View 3 comments", and **which of your friends are going** (people you follow who follow you back and share that they're going). The key facts sit in one card: **when** (day, start to end time, "+2 more" jumps to the dates), **where** (venue and address; tap for directions) and **price** (with spots left and how many are going). Then **About** (folded after 6 lines, "Read more"), **Dates and tickets**, a **map of the venue** (tap for directions), the **latest two comments** with "Add a comment…", and **Hosted by** (the club's logo, @handle, followers and **Follow**). The bottom bar shows the price and next date with **Book** / **RSVP** / **Join the waitlist**. ⋯ → **Report event**.
+- **Venue:** The website shows a small map image when the event has a map pin, and a "Get directions" link that opens Google Maps. The app shows a map image too (Mapbox) and opens directions when tapped.
+- **Share:** The website has **Share** (the device's share menu where there is one, otherwise it copies the link) and **WhatsApp**. In the app, Share sends the event's name, date and time, place, price and club; the link is added once Nikl's own web address is live.
 - **Share to your plans** (app): turns the event into a 24-hour "Your plans" story for your followers (see 8). Shown while the event has an upcoming date.
 - **Previews:** When a website event link is shared on WhatsApp or found on Google, it shows the title, date, venue, club and poster.
 - **Save:** Bookmarks the event (see Saved).
@@ -128,7 +129,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 - **Where:** Both. Website: `/e/<event>`. App: tap any event, post, story button or map card.
 - **Who:** Anyone. Save and Share to your plans need a login.
 - **Today:** Website: tried in the browser. App: built, not yet tested on a phone.
-- **Coming later:** QR codes on tickets (week 7). "Who's going" and "Add to calendar" are planned for launch.
+- **Coming later:** "Add to calendar" is planned for launch.
 
 ### 6. Club pages and club profiles
 
