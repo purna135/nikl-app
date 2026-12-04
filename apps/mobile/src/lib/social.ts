@@ -234,16 +234,26 @@ const PUBLIC_SITE = (process.env.EXPO_PUBLIC_SITE_URL ?? '').replace(/\/+$/, '')
 
 export const eventLink = (slug: string): string | null => (/^https:\/\//.test(PUBLIC_SITE) ? `${PUBLIC_SITE}/e/${slug}` : null);
 
+/** What a shared event says besides its name; each line is left out when it's empty. */
+export type ShareDetails = { when?: string | null; place?: string | null; price?: string | null; club?: string | null };
+
+/** The event's name, when, where, price and club, one per line. */
+function shareLines(title: string, details: ShareDetails): string {
+  const priceAndClub = [details.price, details.club ? `by ${details.club}` : null].filter(Boolean).join(' · ');
+  return [title, details.when, details.place, priceAndClub].filter((line): line is string => Boolean(line && line.trim())).join('\n');
+}
+
+/** The text sent when sharing an event: its details, then the link. */
+export function shareText(title: string, details: ShareDetails, url: string | null): string {
+  // Until Nikl's website is live there's no link to send (never a link to a domain Nikl doesn't own).
+  return `${shareLines(title, details)}\n\n${url ?? 'On Nikl, the app for events in Bhubaneswar.'}`;
+}
+
 /** Opens the phone's share sheet for an event (with its web link once the site is live). */
-export function shareEvent(title: string, slug: string, eventId?: string | null) {
+export function shareEvent(title: string, slug: string, eventId?: string | null, details: ShareDetails = {}) {
   const url = eventLink(slug);
-  const text = `${title} · on Nikl`;
-  // iOS shares the link as a rich preview; Android only takes a text message.
-  const content = url
-    ? Platform.OS === 'ios'
-      ? { url, message: title }
-      : { title, message: `${title}\n${url}` }
-    : { title, message: text };
+  // iOS shows the link as a rich preview next to the details; Android sends one text message.
+  const content = url && Platform.OS === 'ios' ? { url, message: shareLines(title, details) } : { title, message: shareText(title, details, url) };
   Share.share(content).then(
     (result) => {
       // Android always reports "shared"; iPhone also tells us when the sheet was closed.

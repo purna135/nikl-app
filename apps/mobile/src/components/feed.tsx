@@ -72,29 +72,44 @@ export function StoriesRow({ groups, seen, me, signedIn }: { groups: StoryGroup[
   );
 }
 
-/** Your own bubble: your stories if you have any live, otherwise a + to share your plans. */
+/**
+ * Your own bubble: tap it to see your stories (or share your plans when you have none); the + is
+ * always there to add another (up to 10 a day), like Instagram.
+ */
 function YourPlansBubble({ me, group, seen }: { me: Me | null; group: StoryGroup | null; seen: ReadonlySet<string> }) {
   const t = useNiklTheme();
   const name = me?.name ?? me?.username ?? 'You';
+  const addPlan = () => router.push('/create/plan');
   return (
-    <Pressable
-      onPress={() => (group ? openStories(group.key) : router.push('/create/plan'))}
-      accessibilityRole="button"
-      accessibilityLabel={group ? 'Your plans. Your story' : 'Your plans. Share where you’re going'}
-      accessibilityHint={group ? 'Opens your story' : 'Pick an event you’re going to and share it for 24 hours'}
-      style={({ pressed }) => [styles.story, { opacity: pressed ? 0.8 : 1 }]}>
-      <View>
+    <View style={styles.story}>
+      <Pressable
+        onPress={() => (group ? openStories(group.key) : addPlan())}
+        accessibilityRole="button"
+        accessibilityLabel={group ? 'Your plans. Your story' : 'Your plans. Share where you’re going'}
+        accessibilityHint={group ? 'Opens your story' : 'Pick an event you’re going to and share it for 24 hours'}
+        style={({ pressed }) => [styles.yourBubble, { opacity: pressed ? 0.8 : 1 }]}>
         <PersonAvatar name={name} avatarUrl={me?.avatar_url ?? null} seed={me?.id ?? 'me'} size={STORY_SIZE} ring={group ? ringFor(group, seen) : false} />
-        {!group && (
-          <View style={[styles.plus, { backgroundColor: t.accent, borderColor: t.app }]}>
-            <Icon name={ICONS.add} size={16} color={t.onAccent} />
-          </View>
-        )}
-      </View>
-      <Text style={[styles.storyName, { color: t.ink }]} numberOfLines={1}>
-        Your plans
-      </Text>
-    </Pressable>
+        <Text style={[styles.storyName, { color: t.ink }]} numberOfLines={1}>
+          Your plans
+        </Text>
+      </Pressable>
+      {group && (
+        <Pressable
+          onPress={addPlan}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Add to your plans"
+          accessibilityHint="Share another event you’re going to"
+          style={({ pressed }) => [styles.plus, { backgroundColor: t.accent, borderColor: t.app, opacity: pressed ? 0.8 : 1 }]}>
+          <Icon name={ICONS.add} size={16} color={t.onAccent} />
+        </Pressable>
+      )}
+      {!group && (
+        <View pointerEvents="none" style={[styles.plus, { backgroundColor: t.accent, borderColor: t.app }]}>
+          <Icon name={ICONS.add} size={16} color={t.onAccent} />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -239,7 +254,9 @@ const styles = StyleSheet.create({
   stories: { gap: space.md, paddingHorizontal: PAD, paddingTop: space.xs, paddingBottom: space.md },
   story: { width: STORY_SIZE + 12, alignItems: 'center', gap: 6 },
   storyName: { fontSize: 12, maxWidth: STORY_SIZE + 12 },
-  plus: { position: 'absolute', right: 2, bottom: 2, width: 26, height: 26, borderRadius: 13, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  // On the bottom-right of your avatar (its frame is STORY_SIZE + 10 tall, centred in the bubble).
+  plus: { position: 'absolute', top: STORY_SIZE + 10 - 28, right: 3, width: 26, height: 26, borderRadius: 13, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  yourBubble: { alignItems: 'center', gap: 6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%' },
   pill: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2 },
   pillText: { fontSize: fontSize.xs, fontWeight: '700' },

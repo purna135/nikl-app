@@ -96,6 +96,16 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
   const { comments: openWithComments } = useLocalSearchParams<{ comments?: string }>();
   const [commentsOn, setCommentsOn] = useState<CommentTarget | null>(openWithComments === '1' ? { kind: 'event', id: event.id } : null);
   const openComments = () => setCommentsOn({ kind: 'event', id: event.id });
+  const share = () => {
+    const prices = dates.flatMap((d) => d.ticket_tiers.map((tier) => tier.price_paise));
+    const lowest = prices.length > 0 ? Math.min(...prices) : null;
+    shareEvent(event.title, event.slug, event.id, {
+      when: dates[0] ? formatEventWhen(dates[0].starts_at) + (dates.length > 1 ? ` (+${dates.length - 1} more)` : '') : null,
+      place: [venue?.name, venue?.area].filter(Boolean).join(', ') || null,
+      price: lowest === null || lowest === 0 ? 'Free' : prices.some((p) => p !== lowest) ? `From ${formatPaise(lowest)}` : formatPaise(lowest),
+      club: club?.name ?? null,
+    });
+  };
 
   // "Your plans": share this event as a 24-hour story (needs a login, and an upcoming date).
   const shareToPlans = () => {
@@ -176,7 +186,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
             onPress={counts.toggleLike}
           />
           <IconAction icon={ICONS.comment} size={25} label="Comments" onPress={openComments} />
-          <IconAction icon={ICONS.share} size={25} label="Share" onPress={() => shareEvent(event.title, event.slug, event.id)} />
+          <IconAction icon={ICONS.share} size={25} label="Share" onPress={share} />
         </View>
         {(counts.likes > 0 || counts.comments > 0) && (
           <View style={styles.countsRow}>

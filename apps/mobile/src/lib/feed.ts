@@ -110,26 +110,6 @@ export function matchesFilter(e: ExploreEvent, filter: HomeFilter, now: number):
   return day >= Math.max(today.day, saturday) && day <= saturday + 1;
 }
 
-/**
- * Handles of the clubs you follow right now: what Home loaded, with follows and unfollows tapped on
- * this phone since (from Home's suggestions or anywhere else) taken into account.
- */
-export function followedHandles(
-  loaded: FollowedClub[],
-  suggestions: SuggestedClub[],
-  isFollowing: (clubId: string, loaded: boolean, fetchedAt: number | null) => boolean,
-  fetchedAt: number | null,
-): Set<string> {
-  const handles = new Set<string>();
-  loaded.forEach((c) => {
-    if (isFollowing(c.club_id, true, fetchedAt)) handles.add(c.handle);
-  });
-  suggestions.forEach((c) => {
-    if (isFollowing(c.club_id, false, fetchedAt)) handles.add(c.handle);
-  });
-  return handles;
-}
-
 /** Events from the clubs you follow, then everything else; each soonest first (as loaded). */
 export function splitByFollowing(events: ExploreEvent[], followedClubs: ReadonlySet<string>): { following: ExploreEvent[]; rest: ExploreEvent[] } {
   const following: ExploreEvent[] = [];

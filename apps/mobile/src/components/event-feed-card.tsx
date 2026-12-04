@@ -19,9 +19,8 @@ export type FeedActions = {
   saved: boolean;
   onSave: () => void;
   onShare: () => void;
-  /** Whether you follow the club; the header offers Follow when you don't. */
-  following?: boolean;
-  onFollow?: () => void;
+  /** Follow / Following in the header, for clubs you didn't follow when the list loaded. */
+  follow?: { on: boolean; toggle: () => void };
 };
 
 /** Two taps on the poster within this long like the event; one tap opens it after this long. */
@@ -57,16 +56,33 @@ function ActionButton({ icon, color, count, label, on, onPress }: { icon: IconNa
   );
 }
 
-/** The date as a small calendar page: "NOV / 21 / Sat". */
+/** The date as a small calendar page: "SAT / 21 / Nov". The time is on the event page. */
 function DateTile({ startsAt }: { startsAt: string }) {
   const t = useNiklTheme();
   const d = eventDateParts(startsAt);
   return (
     <View style={[styles.dateTile, { backgroundColor: t.surface2 }]} accessible={false} importantForAccessibility="no-hide-descendants">
-      <Text style={[styles.dateMonth, { color: t.accent }]}>{d.month.toUpperCase()}</Text>
+      <Text style={[styles.dateTop, { color: t.accent }]}>{d.weekday.toUpperCase()}</Text>
       <Text style={[styles.dateDay, { color: t.ink }]}>{d.day}</Text>
-      <Text style={[styles.dateWeekday, { color: t.muted }]}>{d.weekday}</Text>
+      <Text style={[styles.dateBottom, { color: t.muted }]}>{d.month}</Text>
     </View>
+  );
+}
+
+/** Follow (filled) or Following (quiet, with a tick); tap Following to undo. */
+function FollowButton({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="togglebutton"
+      accessibilityLabel={`Follow ${name}`}
+      accessibilityState={{ checked: on }}
+      style={({ pressed }) => [styles.follow, { backgroundColor: on ? t.surface2 : t.accent, opacity: pressed ? 0.75 : 1 }]}>
+      {on && <Icon name={ICONS.check} size={14} color={t.ink} />}
+      <Text style={[styles.followText, { color: on ? t.ink : t.onAccent }]}>{on ? 'Following' : 'Follow'}</Text>
+    </Pressable>
   );
 }
 
@@ -75,7 +91,8 @@ function DateTile({ startsAt }: { startsAt: string }) {
  * - the club (logo, name, area, Follow)
  * - a square poster (two taps like it, one opens the event), with "Only 3 left" on it when it matters
  * - like, comment, share and save
- * - a calendar tile, then title, time, place and who's going, with the price and Book on the right
+ * - a calendar tile, then the title, venue, price and who's going, with Book on the right
+ *   (the time and other dates are on the event page)
  */
 export function EventFeedCard({ event: e, actions }: { event: ExploreEvent; actions?: FeedActions }) {
   const t = useNiklTheme();
@@ -83,9 +100,9 @@ export function EventFeedCard({ event: e, actions }: { event: ExploreEvent; acti
   const spots = spotsBadge(e.spots_left);
   const action = bookLabel(e);
   const price = priceLabel(e);
-  const time = formatEventTime(e.starts_at) + (e.more_dates > 0 ? `  ·  +${e.more_dates} more ${e.more_dates === 1 ? 'date' : 'dates'}` : '');
+  const time = formatEventTime(e.starts_at) + (e.more_dates > 0 ? `, +${e.more_dates} more ${e.more_dates === 1 ? 'date' : 'dates'}` : '');
   const going = e.going > 0 ? `${e.going.toLocaleString('en-IN')} going` : null;
-  const showFollow = actions?.following === false && actions.onFollow !== undefined;
+  const follow = actions?.follow;
 
   // Double tap to like, like Instagram: a single tap waits a moment to see if a second one follows.
   const lastTap = useRef(0);
@@ -151,16 +168,7 @@ export function EventFeedCard({ event: e, actions }: { event: ExploreEvent; acti
             ) : null}
           </View>
         </Pressable>
-        {showFollow && (
-          <Pressable
-            onPress={actions.onFollow}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`Follow ${e.club_name}`}
-            style={({ pressed }) => [styles.follow, { borderColor: t.line, opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={[styles.followText, { color: t.ink }]}>Follow</Text>
-          </Pressable>
-        )}
+        {follow && <FollowButton name={e.club_name} on={follow.on} onPress={follow.toggle} />}
       </View>
 
       <Pressable onPress={onPosterPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Opens the event">
@@ -200,79 +208,67 @@ export function EventFeedCard({ event: e, actions }: { event: ExploreEvent; acti
         </View>
       )}
 
-      <View style={styles.body}>
+      <Pressable onPress={() => openEvent(e.slug)} accessible={false} style={styles.body}>
         <DateTile startsAt={e.starts_at} />
-        <Pressable onPress={() => openEvent(e.slug)} accessible={false} style={styles.details}>
+        <View style={styles.details}>
           <Text style={[styles.title, { color: t.ink }]} numberOfLines={2}>
             {e.title}
           </Text>
+          {e.venue_name ? (
+            <Text style={[styles.small, { color: t.muted }]} numberOfLines={1}>
+              {e.venue_name}
+            </Text>
+          ) : null}
           <Text style={[styles.small, { color: t.muted }]} numberOfLines={1}>
-            {time}
+            <Text style={[styles.price, { color: t.ink }]}>{price}</Text>
+            {going ? `  ·  ${going}` : ''}
           </Text>
-          {e.venue_name || place ? (
-            <View style={styles.row}>
-              <Icon name={ICONS.place} size={13} color={t.muted} />
-              <Text style={[styles.small, styles.shrink, { color: t.muted }]} numberOfLines={1}>
-                {e.venue_name ?? place}
-              </Text>
-            </View>
-          ) : null}
-          {going ? (
-            <View style={styles.row}>
-              <Icon name={ICONS.people} size={13} color={t.muted} />
-              <Text style={[styles.small, { color: t.muted }]} numberOfLines={1}>
-                {going}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
-        <View style={styles.buy}>
-          <Text style={[styles.price, { color: t.ink }]} numberOfLines={1}>
-            {price}
-          </Text>
-          <Pressable
-            onPress={() => openBooking(e.slug)}
-            hitSlop={{ top: 4, bottom: 4 }}
-            accessibilityRole="button"
-            accessibilityLabel={`${action}: ${e.title}`}
-            style={({ pressed }) => [styles.book, { backgroundColor: t.accent, opacity: pressed ? 0.85 : 1 }]}>
-            <Text style={[styles.bookText, { color: t.onAccent }]}>{action}</Text>
-          </Pressable>
         </View>
-      </View>
+        <Pressable
+          onPress={() => openBooking(e.slug)}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${action}: ${e.title}`}
+          style={({ pressed }) => [styles.book, { backgroundColor: t.accent, opacity: pressed ? 0.85 : 1 }]}>
+          <Text style={[styles.bookText, { color: t.onAccent }]}>{action}</Text>
+        </Pressable>
+      </Pressable>
     </View>
   );
 }
 
+// One gutter (space.md) on both sides of the header, the action icons and the details.
+const GUTTER = space.md;
+const ACTION_PAD = 8;
+
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.sm, paddingRight: space.md, minHeight: 52 },
-  headerClub: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touchTarget, minWidth: 0 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: GUTTER, minHeight: 54 },
+  headerClub: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget, minWidth: 0 },
   headerText: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   clubName: { fontSize: fontSize.md, fontWeight: '700', flexShrink: 1 },
-  follow: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, minHeight: 30, justifyContent: 'center' },
+  follow: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 32 },
   followText: { fontSize: fontSize.sm, fontWeight: '700' },
   poster: { width: '100%', aspectRatio: 1 },
   // A dark see-through pill reads on any poster, in light and dark mode.
-  badge: { position: 'absolute', left: space.sm, bottom: space.sm, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.66)' },
+  badge: { position: 'absolute', left: GUTTER, bottom: GUTTER, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.66)' },
   badgeText: { fontSize: fontSize.sm - 1, fontWeight: '700', color: '#FFFFFF' },
   burst: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs },
-  action: { minWidth: touchTarget - 4, height: touchTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },
+  // The icons' own padding brings their edges in line with the gutter.
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: GUTTER - ACTION_PAD, paddingTop: 2 },
+  action: { height: touchTarget, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: ACTION_PAD },
   actionCount: { fontSize: fontSize.sm, fontWeight: '600' },
   grow: { flex: 1 },
-  body: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingBottom: space.md, paddingTop: space.xs },
-  dateTile: { width: 52, borderRadius: radius.md, alignItems: 'center', paddingVertical: 6 },
-  dateMonth: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
+  body: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: GUTTER, paddingTop: 2, paddingBottom: GUTTER },
+  dateTile: { width: 50, borderRadius: radius.md, alignItems: 'center', paddingVertical: 6 },
+  dateTop: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
   dateDay: { fontSize: 22, fontWeight: '800', lineHeight: 26 },
-  dateWeekday: { fontSize: 11, fontWeight: '600' },
-  details: { flex: 1, minWidth: 0, gap: 3 },
+  dateBottom: { fontSize: 11, fontWeight: '600' },
+  details: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: fontSize.md + 1, fontWeight: '700', letterSpacing: -0.2, lineHeight: 21 },
   small: { fontSize: fontSize.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  shrink: { flexShrink: 1 },
-  buy: { alignItems: 'flex-end', gap: 6 },
-  price: { fontSize: fontSize.md, fontWeight: '800' },
-  book: { minHeight: touchTarget - 6, minWidth: 80, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  price: { fontSize: fontSize.sm + 1, fontWeight: '800' },
+  book: { minHeight: touchTarget - 6, minWidth: 76, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   bookText: { fontSize: fontSize.md, fontWeight: '700' },
 });

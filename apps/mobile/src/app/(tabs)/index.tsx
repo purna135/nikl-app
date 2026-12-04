@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { formatEventWhen } from '@nikl/utils';
 import { ActivityButton } from '@/components/activity';
 import { SegmentedFilter } from '@/components/chip';
 import { CommentsSheet } from '@/components/comments/comments-sheet';
@@ -16,8 +17,8 @@ import { useUnreadActivity } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
 import type { CommentTarget } from '@/lib/comments';
 import { useEventEngagement } from '@/lib/event-engagement';
-import { useExploreEvents, useFeaturedEventIds, type ExploreEvent } from '@/lib/explore';
-import { followedHandles, HOME_FILTERS, matchesFilter, splitByFollowing, useHomeFeed, type HomeFilter } from '@/lib/feed';
+import { placeLabel, priceLabel, useExploreEvents, useFeaturedEventIds, type ExploreEvent } from '@/lib/explore';
+import { HOME_FILTERS, matchesFilter, splitByFollowing, useHomeFeed, type HomeFilter } from '@/lib/feed';
 import { useHidden } from '@/lib/safety';
 import { shareEvent, useSavedEventIds, useSocial } from '@/lib/social';
 import { useStoryState, visibleStoryGroups } from '@/lib/stories';
@@ -83,7 +84,7 @@ export default function HomeScreen() {
   // Events are posts too (P51): likes and comments for every event in the list.
   const engagement = useEventEngagement(explore.rows.map((e) => e.event_id));
   // While you're using Nikl as one of your clubs, "+" posts as the club (DECISIONS.md P47).
-  const { club } = useActingAs();
+  const { club, clubs: myClubs } = useActingAs();
 
   const refreshAll = () => {
     void home.refresh();
@@ -124,8 +125,9 @@ export default function HomeScreen() {
   }
 
   const groups = visibleStoryGroups(home.data?.stories ?? [], hidden);
-  // Following a club from Home moves its events up straight away.
-  const followed = followedHandles(home.data?.followedClubs ?? [], home.data?.suggestions ?? [], social.isFollowing, home.fetchedAt);
+  // The order comes from who you followed when Home loaded: following a club from a card keeps the
+  // card where it is (founder, 4 Dec 2026); its events move up the next time Home loads.
+  const followed = new Set((home.data?.followedClubs ?? []).map((c) => c.handle));
   const now = explore.fetchedAt?.getTime() ?? 0;
   const events = explore.rows.filter((e) => matchesFilter(e, filter, now));
   const showSuggestions = filter === 'all' && (home.data?.suggestions.length ?? 0) > 0;
@@ -154,6 +156,14 @@ export default function HomeScreen() {
       )}
     </>
   );
+
+  // Clubs you didn't follow when Home loaded get Follow on their cards; after a tap it says
+  // Following (tap again to undo). Older saved lists without the club's id can't follow from here.
+  const followButton = (e: ExploreEvent) => {
+    if (!e.club_id || followed.has(e.club_handle) || myClubs.some((c) => c.id === e.club_id)) return undefined;
+    const on = social.isFollowing(e.club_id, false, home.fetchedAt);
+    return { on, toggle: () => social.setFollow(e.club_id, !on) };
+  };
 
   const renderRow = ({ item }: { item: Row }) => {
     if (item.type === 'heading') {
@@ -194,11 +204,14 @@ export default function HomeScreen() {
             onComment: () => setCommentsOn({ kind: 'event', id: e.event_id }),
             saved,
             onSave: () => social.setSave(e.event_id, !saved),
-            onShare: () => shareEvent(e.title, e.slug, e.event_id),
-            // A follow tapped here hides the button straight away (the card stays where it is).
-            following: followed.has(e.club_handle) || (e.club_id ? social.isFollowing(e.club_id, false, home.fetchedAt) : false),
-            // Older saved lists (from before the club's id was sent) can't follow from here.
-            onFollow: e.club_id ? () => social.setFollow(e.club_id, true) : undefined,
+            onShare: () =>
+              shareEvent(e.title, e.slug, e.event_id, {
+                when: formatEventWhen(e.starts_at),
+                place: placeLabel(e.venue_name, e.area),
+                price: priceLabel(e),
+                club: e.club_name,
+              }),
+            follow: followButton(e),
           }}
         />
       </View>
