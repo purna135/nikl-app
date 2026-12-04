@@ -12,7 +12,7 @@ import { Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { showFlash } from '@/lib/flash';
 import type { CommentTarget } from '@/lib/comments';
-import { shareMomentText, useDeletedMoments, useMoments, type MomentItem } from '@/lib/moments';
+import { fetchMomentItem, shareMomentText, useDeletedMoments, useMoments, type MomentItem } from '@/lib/moments';
 import { useHidden } from '@/lib/safety';
 import { postPhotoUrl, shareEvent } from '@/lib/social';
 import { fontSize, space, touchTarget } from '@/theme';
@@ -23,8 +23,6 @@ const WHITE = '#FFFFFF';
 const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
 /** Room for the title row at the top. */
 const HEADER = 48;
-/** Opening a Moment by link looks this far back for it (pages of 12). */
-const LOOK_BACK = 60;
 
 const itemKey = (item: MomentItem) => `${item.kind}:${item.item_id}`;
 
@@ -48,26 +46,48 @@ export default function MomentsScreen() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [videoMenu, setVideoMenu] = useState<MomentItem | null>(null);
   const postMenu = useContentMenu();
-  // "/moments?id=<id>" (a profile tile or a comment notification) starts at that Moment.
+  // "/moments?id=<id>" (a profile tile or a comment notification) opens that Moment first, however
+  // old: it's fetched by its id and shown at the top, with the newest Moments after it.
   const { id: linkedId } = useLocalSearchParams<{ id?: string }>();
   const [lastLink, setLastLink] = useState<string | null>(null);
-  const [target, setTarget] = useState<string | null>(null);
-  // The list starts again (new key) only when it jumps to a linked Moment; refreshes keep it.
+  const [linked, setLinked] = useState<MomentItem | null>(null);
+  const [opening, setOpening] = useState(false);
+  // The list starts again (new key) when it opens a linked Moment; refreshes keep it.
   const [listGen, setListGen] = useState(0);
-  const [startIndex, setStartIndex] = useState<number | undefined>(undefined);
-  const [missing, setMissing] = useState<{ id: string; failed: boolean } | null>(null);
   if (linkedId && linkedId !== lastLink) {
     setLastLink(linkedId);
-    setTarget(linkedId);
-    setActiveKey(null);
+    setOpening(true);
   }
+  useEffect(() => {
+    if (!linkedId) return;
+    let active = true;
+    fetchMomentItem(linkedId).then(
+      (item) => {
+        if (!active) return;
+        setOpening(false);
+        if (!item) {
+          showFlash('That Moment isn’t available any more, or it’s still being prepared.');
+          return;
+        }
+        setLinked(item);
+        setActiveKey(itemKey(item));
+        setListGen((g) => g + 1);
+      },
+      () => {
+        if (!active) return;
+        setOpening(false);
+        showFlash('Couldn’t load that Moment. Check your internet connection and try again.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [linkedId]);
   // Created once, as FlatList needs: it only ever sets state.
   const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems.find((v) => v.isViewable && v.item);
     if (!first?.item) return;
     setActiveKey(itemKey(first.item as MomentItem));
-    // The list has used its starting point; a later remount starts at the top.
-    setStartIndex(undefined);
   });
 
   // Videos pause while Nikl is in the background, and carry on when it's back.
@@ -76,28 +96,15 @@ export default function MomentsScreen() {
     return () => sub.remove();
   }, []);
 
-  const rows = moments.rows.filter(
+  const visibleRows = moments.rows.filter(
     (m) =>
       !(m.kind === 'video' && deleted.has(m.item_id)) &&
       !(m.kind === 'photo' && hidden.posts.has(m.item_id)) &&
       !(m.author_type === 'user' && hidden.users.has(m.author_id)),
   );
-  const targetIndex = target ? rows.findIndex((m) => m.item_id === target) : -1;
-  // A linked Moment not loaded yet: look further back (stopping after a failed page).
-  const searching =
-    target !== null && targetIndex < 0 && !moments.loading && !moments.done && !moments.moreFailed && moments.rows.length < LOOK_BACK;
-  if (target !== null && targetIndex >= 0) {
-    // Found: start the list at it once, then forget the link.
-    const found = rows[targetIndex]!;
-    setListGen((g) => g + 1);
-    setStartIndex(targetIndex);
-    setActiveKey(itemKey(found));
-    setTarget(null);
-  } else if (target !== null && !moments.loading && !searching && !moments.loadingMore) {
-    // Not there (deleted, still being prepared, or older than we look): say so; start at the newest.
-    setMissing({ id: target, failed: moments.moreFailed || moments.failed });
-    setTarget(null);
-  }
+  // A linked Moment comes first (once), the feed after it.
+  const shownLinked = linked && !(linked.kind === 'video' && deleted.has(linked.item_id)) ? linked : null;
+  const rows = shownLinked ? [shownLinked, ...visibleRows.filter((m) => itemKey(m) !== itemKey(shownLinked))] : visibleRows;
   const activeIndex = Math.max(0, activeKey ? rows.findIndex((m) => itemKey(m) === activeKey) : 0);
   // Fetch the next two Moments' photos and thumbnails ahead, so a swipe lands on a ready picture.
   const ahead = rows
@@ -108,19 +115,6 @@ export default function MomentsScreen() {
   useEffect(() => {
     if (aheadKey) void Image.prefetch(aheadKey.split('|'), 'memory-disk').catch(() => false);
   }, [aheadKey]);
-  const { loadMore } = moments;
-  const loadedCount = moments.rows.length;
-  useEffect(() => {
-    if (searching) void loadMore();
-  }, [searching, loadMore, loadedCount]);
-  useEffect(() => {
-    if (!missing) return;
-    showFlash(
-      missing.failed
-        ? 'Couldn’t load that Moment. Check your internet connection, then pull down to try again.'
-        : 'That Moment isn’t available any more, or it’s still being prepared.',
-    );
-  }, [missing]);
   // On iPhone the tab bar floats over the page; on Android the page ends above it.
   const bottomInset = Platform.OS === 'ios' ? insets.bottom + 49 : 0;
   const topInset = insets.top + HEADER;
@@ -152,7 +146,7 @@ export default function MomentsScreen() {
   let body;
   if (!moments.connected) {
     body = <Message title="Not connected yet" body="This copy of the app isn’t linked to Nikl’s server yet, so there are no Moments to show." />;
-  } else if (moments.loading || !size || searching) {
+  } else if (moments.loading || !size || opening) {
     body = <ActivityIndicator color={WHITE} style={styles.center} accessibilityLabel="Loading Moments" />;
   } else if (rows.length === 0 && moments.failed) {
     body = <Message title="Couldn’t load Moments" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: moments.refresh }} />;
@@ -168,9 +162,8 @@ export default function MomentsScreen() {
     const { width, height } = size;
     body = (
       <FlatList
-        // Opening a Moment by link starts the list again at it; otherwise the key stays put.
+        // Opening a Moment by link starts the list again (with it first); otherwise the key stays put.
         key={`list-${listGen}`}
-        initialScrollIndex={startIndex !== undefined && startIndex < rows.length ? startIndex : undefined}
         data={rows}
         keyExtractor={itemKey}
         renderItem={({ item, index }) => (

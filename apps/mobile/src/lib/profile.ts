@@ -130,6 +130,14 @@ export type MyMoment = {
   moderation_status: string;
 };
 
+/** Someone's ready Moments, for their profile (newest first, up to 60). Throws on failure. */
+export async function fetchPersonMoments(username: string): Promise<MyMoment[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('person_moments', { p_username: username });
+  if (error) throw error;
+  return (data ?? []) as MyMoment[];
+}
+
 /** The Moments you made (yourself, newest first, up to 100). Throws on failure (for useFocusData). */
 export async function fetchMyMoments(): Promise<MyMoment[]> {
   if (!supabase) return [];

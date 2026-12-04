@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,20 +7,19 @@ import { Icon, ICONS } from '@/components/icon';
 import { CityPassport, PassportSummary } from '@/components/passport';
 import { AccountSheet, AccountTitle } from '@/components/organize/account-switcher';
 import { ClubHome } from '@/components/organize/club-home';
-import { GRID_GAP, Interests, NewTile, PersonPostGrid, ProfileAction, ProfileActions, ProfileHeader, ProfileTabs } from '@/components/people';
+import { GRID_GAP, Interests, MomentGrid, PersonPostGrid, ProfileAction, ProfileActions, ProfileHeader, ProfileTabs } from '@/components/people';
 import { Button, EmptyState, IconAction, Skeleton, T } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
-import { openMoment } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
 import { useExploreEvents } from '@/lib/explore';
 import { useFocusData } from '@/lib/focus-data';
 import { checkPendingMoments } from '@/lib/moments';
 import { usePersonProfile } from '@/lib/people';
-import { fetchMyMoments, isProfileComplete, useMyProfile, type MyMoment, type MyProfile } from '@/lib/profile';
+import { fetchMyMoments, isProfileComplete, useMyProfile, type MyProfile } from '@/lib/profile';
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
-import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { fontSize, space, touchTarget, useNiklTheme } from '@/theme';
 
 const openSettings = () => router.push('/settings' as Href);
 
@@ -253,7 +251,6 @@ function MyMoments({ width }: { width: number }) {
   const userId = session?.user.id ?? null;
   const load = useCallback(() => fetchMyMoments(), []);
   const moments = useFocusData(supabase && userId ? `moments:mine:${userId}` : null, load);
-  const size = Math.floor((width - GRID_GAP * 2) / 3);
   // Videos still being prepared: ask the video service now and then (at most once a minute each),
   // so one that finished after the composer stopped checking still goes live.
   const pending = (moments.data ?? [])
@@ -297,67 +294,7 @@ function MyMoments({ width }: { width: number }) {
       </View>
     );
   }
-  return (
-    <View style={styles.grid}>
-      <NewTile size={size} height={Math.round((size * 16) / 9)} label="New Moment" onPress={() => router.push('/create/moment')} />
-      {moments.data.map((m) => (
-        <MomentTile key={m.moment_id} moment={m} width={size} />
-      ))}
-    </View>
-  );
-}
-
-function momentNote(m: MyMoment): string | null {
-  if (m.moderation_status === 'rejected') return 'Removed';
-  if (m.moderation_status === 'flagged') return 'Hidden for now';
-  if (m.status === 'failed') return 'Didn’t upload';
-  if (m.status !== 'ready') return 'Preparing…';
-  return null;
-}
-
-function MomentTile({ moment, width }: { moment: MyMoment; width: number }) {
-  const t = useNiklTheme();
-  const note = momentNote(moment);
-  const ready = moment.status === 'ready' && moment.moderation_status !== 'rejected';
-  const label = [moment.caption?.trim() || 'Moment', note].filter(Boolean).join(', ');
-  const tile = (
-    <>
-      {moment.thumbnail_url ? (
-        <Image source={{ uri: moment.thumbnail_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={moment.moment_id} />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, styles.momentEmpty]}>
-          <Icon name={ICONS.video} size={26} color={t.muted} />
-        </View>
-      )}
-      {note ? (
-        <View style={styles.momentNote}>
-          <Text style={styles.momentNoteText}>{note}</Text>
-        </View>
-      ) : (
-        <View style={styles.momentPlay}>
-          <Icon name={ICONS.play} size={14} color="#FFFFFF" />
-        </View>
-      )}
-    </>
-  );
-  const box = { width, height: Math.round((width * 16) / 9), backgroundColor: t.surface2 };
-  if (!ready) {
-    return (
-      <View style={box} accessible accessibilityLabel={label}>
-        {tile}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      onPress={() => openMoment(moment.moment_id)}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint="Plays the Moment"
-      style={({ pressed }) => [box, { opacity: pressed ? 0.85 : 1 }]}>
-      {tile}
-    </Pressable>
-  );
+  return <MomentGrid moments={moments.data} width={width} onNew={() => router.push('/create/moment')} />;
 }
 
 /** Upcoming events you saved (bookmarked), soonest first. */
@@ -450,10 +387,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   addBio: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', minHeight: 32 },
   addBioText: { fontSize: fontSize.sm, fontWeight: '600' },
-  momentEmpty: { alignItems: 'center', justifyContent: 'center' },
-  momentNote: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
-  momentNoteText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
-  momentPlay: { position: 'absolute', top: 6, right: 6 },
   skeleton: { gap: space.sm },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.xs },
   skeletonSide: { flex: 1, gap: space.sm },

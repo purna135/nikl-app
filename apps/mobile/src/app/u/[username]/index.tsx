@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CityPassport, PassportSummary } from '@/components/passport';
-import { GRID_GAP, Interests, PersonPostGrid, ProfileAction, ProfileActions, ProfileHeader, ProfileTabs } from '@/components/people';
+import { GRID_GAP, Interests, MomentGrid, PersonPostGrid, ProfileAction, ProfileActions, ProfileHeader, ProfileTabs } from '@/components/people';
 import { ContentMenu, useContentMenu } from '@/components/safety';
-import { ICONS } from '@/components/icon';
+import { Icon, ICONS } from '@/components/icon';
 import { Button, EmptyState, IconAction, T, TopBar } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { useFocusData } from '@/lib/focus-data';
 import { usePersonProfile, type PersonData, type PersonProfile } from '@/lib/people';
+import { fetchPersonMoments } from '@/lib/profile';
 import { setBlock, useHidden } from '@/lib/safety';
 import { adjustCount, useSocial } from '@/lib/social';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
@@ -89,10 +92,11 @@ export default function PersonScreen() {
   );
 }
 
-type PersonTab = 'posts' | 'passport';
+type PersonTab = 'posts' | 'moments' | 'passport';
 
 const PERSON_TABS = [
   { key: 'posts', label: 'Posts', icon: 'grid-outline', iconOn: 'grid' },
+  { key: 'moments', label: 'Moments', icon: 'play-circle-outline', iconOn: 'play-circle' },
   { key: 'passport', label: 'City Passport', icon: 'ribbon-outline', iconOn: 'ribbon' },
 ] as const;
 
@@ -136,16 +140,7 @@ function PersonBody({
           profile={profile}
           posts={posts.length}
           followers={followers}
-          about={
-            <>
-              {profile.follows_me && !profile.is_me && (
-                <View style={[styles.followsYou, { backgroundColor: t.surface2 }]}>
-                  <Text style={[styles.followsYouText, { color: t.muted }]}>Follows you</Text>
-                </View>
-              )}
-              <Interests ids={profile.interests ?? []} />
-            </>
-          }>
+          about={<Interests ids={profile.interests ?? []} />}>
           {profile.is_me ? (
             <ProfileActions>
               <ProfileAction icon={ICONS.person} label="Go to your profile" onPress={() => router.navigate('/profile')} />
@@ -160,6 +155,12 @@ function PersonBody({
                 spoken={`Follow ${name}`}
                 onPress={() => social.setFollowUser(profile.user_id, !following)}
               />
+              {profile.follows_me && (
+                <View style={[styles.followsYou, { backgroundColor: t.surface2 }]} accessible accessibilityLabel={`${name} follows you`}>
+                  <Icon name="people-outline" size={15} color={t.muted} />
+                  <Text style={[styles.followsYouText, { color: t.muted }]}>Follows you</Text>
+                </View>
+              )}
             </ProfileActions>
           )}
           {failed && (
@@ -179,6 +180,8 @@ function PersonBody({
           <View style={styles.pad}>
             <CityPassport username={profile.username} own={profile.is_me} />
           </View>
+        ) : tab === 'moments' ? (
+          <PersonMoments username={profile.username} width={width} />
         ) : posts.length === 0 ? (
           <T variant="muted" style={styles.none}>
             {profile.is_me ? 'You haven’t posted yet.' : 'No posts yet.'}
@@ -189,6 +192,30 @@ function PersonBody({
       </View>
     </ScrollView>
   );
+}
+
+/** Someone's Moments (short videos), three to a row; tap one to play it. */
+function PersonMoments({ username, width }: { username: string; width: number }) {
+  const t = useNiklTheme();
+  const { session } = useAuth();
+  const load = useCallback(() => fetchPersonMoments(username), [username]);
+  const moments = useFocusData(`person-moments:${session?.user.id ?? 'guest'}:${username.toLowerCase()}`, load);
+  if (moments.loading) return <ActivityIndicator color={t.muted} style={styles.spinner} accessibilityLabel="Loading Moments" />;
+  if (!moments.data) {
+    return (
+      <View style={styles.pad}>
+        <EmptyState emoji="📡" title="Couldn’t load Moments" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: moments.refresh }} />
+      </View>
+    );
+  }
+  if (moments.data.length === 0) {
+    return (
+      <T variant="muted" style={styles.none}>
+        No Moments yet.
+      </T>
+    );
+  }
+  return <MomentGrid moments={moments.data} width={width} />;
 }
 
 /** You blocked this person: nothing of theirs shows until you unblock them. */
@@ -224,8 +251,9 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: space.xxl },
   headPad: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.lg },
   passport: { marginTop: space.md },
-  followsYou: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 4 },
-  followsYouText: { fontSize: fontSize.sm, fontWeight: '700' },
+  followsYou: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, borderRadius: radius.md },
+  followsYouText: { fontSize: fontSize.sm + 0.5, fontWeight: '700' },
+  spinner: { marginTop: space.xl },
   tabBody: { paddingTop: GRID_GAP },
   none: { textAlign: 'center', paddingVertical: space.xl, paddingHorizontal: space.lg },
   pad: { padding: space.lg },

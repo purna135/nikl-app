@@ -8,7 +8,9 @@ import { openFollowList } from '@/components/follow-list';
 import { Icon, ICONS, type IconName } from '@/components/icon';
 import { PersonAvatar } from '@/components/social';
 import { T } from '@/components/ui';
+import { openMoment } from '@/lib/activity';
 import { postPhotoPaths, type PersonPost, type PersonProfile } from '@/lib/people';
+import type { MyMoment } from '@/lib/profile';
 import { postPhotoUrl } from '@/lib/social';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
@@ -181,6 +183,75 @@ export function ProfileActions({ children }: { children: ReactNode }) {
   return <View style={styles.actions}>{children}</View>;
 }
 
+function momentNote(m: MyMoment): string | null {
+  if (m.moderation_status === 'rejected') return 'Removed';
+  if (m.moderation_status === 'flagged') return 'Hidden for now';
+  if (m.status === 'failed') return 'Didn’t upload';
+  if (m.status !== 'ready') return 'Preparing…';
+  return null;
+}
+
+function MomentTile({ moment, width }: { moment: MyMoment; width: number }) {
+  const t = useNiklTheme();
+  const note = momentNote(moment);
+  const ready = moment.status === 'ready' && moment.moderation_status !== 'rejected';
+  const label = [moment.caption?.trim() || 'Moment', note].filter(Boolean).join(', ');
+  const tile = (
+    <>
+      {moment.thumbnail_url ? (
+        <Image source={{ uri: moment.thumbnail_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={moment.moment_id} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.momentEmpty]}>
+          <Icon name={ICONS.video} size={26} color={t.muted} />
+        </View>
+      )}
+      {note ? (
+        <View style={styles.momentNote}>
+          <Text style={styles.momentNoteText}>{note}</Text>
+        </View>
+      ) : (
+        <View style={styles.momentPlay}>
+          <Icon name={ICONS.play} size={14} color="#FFFFFF" />
+        </View>
+      )}
+    </>
+  );
+  const box = { width, height: Math.round((width * 16) / 9), backgroundColor: t.surface2 };
+  if (!ready) {
+    return (
+      <View style={box} accessible accessibilityLabel={label}>
+        {tile}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => openMoment(moment.moment_id)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Plays the Moment"
+      style={({ pressed }) => [box, { opacity: pressed ? 0.85 : 1 }]}>
+      {tile}
+    </Pressable>
+  );
+}
+
+/**
+ * Moments (short videos), three to a row, tall like the videos. On your own profile `onNew` adds a
+ * "+" tile first, and ones still being prepared or removed say so.
+ */
+export function MomentGrid({ moments, width, onNew }: { moments: MyMoment[]; width: number; onNew?: () => void }) {
+  const size = Math.floor((width - GRID_GAP * 2) / 3);
+  return (
+    <View style={styles.grid}>
+      {onNew && <NewTile size={size} height={Math.round((size * 16) / 9)} label="New Moment" onPress={onNew} />}
+      {moments.map((m) => (
+        <MomentTile key={m.moment_id} moment={m} width={size} />
+      ))}
+    </View>
+  );
+}
+
 /** The first tile of your own grid: a quiet "+" to add another (a post, a Moment). */
 export function NewTile({ size, height, label, onPress }: { size: number; height?: number; label: string; onPress: () => void }) {
   const t = useNiklTheme();
@@ -322,6 +393,10 @@ const styles = StyleSheet.create({
   interests: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   interest: { borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 5 },
   interestText: { fontSize: fontSize.sm, fontWeight: '600' },
+  momentEmpty: { alignItems: 'center', justifyContent: 'center' },
+  momentNote: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
+  momentNoteText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
+  momentPlay: { position: 'absolute', top: 6, right: 6 },
   newTile: { alignItems: 'center', justifyContent: 'center', gap: space.xs },
   newIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   newText: { fontSize: fontSize.sm, fontWeight: '600' },

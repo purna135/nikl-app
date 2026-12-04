@@ -2,7 +2,7 @@
 -- the club directory (P50).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(33);
 
 insert into auth.users (id, phone, aud, role) values
   ('f9000000-0000-0000-0000-000000000001', '919000000121', 'authenticated', 'authenticated'),  -- organizer
@@ -117,6 +117,10 @@ select ok(exists (select 1 from public.moments_feed(50, null) where kind = 'phot
   'and so do photo posts');
 select is((select event_title from public.moments_feed(50, null) where item_id = (select id from club_moment)), 'Moment Gig',
   'with the event to book');
+select is((select count(*)::int from public.moments_feed(1, null, (select id from meena_moment))), 1,
+  'one Moment opens by its id, however old');
+select is((select caption from public.person_moments('meena11')), 'See you there', 'a person''s Moments show on their profile');
+select is((select count(*)::int from public.person_moments('asha11')), 0, 'and only theirs');
 select lives_ok($$ select public.set_moment_like((select id from club_moment), true) $$, 'people like Moments');
 select lives_ok($$ select public.add_comment(null, (select id from club_moment), 'Can''t wait!') $$, 'and comment on them');
 select results_eq($$ select like_count, liked, comment_count from public.moments_feed(50, null) where item_id = (select id from club_moment) $$,

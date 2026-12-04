@@ -1317,7 +1317,7 @@ isOneToOne: false
 { Args: { "m": Omit<Database["public"]['Tables']["moments"]['Row'], Database["public"]['Tables']["moments"]['ComputedFields']> }; Returns: boolean
                            },
 "moments_feed":
-{ Args: { "p_before"?: string,"p_limit"?: number }; Returns: {
+{ Args: { "p_before"?: string,"p_item_id"?: string,"p_limit"?: number }; Returns: {
               "area": string,"author_avatar_url": string,"author_handle": string,"author_id": string,"author_name": string,"author_type": string,"author_verified": boolean,"caption": string,"comment_count": number,"created_at": string,"duration_seconds": number,"event_id": string,"event_slug": string,"event_title": string,"following": boolean,"is_free": boolean,"item_id": string,"kind": string,"like_count": number,"liked": boolean,"media_paths": (string)[],"min_price_paise": number,"mine": boolean,"playback_url": string,"poster_url": string,"starts_at": string,"thumbnail_url": string
             }[]
                            },
@@ -1390,6 +1390,11 @@ isOneToOne: false
 "pending_profiles":
 { Args: Record<PropertyKey, never>; Returns: {
               "avatar_url": string,"bio": string,"name": string,"new_avatar": string,"new_bio": string,"since": string,"user_id": string,"username": string
+            }[]
+                           },
+"person_moments":
+{ Args: { "p_username": string }; Returns: {
+              "author_id": string,"author_type": string,"caption": string,"created_at": string,"moderation_status": string,"moment_id": string,"playback_url": string,"status": string,"thumbnail_url": string
             }[]
                            },
 "price_selection":

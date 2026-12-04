@@ -62,6 +62,15 @@ async function fetchPage(before: string | null): Promise<Page> {
   };
 }
 
+/** One Moment (video or photo post) by its id, however old; null when it isn't available. Throws on failure. */
+export async function fetchMomentItem(id: string): Promise<MomentItem | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('moments_feed', { p_limit: 1, p_item_id: id });
+  if (error) throw error;
+  const row = ((data ?? []) as MomentItem[])[0];
+  return row && (row.kind === 'photo' || Boolean(row.playback_url)) ? row : null;
+}
+
 const rowKey = (r: MomentItem) => `${r.kind}:${r.item_id}`;
 
 /**
