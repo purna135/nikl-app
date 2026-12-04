@@ -2,17 +2,18 @@ import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatCount } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
 import { openFollowList } from '@/components/follow-list';
-import { Icon, type IconName } from '@/components/icon';
+import { Icon, ICONS, type IconName } from '@/components/icon';
 import { PersonAvatar } from '@/components/social';
 import { T } from '@/components/ui';
 import { postPhotoPaths, type PersonPost, type PersonProfile } from '@/lib/people';
 import { postPhotoUrl } from '@/lib/social';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
-const GRID_GAP = 2;
-const count = (n: number) => n.toLocaleString('en-IN');
+/** The gap between grid tiles (posts and Moments). */
+export const GRID_GAP = 2;
 
 function openPost(id: string) {
   router.push({ pathname: '/post/[id]', params: { id } });
@@ -57,15 +58,16 @@ export function ProfileHeader({ profile, posts, followers, children }: { profile
       <View style={styles.profRow}>
         <PersonAvatar name={name} avatarUrl={profile.avatar_url} seed={profile.user_id} size={82} />
         <View style={styles.stats}>
-          <Stat value={count(posts)} label={posts === 1 ? 'post' : 'posts'} />
+          <Stat value={formatCount(posts)} label={posts === 1 ? 'post' : 'posts'} spoken={`${posts} ${posts === 1 ? 'post' : 'posts'}`} />
           <Stat
-            value={count(followers)}
+            value={formatCount(followers)}
             label={followers === 1 ? 'follower' : 'followers'}
+            spoken={`${followers} ${followers === 1 ? 'follower' : 'followers'}`}
             hint="Opens the list of followers"
             onPress={() => openFollowList('user', profile.username, 'followers')}
           />
           <Stat
-            value={count(profile.following)}
+            value={formatCount(profile.following)}
             label="following"
             spoken={`Following ${profile.following}`}
             hint="Opens the list of people and clubs followed"
@@ -95,11 +97,28 @@ function statusBadge(post: PersonPost): { text: string; tone: 'warn' | 'bad' } |
   return null;
 }
 
+/** The first tile of your own grid: a quiet "+" to add another (a post, a Moment). */
+export function NewTile({ size, height, label, onPress }: { size: number; height?: number; label: string; onPress: () => void }) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.newTile, { width: size, height: height ?? size, backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[styles.newIcon, { borderColor: t.line }]}>
+        <Icon name={ICONS.add} size={26} color={t.ink} />
+      </View>
+      <Text style={[styles.newText, { color: t.muted }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /**
  * A person's posts, three to a row. On your own profile (`own`), reported posts say "Hidden for
- * now" and removed ones say "Removed" with Nikl's reason underneath.
+ * now" and removed ones say "Removed" with Nikl's reason underneath, and `onNew` adds a "+" tile first.
  */
-export function PersonPostGrid({ posts, width, own = false }: { posts: PersonPost[]; width: number; own?: boolean }) {
+export function PersonPostGrid({ posts, width, own = false, onNew }: { posts: PersonPost[]; width: number; own?: boolean; onNew?: () => void }) {
   const t = useNiklTheme();
   const size = Math.floor((width - GRID_GAP * 2) / 3);
   const removed = own ? posts.filter((p) => p.moderation_status === 'rejected') : [];
@@ -107,6 +126,7 @@ export function PersonPostGrid({ posts, width, own = false }: { posts: PersonPos
   return (
     <View style={{ gap: space.sm }}>
       <View style={styles.grid}>
+        {onNew && <NewTile size={size} label="New post" onPress={onNew} />}
         {posts.map((post) => {
           const paths = postPhotoPaths(post);
           // A removed post's photos were deleted by Nikl, so don't try to show them.
@@ -210,4 +230,7 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
   removed: { fontSize: fontSize.sm, lineHeight: 18 },
+  newTile: { alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  newIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  newText: { fontSize: fontSize.sm, fontWeight: '600' },
 });

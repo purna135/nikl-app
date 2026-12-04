@@ -61,6 +61,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 19. **Moments and dialogs**: on **Moments**, flick up hard (it moves one Moment at a time), double tap to like, tap a video for sound, hold it to pause. Tap ⋯ on a comment: the menu is now a Nikl sheet, not a white box.
 20. **Tickets** (log in as test.user): switch **Upcoming · Past**, tap **Show QR** on Rooftop Indie Night and swipe between its tickets, try **Directions** and **Invite friends**; Past shows the checked-in event.
 21. **Sharing**: tap share on any event (Home, the event page, Tickets): try **Share as image** to a WhatsApp chat or status, **WhatsApp** and **Copy details**. Links will appear in the message once the website is live on Nikl's domain (2.5).
+22. **Your profile** (You tab, as test.user): see your interests, Your next plan (tap it), and the + tiles in Posts and Moments.
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).
 

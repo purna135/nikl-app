@@ -3,17 +3,18 @@ import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EventCard } from '@/components/event-card';
+import { EventCard, PosterTile } from '@/components/event-card';
 import { Icon, ICONS } from '@/components/icon';
 import { CityPassport } from '@/components/passport';
 import { AccountSheet, AccountTitle } from '@/components/organize/account-switcher';
 import { ClubHome } from '@/components/organize/club-home';
-import { PersonPostGrid, ProfileHeader, ProfileTabs } from '@/components/people';
+import { GRID_GAP, NewTile, PersonPostGrid, ProfileHeader, ProfileTabs } from '@/components/people';
 import { Button, EmptyState, IconAction, Skeleton, T } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
 import { openMoment } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
-import { useExploreEvents } from '@/lib/explore';
+import { fetchWallet, useNow } from '@/lib/booking';
+import { placeLabel, useExploreEvents } from '@/lib/explore';
 import { useFocusData } from '@/lib/focus-data';
 import { checkPendingMoments } from '@/lib/moments';
 import { usePersonProfile } from '@/lib/people';
@@ -21,6 +22,7 @@ import { fetchMyMoments, isProfileComplete, useMyProfile, type MyMoment, type My
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
+import { bookingSection, categoryById, formatEventTime, relativeDay } from '@nikl/utils';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const openSettings = () => router.push('/settings' as Href);
@@ -154,7 +156,17 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
 
   let top;
   if (me) {
-    top = <ProfileHeader profile={me} posts={posts.length} followers={me.followers} />;
+    top = (
+      <ProfileHeader profile={me} posts={posts.length} followers={me.followers}>
+        {!me.bio && (
+          <Pressable onPress={() => router.push('/settings/profile')} accessibilityRole="button" hitSlop={8} style={styles.addBio}>
+            <Icon name={ICONS.edit} size={15} color={t.muted} />
+            <Text style={[styles.addBioText, { color: t.muted }]}>Add a bio</Text>
+          </Pressable>
+        )}
+        <Interests ids={profile.interests} />
+      </ProfileHeader>
+    );
   } else if (mine.loading) {
     top = <HeaderSkeleton />;
   } else {
@@ -191,7 +203,7 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
         </View>
       );
     } else {
-      content = <PersonPostGrid posts={posts} width={width} own />;
+      content = <PersonPostGrid posts={posts} width={width} own onNew={() => router.push('/create/post')} />;
     }
   } else if (tab === 'moments') {
     content = <MyMoments width={width} />;
@@ -218,6 +230,7 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
         <View style={styles.head}>
           {top}
           <Button label="Edit profile" kind="secondary" onPress={() => router.push('/settings/profile')} />
+          <NextPlan />
         </View>
         <ProfileTabs tabs={[...TABS]} value={tab} onChange={setTab} />
         <View style={styles.tabBody}>{content}</View>
@@ -226,15 +239,13 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
   );
 }
 
-const MOMENT_GAP = 2;
-
 /** Your Moments (short videos), three to a row. Ones still being prepared say so. */
 function MyMoments({ width }: { width: number }) {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const load = useCallback(() => fetchMyMoments(), []);
   const moments = useFocusData(supabase && userId ? `moments:mine:${userId}` : null, load);
-  const size = Math.floor((width - MOMENT_GAP * 2) / 3);
+  const size = Math.floor((width - GRID_GAP * 2) / 3);
   // Videos still being prepared: ask the video service now and then (at most once a minute each),
   // so one that finished after the composer stopped checking still goes live.
   const pending = (moments.data ?? [])
@@ -269,12 +280,18 @@ function MyMoments({ width }: { width: number }) {
   if (moments.data.length === 0) {
     return (
       <View style={styles.pad}>
-        <EmptyState emoji="🎬" title="No Moments yet" body="Short videos you share from your plans show up here." />
+        <EmptyState
+          emoji="🎬"
+          title="No Moments yet"
+          body="Short videos you share from your plans show up here."
+          action={{ label: 'Post a Moment', onPress: () => router.push('/create/moment') }}
+        />
       </View>
     );
   }
   return (
     <View style={styles.grid}>
+      <NewTile size={size} height={Math.round((size * 16) / 9)} label="New Moment" onPress={() => router.push('/create/moment')} />
       {moments.data.map((m) => (
         <MomentTile key={m.moment_id} moment={m} width={size} />
       ))}
@@ -331,6 +348,63 @@ function MomentTile({ moment, width }: { moment: MyMoment; width: number }) {
       accessibilityHint="Plays the Moment"
       style={({ pressed }) => [box, { opacity: pressed ? 0.85 : 1 }]}>
       {tile}
+    </Pressable>
+  );
+}
+
+/** What you're into (from profile set-up): small chips; each opens Explore on that category. */
+function Interests({ ids }: { ids: string[] }) {
+  const t = useNiklTheme();
+  const shown = ids.map((id) => categoryById(id)).filter((c): c is NonNullable<ReturnType<typeof categoryById>> => c !== undefined);
+  if (shown.length === 0) return null;
+  return (
+    <View style={styles.interests} accessibilityLabel={`Into ${shown.map((c) => c.name).join(', ')}`}>
+      {shown.map((c) => (
+        <Pressable
+          key={c.id}
+          onPress={() => router.navigate({ pathname: '/explore', params: { category: c.id } })}
+          accessibilityRole="button"
+          accessibilityLabel={`${c.name}. Opens Explore`}
+          style={({ pressed }) => [styles.interest, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
+          <Text style={[styles.interestText, { color: t.ink }]}>{`${c.emoji} ${c.short}`}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Your soonest upcoming ticket ("Your next plan · Tomorrow"); tap for Tickets. Nothing when there's none. */
+function NextPlan() {
+  const t = useNiklTheme();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const load = useCallback(() => (userId ? fetchWallet(userId) : Promise.resolve({ bookings: [], savedAt: null })), [userId]);
+  const wallet = useFocusData(userId ? `bookings:${userId}:next` : null, load);
+  const now = useNow(false);
+  const next = (wallet.data?.bookings ?? [])
+    .filter((b) => b.occurrence_status !== 'cancelled' && bookingSection({ ...b, ticket_count: b.tickets.length }, now) === 'upcoming')
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0];
+  if (!next) return null;
+  const when = relativeDay(next.starts_at, now);
+  const place = placeLabel(next.venue_name, next.area);
+  return (
+    <Pressable
+      onPress={() => router.navigate('/tickets')}
+      accessibilityRole="button"
+      accessibilityLabel={`Your next plan, ${when}: ${next.event_title}, ${formatEventTime(next.starts_at)}${place ? `, ${place}` : ''}`}
+      accessibilityHint="Opens your tickets"
+      style={({ pressed }) => [styles.next, { borderColor: t.hair, backgroundColor: t.surface, opacity: pressed ? 0.85 : 1 }]}>
+      <PosterTile posterUrl={next.poster_url} category={next.category} emojiSize={22} recyclingKey={`next-${next.booking_id}`} style={styles.nextPoster} />
+      <View style={styles.nextText}>
+        <Text style={[styles.nextLabel, { color: t.accent }]}>{`Your next plan · ${when}`}</Text>
+        <Text style={[styles.nextTitle, { color: t.ink }]} numberOfLines={1}>
+          {next.event_title}
+        </Text>
+        <Text style={[styles.nextMeta, { color: t.muted }]} numberOfLines={1}>
+          {[formatEventTime(next.starts_at), place].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+      <Icon name={ICONS.ticket} size={22} color={t.ink} />
     </Pressable>
   );
 }
@@ -395,7 +469,7 @@ function HeaderSkeleton() {
 
 /** Grey tiles where the grid will be. */
 function GridSkeleton({ width, tall = false }: { width: number; tall?: boolean }) {
-  const size = Math.floor((width - MOMENT_GAP * 2) / 3);
+  const size = Math.floor((width - GRID_GAP * 2) / 3);
   const height = tall ? Math.round((size * 16) / 9) : size;
   return (
     <View style={styles.grid} accessibilityLabel="Loading" accessible>
@@ -416,10 +490,21 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.lg, gap: space.md },
   basics: { gap: 2 },
   name: { fontWeight: '700' },
-  tabBody: { paddingTop: MOMENT_GAP },
+  tabBody: { paddingTop: GRID_GAP },
   pad: { padding: space.lg },
   saved: { gap: space.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: MOMENT_GAP },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  addBio: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', minHeight: 32 },
+  addBioText: { fontSize: fontSize.sm, fontWeight: '600' },
+  interests: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  interest: { borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 5 },
+  interestText: { fontSize: fontSize.sm, fontWeight: '600' },
+  next: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.sm },
+  nextPoster: { width: 52, height: 52, borderRadius: radius.md },
+  nextText: { flex: 1, minWidth: 0, gap: 2 },
+  nextLabel: { fontSize: fontSize.xs + 1, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase' },
+  nextTitle: { fontSize: fontSize.md, fontWeight: '700' },
+  nextMeta: { fontSize: fontSize.sm },
   momentEmpty: { alignItems: 'center', justifyContent: 'center' },
   momentNote: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   momentNoteText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },

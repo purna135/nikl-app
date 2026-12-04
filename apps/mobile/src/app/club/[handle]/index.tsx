@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatCount } from '@nikl/utils';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -16,7 +17,6 @@ import { fontSize, space, useNiklTheme } from '@/theme';
 
 const GRID_GAP = 2;
 
-const count = (n: number) => n.toLocaleString('en-IN');
 
 /** A club's profile: who they are, follow, their posts and upcoming events. */
 export default function ClubScreen() {
@@ -115,9 +115,9 @@ function ClubBody({
         <View style={styles.profRow}>
           <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={82} />
           <View style={styles.stats}>
-            <Stat value={explore.loading ? '–' : count(events.length)} label="upcoming" spoken={`${events.length} upcoming ${events.length === 1 ? 'event' : 'events'}`} />
+            <Stat value={explore.loading ? '–' : formatCount(events.length)} label="upcoming" spoken={`${events.length} upcoming ${events.length === 1 ? 'event' : 'events'}`} />
             <Stat
-              value={count(followers)}
+              value={formatCount(followers)}
               label={followers === 1 ? 'follower' : 'followers'}
               hint="Opens the list of followers"
               onPress={() => openFollowList('club', club.handle, 'followers')}

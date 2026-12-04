@@ -189,7 +189,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 
 - **What you see:** Their photo (or initials on a soft colour), how many posts, followers and following, their name, @username and area, and bio. **Follow** (or Following), plus "Follows you" when they follow you. Their posts in a grid, three across (a small mark shows posts with several photos). Tap a post to open it on its own, with its photos, likes, caption, tagged event and "Friends only" when it is.
 - **Friends:** two people who follow each other. Friends see each other's friends-only posts.
-- **Your own profile** is the You tab (D10): photo, counts, name, bio and **Edit profile**, then tabs for **Posts**, **Moments**, **City Passport** and **Saved** events. Everything else (notifications, privacy, your clubs, door check-in, your data, about, log out) is behind the **gear** at the top right. Tap your name at the top to switch to one of your clubs.
+- **Your own profile** is the You tab (D10, D19): photo, counts (short, like "1.2k"), name, bio (or **Add a bio**), **your interests** as chips (each opens Explore on that category), **Edit profile**, and **Your next plan** (your soonest ticket, "Tomorrow", tap for Tickets). Then tabs for **Posts**, **Moments**, **City Passport** and **Saved** events. Everything else (notifications, privacy, your clubs, door check-in, your data, about, log out) is behind the **gear** at the top right. Tap your name at the top to switch to one of your clubs. Your Posts and Moments grids start with a **+** tile to add another.
 - **Where:** App. Tap a person's name on a post or story.
 - **Who:** Anyone can look. Following needs a login.
 - **Today:** Built, not yet tested on a phone.

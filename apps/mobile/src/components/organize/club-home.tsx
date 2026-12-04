@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatEventWhen } from '@nikl/utils';
+import { formatCount, formatEventWhen } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
 import { Icon, ICONS, type IconName } from '@/components/icon';
 import { Notice, openOrganize, organizeStyles, Pill } from '@/components/organize/frame';
@@ -16,7 +16,6 @@ import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 /** How many past events show before "Show all". */
 const PAST_SHOWN = 5;
 
-const count = (n: number) => n.toLocaleString('en-IN');
 
 /**
  * The You tab while you're acting as one of your clubs (DECISIONS.md P47): the club's header,
@@ -97,13 +96,13 @@ export function ClubHome({ club, header, onRefreshClubs }: { club: MyClub; heade
             <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={82} />
             <View style={styles.stats}>
               <Stat
-                value={followers != null ? count(followers) : '–'}
+                value={followers != null ? formatCount(followers) : '–'}
                 label={followers === 1 ? 'follower' : 'followers'}
                 hint="Opens the list of followers"
                 onPress={() => router.push({ pathname: '/club/[handle]/followers', params: { handle: club.handle } })}
               />
-              <Stat value={groups ? count(groups.upcoming.length) : '–'} label="upcoming" />
-              <Stat value={groups ? count(groups.drafts.length) : '–'} label={groups?.drafts.length === 1 ? 'draft' : 'drafts'} />
+              <Stat value={groups ? formatCount(groups.upcoming.length) : '–'} label="upcoming" />
+              <Stat value={groups ? formatCount(groups.drafts.length) : '–'} label={groups?.drafts.length === 1 ? 'draft' : 'drafts'} />
             </View>
           </View>
           <View style={styles.headText}>
