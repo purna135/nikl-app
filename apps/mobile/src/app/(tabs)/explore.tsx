@@ -27,6 +27,7 @@ import { Sheet, SheetRow, SheetTitle } from '@/components/sheet';
 import { EmptyState, T } from '@/components/ui';
 import { searchLengthBucket, track } from '@/lib/analytics';
 import { matchesQuery, placeLabel, priceLabel, useExploreEvents, type ExploreEvent } from '@/lib/explore';
+import { useKeyboardVisible } from '@/lib/keyboard';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const parseCategory = (raw?: string): CategoryId | null => (raw && categoryById(raw) ? (raw as CategoryId) : null);
@@ -160,6 +161,8 @@ function ExploreEvents(params: { category?: string; when?: string }) {
   const [when, setWhen] = useState(() => parseWhen(params.when));
   const [whenOpen, setWhenOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // While typing a search the cards step aside, instead of riding up with the keyboard (founder).
+  const typing = useKeyboardVisible();
 
   // Follow new links from Home even when this tab is already open.
   const [seen, setSeen] = useState({ category: params.category, when: params.when });
@@ -301,11 +304,14 @@ function ExploreEvents(params: { category?: string; when?: string }) {
         {pinned.length > 0 ? (
           <FlatList
             ref={cards}
+            // Kept (so it remembers where you were) but out of sight while the keyboard is up.
+            pointerEvents={typing ? 'none' : 'auto'}
+            importantForAccessibility={typing ? 'no-hide-descendants' : 'auto'}
             horizontal
             data={pinned}
             keyExtractor={(e) => e.event_id}
             renderItem={({ item }) => <MapCard event={item} width={cardWidth} selected={item.event_id === selectedId} />}
-            style={styles.mapCards}
+            style={[styles.mapCards, typing && styles.outOfSight]}
             contentContainerStyle={styles.mapCardsContent}
             ItemSeparatorComponent={CardGap}
             showsHorizontalScrollIndicator={false}
@@ -319,6 +325,7 @@ function ExploreEvents(params: { category?: string; when?: string }) {
             windowSize={5}
           />
         ) : (
+          !typing &&
           filtered.length === 0 &&
           rows.length > 0 && (
             <View style={[styles.mapEmpty, { backgroundColor: t.surface, borderColor: t.line }]}>
@@ -458,6 +465,7 @@ const styles = StyleSheet.create({
   mapRefresh: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   mapCards: { position: 'absolute', left: 0, right: 0, bottom: space.lg, flexGrow: 0 },
   mapCardsContent: { paddingHorizontal: space.lg },
+  outOfSight: { opacity: 0 },
   mapCard: {
     flexDirection: 'row',
     gap: space.md,
