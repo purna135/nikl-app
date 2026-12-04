@@ -557,6 +557,12 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **What it does** (D11): the bottom tabs show only their icons (Home, Explore, Moments, Tickets, You); screen readers still read their names.
 - **Today:** Built, not yet tested on a phone.
 
+### 61. Find people
+
+- **What it does** (P53): Explore → **People**. Search by **name or @username** (never by phone number). With nothing typed, **People you may know**: people who follow you (**Follow back**), friends of friends ("Followed by Riya + 2"), people at the same events ("Went to Rooftop Indie Night", only people who share that they're going) and people with your interests in your area ("Also into Music"). Each has **Follow**. At the end, **Invite friends to Nikl**. Logged-in people only.
+- **Privacy:** Settings → Privacy → **Let people find me** (on by default). Off keeps you out of search and suggestions; people can still reach your profile from your posts and lists. Blocked people never show up either way.
+- **Today:** Built, not yet tested on a phone; the rules are covered by the automatic tests.
+
 ### 60. Nikl's own dialogs
 
 - **What it does** (D15): every question and message in the app ("Delete this comment?", "Cancel this booking?", the ⋯ menu on a comment…) is a Nikl card in the app's colours, in light and dark mode, instead of the phone's plain white box. One or two buttons: a card in the middle, the main button on the right (red when it deletes). Three or more: a sheet from the bottom with Cancel at the end. Tapping outside or Back counts as Cancel.

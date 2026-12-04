@@ -701,14 +701,14 @@ isOneToOne: false
                   ]
                 },"profiles_private": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"profile_pending": Json | null,"profile_pending_at": string | null,"share_going": boolean,"updated_at": string
+                    "created_at": string,"deleted_at": string | null,"discoverable": boolean,"dob_year": number | null,"id": string,"notification_prefs": NonNullable<Json>,"phone": string | null,"profile_pending": Json | null,"profile_pending_at": string | null,"share_going": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"deleted_at"?: string | null,"discoverable"?: boolean,"dob_year"?: number | null,"id": string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"deleted_at"?: string | null,"discoverable"?: boolean,"dob_year"?: number | null,"id"?: string,"notification_prefs"?: NonNullable<Json>,"phone"?: string | null,"profile_pending"?: Json | null,"profile_pending_at"?: string | null,"share_going"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1351,7 +1351,7 @@ isOneToOne: false
                            },
 "my_notification_settings":
 { Args: Record<PropertyKey, never>; Returns: {
-              "prefs": Json,"share_going": boolean
+              "discoverable": boolean,"prefs": Json,"share_going": boolean
             }[]
                            },
 "my_waitlist":
@@ -1473,6 +1473,11 @@ isOneToOne: false
 "rupees":
 { Args: { "p": number }; Returns: string
                            },
+"search_people":
+{ Args: { "p_limit"?: number,"p_query": string }; Returns: {
+              "area": string,"avatar_url": string,"follows_me": boolean,"i_follow": boolean,"mutuals": number,"name": string,"user_id": string,"username": string
+            }[]
+                           },
 "send_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -1501,7 +1506,7 @@ isOneToOne: false
 { Args: { "p_moment_id": string,"p_on": boolean }; Returns: undefined
                            },
 "set_notification_settings":
-{ Args: { "p_prefs": Json,"p_share_going"?: boolean }; Returns: undefined
+{ Args: { "p_discoverable"?: boolean,"p_prefs": Json,"p_share_going"?: boolean }; Returns: undefined
                            },
 "set_profile_photo":
 { Args: { "p_path": string }; Returns: string
@@ -1525,6 +1530,11 @@ isOneToOne: false
 "suggested_clubs":
 { Args: { "p_limit"?: number }; Returns: {
               "area": string,"category": string,"club_id": string,"followers": number,"handle": string,"kind": string,"logo_url": string,"name": string,"verified": boolean
+            }[]
+                           },
+"suggested_people":
+{ Args: { "p_limit"?: number }; Returns: {
+              "area": string,"avatar_url": string,"follows_me": boolean,"name": string,"reason": string,"user_id": string,"username": string
             }[]
                            },
 "ticket_code":

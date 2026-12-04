@@ -36,6 +36,19 @@ export default function PrivacySettingsScreen() {
           />
         </ListGroup>
       );
+      plans = (
+        <>
+          <ListGroup title="Finding you" note="People can search for you by name or @username in Explore, and see you in “People you may know”. Never by your phone number.">
+            <SwitchRow
+              icon="search-outline"
+              title="Let people find me"
+              on={settings.value('discoverable')}
+              onChange={(on) => settings.flip('discoverable', on)}
+            />
+          </ListGroup>
+          {plans}
+        </>
+      );
     }
   }
 

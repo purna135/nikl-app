@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { router, type Href } from 'expo-router';
-import {  } from 'react-native';
 import { formatEventWhen, formatIndianPhone } from '@nikl/utils';
 import { ICONS } from '@/components/icon';
 import { clubStatusShort } from '@/components/organize/account-switcher';

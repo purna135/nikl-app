@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CATEGORIES, TIME_FILTERS, categoryById, formatEventDay, formatEventTime, inTimeWindow, stackBySpot, type CategoryId, type TimeFilter } from '@nikl/utils';
 import { FilterChip } from '@/components/chip';
 import { ClubDirectory } from '@/components/clubs/club-directory';
+import { PeopleDirectory } from '@/components/people-directory';
 import { SearchBox } from '@/components/clubs/search-box';
 import { EventCard, PosterTile } from '@/components/event-card';
 import { EventsMap, mapTokenAvailable, type MapPoint } from '@/components/events-map';
@@ -32,26 +33,27 @@ import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const parseCategory = (raw?: string): CategoryId | null => (raw && categoryById(raw) ? (raw as CategoryId) : null);
 const parseWhen = (raw?: string): TimeFilter => TIME_FILTERS.find((f) => f.id === raw)?.id ?? 'any';
-type Section = 'events' | 'clubs';
-const parseSection = (raw?: string): Section => (raw === 'clubs' ? 'clubs' : 'events');
+type Section = 'events' | 'clubs' | 'people';
+const parseSection = (raw?: string): Section => (raw === 'clubs' || raw === 'people' ? raw : 'events');
 
 /** A search counts once the person stops typing for this long. */
 const SEARCH_SETTLE_MS = 1500;
 
 /**
- * Explore (founder, 4 Dec 2026; D14) has two parts, picked with the tabs at the top:
+ * Explore (founder, 4 Dec 2026; D14) has three parts, picked with the tabs at the top:
  * - Events: everything on in the next 60 days, on a map (with a swipeable row of cards that follows
  *   the pins) or in a list grouped by day; search, a When menu, Free and categories.
  * - Clubs: every approved club, to browse and follow.
+ * - People: search people by name or @username, and people you may know (P53).
  * Links can open either one and preselect filters: /explore?category=music, /explore?when=weekend,
- * /explore?tab=clubs.
+ * /explore?tab=clubs, /explore?tab=people.
  */
 export default function ExploreScreen() {
   const t = useNiklTheme();
   const params = useLocalSearchParams<{ tab?: string; category?: string; when?: string }>();
   const [section, setSection] = useState<Section>(() => parseSection(params.tab));
-  // Clubs loads the first time it's opened, then stays, so switching back and forth keeps its place.
-  const [clubsOpened, setClubsOpened] = useState(section === 'clubs');
+  // Clubs and People load the first time they're opened, then stay, so switching back and forth keeps their place.
+  const [opened, setOpened] = useState({ clubs: section === 'clubs', people: section === 'people' });
 
   // Follow new links even when this tab is already open.
   // A link with event filters (from Home) opens Events.
@@ -59,9 +61,10 @@ export default function ExploreScreen() {
   if (seenLink.tab !== params.tab || seenLink.category !== params.category || seenLink.when !== params.when) {
     const eventFilters = (params.category && params.category !== seenLink.category) || (params.when && params.when !== seenLink.when);
     setSeenLink({ tab: params.tab, category: params.category, when: params.when });
-    if (params.tab === 'clubs' && params.tab !== seenLink.tab) {
-      setSection('clubs');
-      setClubsOpened(true);
+    if ((params.tab === 'clubs' || params.tab === 'people') && params.tab !== seenLink.tab) {
+      const tab = params.tab;
+      setSection(tab);
+      setOpened((o) => ({ ...o, [tab]: true }));
     } else if (eventFilters) {
       setSection('events');
     }
@@ -69,8 +72,8 @@ export default function ExploreScreen() {
 
   const pickSection = (next: Section) => {
     setSection(next);
-    if (next === 'clubs') setClubsOpened(true);
-    router.setParams({ tab: next === 'clubs' ? 'clubs' : undefined });
+    if (next !== 'events') setOpened((o) => ({ ...o, [next]: true }));
+    router.setParams({ tab: next === 'events' ? undefined : next });
   };
 
   return (
@@ -81,6 +84,7 @@ export default function ExploreScreen() {
           [
             ['events', 'Events'],
             ['clubs', 'Clubs'],
+            ['people', 'People'],
           ] as const
         ).map(([id, label]) => {
           const on = section === id;
@@ -96,9 +100,14 @@ export default function ExploreScreen() {
       <View style={[styles.flex, section !== 'events' && styles.hidden]}>
         <ExploreEvents category={params.category} when={params.when} />
       </View>
-      {clubsOpened && (
+      {opened.clubs && (
         <View style={[styles.flex, section !== 'clubs' && styles.hidden]}>
           <ClubDirectory />
+        </View>
+      )}
+      {opened.people && (
+        <View style={[styles.flex, section !== 'people' && styles.hidden]}>
+          <PeopleDirectory />
         </View>
       )}
     </SafeAreaView>
