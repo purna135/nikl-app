@@ -1557,7 +1557,7 @@ isOneToOne: false
                            },
 "user_profile":
 { Args: { "p_username": string }; Returns: {
-              "area": string,"avatar_url": string,"bio": string,"blocked_by_me": boolean,"followers": number,"following": number,"follows_me": boolean,"i_follow": boolean,"is_me": boolean,"name": string,"user_id": string,"username": string
+              "area": string,"avatar_url": string,"bio": string,"blocked_by_me": boolean,"followers": number,"following": number,"follows_me": boolean,"i_follow": boolean,"interests": (string)[],"is_me": boolean,"name": string,"user_id": string,"username": string
             }[]
                            },
 "valid_media_path":

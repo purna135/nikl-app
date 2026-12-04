@@ -4,11 +4,11 @@ import { router, type Href } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EventCard } from '@/components/event-card';
-import { Icon, ICONS, type IconName } from '@/components/icon';
+import { Icon, ICONS } from '@/components/icon';
 import { CityPassport, PassportSummary } from '@/components/passport';
 import { AccountSheet, AccountTitle } from '@/components/organize/account-switcher';
 import { ClubHome } from '@/components/organize/club-home';
-import { GRID_GAP, NewTile, PersonPostGrid, ProfileHeader, ProfileTabs } from '@/components/people';
+import { GRID_GAP, Interests, NewTile, PersonPostGrid, ProfileAction, ProfileActions, ProfileHeader, ProfileTabs } from '@/components/people';
 import { Button, EmptyState, IconAction, Skeleton, T } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
 import { openMoment } from '@/lib/activity';
@@ -21,7 +21,6 @@ import { fetchMyMoments, isProfileComplete, useMyProfile, type MyMoment, type My
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
-import { categoryById } from '@nikl/utils';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const openSettings = () => router.push('/settings' as Href);
@@ -171,10 +170,10 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
             <Interests ids={profile.interests} />
           </>
         }>
-        <View style={styles.headActions}>
-          <SmallAction icon={ICONS.edit} label="Edit profile" onPress={() => router.push('/settings/profile')} />
-          <SmallAction icon={ICONS.ticket} label="Your tickets" onPress={() => router.navigate('/tickets')} />
-        </View>
+        <ProfileActions>
+          <ProfileAction icon={ICONS.edit} label="Edit profile" onPress={() => router.push('/settings/profile')} />
+          <ProfileAction icon={ICONS.ticket} label="Your tickets" onPress={() => router.navigate('/tickets')} />
+        </ProfileActions>
       </ProfileHeader>
     );
   } else if (mine.loading) {
@@ -361,42 +360,6 @@ function MomentTile({ moment, width }: { moment: MyMoment; width: number }) {
   );
 }
 
-/** What you're into (from profile set-up): small chips; each opens Explore on that category. */
-function Interests({ ids }: { ids: string[] }) {
-  const t = useNiklTheme();
-  const shown = ids.map((id) => categoryById(id)).filter((c): c is NonNullable<ReturnType<typeof categoryById>> => c !== undefined);
-  if (shown.length === 0) return null;
-  return (
-    <View style={styles.interests} accessibilityLabel={`Into ${shown.map((c) => c.name).join(', ')}`}>
-      {shown.map((c) => (
-        <Pressable
-          key={c.id}
-          onPress={() => router.navigate({ pathname: '/explore', params: { category: c.id } })}
-          accessibilityRole="button"
-          accessibilityLabel={`${c.name}. Opens Explore`}
-          style={({ pressed }) => [styles.interest, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
-          <Text style={[styles.interestText, { color: t.ink }]}>{`${c.emoji} ${c.short}`}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-/** A quiet button under your profile (Edit profile, Your tickets): the two share the width, like Instagram. */
-function SmallAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const t = useNiklTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      hitSlop={{ top: 6, bottom: 6 }}
-      style={({ pressed }) => [styles.smallAction, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
-      <Icon name={icon} size={15} color={t.ink} />
-      <Text style={[styles.smallActionText, { color: t.ink }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 /** Upcoming events you saved (bookmarked), soonest first. */
 function SavedEvents() {
   const t = useNiklTheme();
@@ -485,14 +448,8 @@ const styles = StyleSheet.create({
   pad: { padding: space.lg },
   saved: { gap: space.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
-  headActions: { flexDirection: 'row', gap: space.sm },
-  smallAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.md },
-  smallActionText: { fontSize: fontSize.sm + 0.5, fontWeight: '700' },
   addBio: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', minHeight: 32 },
   addBioText: { fontSize: fontSize.sm, fontWeight: '600' },
-  interests: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  interest: { borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 5 },
-  interestText: { fontSize: fontSize.sm, fontWeight: '600' },
   momentEmpty: { alignItems: 'center', justifyContent: 'center' },
   momentNote: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   momentNoteText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },

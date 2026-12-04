@@ -220,6 +220,7 @@
 
 ## Change history
 
+- **4 Dec 2026 (founder's feedback, round 15):** D19: someone else's profile has the same layout as yours; Follow is a full-width button like Edit profile, with a Follows you chip.
 - **4 Dec 2026 (founder's feedback, round 14):** Added P53 (find people in Explore; Let people find me).
 - **4 Dec 2026 (founder's feedback, round 13):** D19: the counts sit beside the photo, under the name (like Instagram).
 - **4 Dec 2026 (founder's feedback, round 12):** D19: counts and the two buttons across the full width; the City Passport card shows the round stamps.

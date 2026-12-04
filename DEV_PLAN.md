@@ -359,6 +359,7 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
 | Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
 | Three kinds of account (P45): user, organizer, Nikl admin; one organizer role; sign-up choice | ✅ Migration `20261205000000`; tried on the website |
+| Founder feedback, round 15 (D19): other people's profiles match yours (shared header, interests, Follow button like Edit profile, Follows you chip, City Passport card, tabs) | ✅ Migration `20261208000500`; 372 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 14 (P53): Explore → People (search, people you may know, invite), Let people find me | ✅ Migration `20261208000400`; 372 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 13 (D19): counts beside the photo, under the name | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 12 (D19): full-width counts and buttons, bio and interests above the counts, City Passport card with round stamps (one `Stamp` component shared with the passport) | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |

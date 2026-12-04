@@ -2,16 +2,15 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CityPassport } from '@/components/passport';
-import { PersonPostGrid, ProfileHeader } from '@/components/people';
+import { CityPassport, PassportSummary } from '@/components/passport';
+import { GRID_GAP, Interests, PersonPostGrid, ProfileAction, ProfileActions, ProfileHeader, ProfileTabs } from '@/components/people';
 import { ContentMenu, useContentMenu } from '@/components/safety';
 import { ICONS } from '@/components/icon';
-import { FollowButton } from '@/components/social';
 import { Button, EmptyState, IconAction, T, TopBar } from '@/components/ui';
 import { usePersonProfile, type PersonData, type PersonProfile } from '@/lib/people';
 import { setBlock, useHidden } from '@/lib/safety';
 import { adjustCount, useSocial } from '@/lib/social';
-import { radius, fontSize, space, touchTarget, useNiklTheme } from '@/theme';
+import { fontSize, radius, space, useNiklTheme } from '@/theme';
 
 /** A person's profile: who they are, follow, their posts. Report and block from the ••• button. */
 export default function PersonScreen() {
@@ -90,6 +89,18 @@ export default function PersonScreen() {
   );
 }
 
+type PersonTab = 'posts' | 'passport';
+
+const PERSON_TABS = [
+  { key: 'posts', label: 'Posts', icon: 'grid-outline', iconOn: 'grid' },
+  { key: 'passport', label: 'City Passport', icon: 'ribbon-outline', iconOn: 'ribbon' },
+] as const;
+
+/**
+ * Someone's profile, laid out like your own (founder, 4 Dec 2026; D19): photo with name and counts,
+ * bio, "Follows you" and interests, a Follow button in the same style as Edit profile, their City
+ * Passport card, then Posts and City Passport tabs.
+ */
 function PersonBody({
   profile,
   data,
@@ -109,30 +120,47 @@ function PersonBody({
   const social = useSocial();
   const { width } = useWindowDimensions();
   const hidden = useHidden();
+  const [tab, setTab] = useState<PersonTab>('posts');
   const following = social.isFollowingUser(profile.user_id, profile.i_follow, fetchedAt);
   const followers = adjustCount(profile.followers, profile.i_follow, following);
   const posts = data.posts.filter((p) => !hidden.posts.has(p.id));
   const name = profile.name ?? profile.username;
+  const followLabel = following ? 'Following' : profile.follows_me ? 'Follow back' : 'Follow';
 
   return (
     <ScrollView
       contentContainerStyle={styles.scroll}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.muted} colors={[t.accent]} />}>
       <View style={styles.headPad}>
-        <ProfileHeader profile={profile} posts={posts.length} followers={followers}>
-          {profile.is_me ? (
-            <Button label="Go to your profile" kind="secondary" onPress={() => router.navigate('/profile')} />
-          ) : (
-            <View style={styles.actions}>
-              <View style={styles.grow}>
-                <FollowButton following={following} name={name} onPress={() => social.setFollowUser(profile.user_id, !following)} />
-              </View>
-              {profile.follows_me && (
-                <View style={[styles.followsYou, { backgroundColor: t.surface2 }]} accessible accessibilityLabel={`${name} follows you`}>
+        <ProfileHeader
+          profile={profile}
+          posts={posts.length}
+          followers={followers}
+          about={
+            <>
+              {profile.follows_me && !profile.is_me && (
+                <View style={[styles.followsYou, { backgroundColor: t.surface2 }]}>
                   <Text style={[styles.followsYouText, { color: t.muted }]}>Follows you</Text>
                 </View>
               )}
-            </View>
+              <Interests ids={profile.interests ?? []} />
+            </>
+          }>
+          {profile.is_me ? (
+            <ProfileActions>
+              <ProfileAction icon={ICONS.person} label="Go to your profile" onPress={() => router.navigate('/profile')} />
+            </ProfileActions>
+          ) : (
+            <ProfileActions>
+              <ProfileAction
+                icon={following ? ICONS.check : 'person-add-outline'}
+                label={followLabel}
+                tone={following ? 'quiet' : 'ink'}
+                toggled={following}
+                spoken={`Follow ${name}`}
+                onPress={() => social.setFollowUser(profile.user_id, !following)}
+              />
+            </ProfileActions>
           )}
           {failed && (
             <T variant="small" style={{ color: t.warn }} accessibilityLiveRegion="polite">
@@ -141,18 +169,24 @@ function PersonBody({
           )}
         </ProfileHeader>
         <View style={styles.passport}>
-          <CityPassport username={profile.username} own={profile.is_me} />
+          <PassportSummary username={profile.username} onOpen={() => setTab('passport')} />
         </View>
       </View>
 
-      <View style={[styles.rule, { backgroundColor: t.hair }]} />
-      {posts.length === 0 ? (
-        <T variant="muted" style={styles.none}>
-          {profile.is_me ? 'You haven’t posted yet.' : 'No posts yet.'}
-        </T>
-      ) : (
-        <PersonPostGrid posts={posts} width={width} own={profile.is_me} />
-      )}
+      <ProfileTabs tabs={[...PERSON_TABS]} value={tab} onChange={setTab} />
+      <View style={styles.tabBody}>
+        {tab === 'passport' ? (
+          <View style={styles.pad}>
+            <CityPassport username={profile.username} own={profile.is_me} />
+          </View>
+        ) : posts.length === 0 ? (
+          <T variant="muted" style={styles.none}>
+            {profile.is_me ? 'You haven’t posted yet.' : 'No posts yet.'}
+          </T>
+        ) : (
+          <PersonPostGrid posts={posts} width={width} own={profile.is_me} />
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -188,13 +222,11 @@ function BlockedBody({ profile, onChanged }: { profile: PersonProfile; onChanged
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { paddingBottom: space.xxl },
-  headPad: { paddingHorizontal: space.lg, paddingBottom: space.lg },
-  passport: { marginTop: space.lg },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  grow: { flex: 1 },
-  followsYou: { minHeight: touchTarget, borderRadius: radius.md, paddingHorizontal: space.md, justifyContent: 'center' },
-  followsYouText: { fontSize: fontSize.md, fontWeight: '600' },
-  rule: { height: StyleSheet.hairlineWidth, marginBottom: 2 },
+  headPad: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.lg },
+  passport: { marginTop: space.md },
+  followsYou: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 4 },
+  followsYouText: { fontSize: fontSize.sm, fontWeight: '700' },
+  tabBody: { paddingTop: GRID_GAP },
   none: { textAlign: 'center', paddingVertical: space.xl, paddingHorizontal: space.lg },
   pad: { padding: space.lg },
   unblock: { gap: space.sm, marginTop: space.lg },

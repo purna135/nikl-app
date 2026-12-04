@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatCount } from '@nikl/utils';
+import { categoryById, formatCount } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
 import { openFollowList } from '@/components/follow-list';
 import { Icon, ICONS, type IconName } from '@/components/icon';
@@ -115,6 +115,70 @@ function statusBadge(post: PersonPost): { text: string; tone: 'warn' | 'bad' } |
   if (post.moderation_status === 'flagged') return { text: 'Hidden for now', tone: 'warn' };
   if (post.moderation_status === 'rejected') return { text: 'Removed', tone: 'bad' };
   return null;
+}
+
+/** What you're into (from profile set-up): small chips; each opens Explore on that category. */
+export function Interests({ ids }: { ids: string[] }) {
+  const t = useNiklTheme();
+  const shown = ids.map((id) => categoryById(id)).filter((c): c is NonNullable<ReturnType<typeof categoryById>> => c !== undefined);
+  if (shown.length === 0) return null;
+  return (
+    <View style={styles.interests} accessibilityLabel={`Into ${shown.map((c) => c.name).join(', ')}`}>
+      {shown.map((c) => (
+        <Pressable
+          key={c.id}
+          onPress={() => router.navigate({ pathname: '/explore', params: { category: c.id } })}
+          accessibilityRole="button"
+          accessibilityLabel={`${c.name}. Opens Explore`}
+          style={({ pressed }) => [styles.interest, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
+          <Text style={[styles.interestText, { color: t.ink }]}>{`${c.emoji} ${c.short}`}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A button under a profile's header (Edit profile, Your tickets, Follow), sharing the width with
+ * the others in its row. `tone` "ink" is the main action (Follow); "quiet" the rest.
+ */
+export function ProfileAction({
+  icon,
+  label,
+  onPress,
+  tone = 'quiet',
+  toggled,
+  spoken,
+}: {
+  icon?: IconName;
+  label: string;
+  onPress: () => void;
+  tone?: 'quiet' | 'ink';
+  /** For toggles (Follow / Following): read out as on or off. */
+  toggled?: boolean;
+  spoken?: string;
+}) {
+  const t = useNiklTheme();
+  const ink = tone === 'ink';
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={toggled === undefined ? 'button' : 'togglebutton'}
+      accessibilityState={toggled === undefined ? undefined : { checked: toggled }}
+      accessibilityLabel={spoken ?? label}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={({ pressed }) => [styles.action, { backgroundColor: ink ? t.ink : t.surface2, opacity: pressed ? 0.75 : 1 }]}>
+      {icon && <Icon name={icon} size={15} color={ink ? t.app : t.ink} />}
+      <Text style={[styles.actionText, { color: ink ? t.app : t.ink }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The row the profile buttons share. */
+export function ProfileActions({ children }: { children: ReactNode }) {
+  return <View style={styles.actions}>{children}</View>;
 }
 
 /** The first tile of your own grid: a quiet "+" to add another (a post, a Moment). */
@@ -252,6 +316,12 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
   removed: { fontSize: fontSize.sm, lineHeight: 18 },
+  actions: { flexDirection: 'row', gap: space.sm },
+  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.md },
+  actionText: { fontSize: fontSize.sm + 0.5, fontWeight: '700' },
+  interests: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  interest: { borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 5 },
+  interestText: { fontSize: fontSize.sm, fontWeight: '600' },
   newTile: { alignItems: 'center', justifyContent: 'center', gap: space.xs },
   newIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   newText: { fontSize: fontSize.sm, fontWeight: '600' },
