@@ -3,6 +3,7 @@ import { useAuth } from './auth';
 import { invalidate, useFocusData } from './focus-data';
 import { fetchMyClubs, type MyClub } from './organizer';
 import { readSaved, removeSaved, writeSaved } from './offline';
+import { supabase } from './supabase';
 
 /**
  * Who you're using the app as (DECISIONS.md P47): yourself, or one of the clubs you organize,
@@ -36,6 +37,11 @@ export function resetActing(): void {
   switchedAt.clear();
   listeners.forEach((l) => l());
 }
+
+// Logging out forgets the choice (listening here, not in auth.tsx, keeps the two files from importing each other).
+supabase?.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT') resetActing();
+});
 
 /** Switch to yourself or to one of your clubs. */
 export function setActingAs(userId: string, next: ActingAs): void {
