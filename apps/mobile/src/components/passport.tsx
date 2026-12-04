@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon, ICONS } from '@/components/icon';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CATEGORIES, IST } from '@nikl/utils';
+import type { TintName } from '@nikl/tokens';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { T } from '@/components/ui';
 import { useCityPassport, type Badge } from '@/lib/passport';
@@ -73,17 +74,7 @@ export function CityPassport({ username, own }: { username: string; own: boolean
           }>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stamps}>
             {CATEGORIES.map((c) => {
-              const on = tried.has(c.id);
-              return (
-                <View
-                  key={c.id}
-                  style={[
-                    styles.stamp,
-                    on ? { backgroundColor: t.tints[c.tint], borderColor: t.tints[c.tint] } : { backgroundColor: 'transparent', borderColor: t.line },
-                  ]}>
-                  <Text style={[styles.stampEmoji, !on && styles.faint]}>{c.emoji}</Text>
-                </View>
-              );
+              return <Stamp key={c.id} emoji={c.emoji} tint={c.tint} on={tried.has(c.id)} />;
             })}
           </ScrollView>
         </View>
@@ -118,9 +109,25 @@ export function CityPassport({ username, own }: { username: string; own: boolean
   );
 }
 
+/** One stamp: a kind of event, in its colour once you've tried it, faint until then. */
+function Stamp({ emoji, tint, on, size = STAMP }: { emoji: string; tint: TintName; on: boolean; size?: number }) {
+  const t = useNiklTheme();
+  return (
+    <View
+      style={[
+        styles.stamp,
+        { width: size, height: size, borderRadius: size / 2 },
+        on ? { backgroundColor: t.tints[tint], borderColor: t.tints[tint] } : { backgroundColor: 'transparent', borderColor: t.line, borderStyle: 'dashed' },
+      ]}>
+      <Text style={[styles.stampEmoji, { fontSize: Math.round(size * 0.48) }, !on && styles.faint]}>{emoji}</Text>
+    </View>
+  );
+}
+
 /**
- * Your City Passport at a glance, on your own profile (D19): events, clubs, stamps and badges in
- * one row, with the stamps you've collected; tap for the whole passport (`onOpen`).
+ * Your City Passport at a glance, on your own profile (D19): the round stamps (the ones you've
+ * collected first, in colour), with how many and your events, clubs and badges; tap for the whole
+ * passport (`onOpen`).
  */
 export function PassportSummary({ username, onOpen }: { username: string; onOpen: () => void }) {
   const t = useNiklTheme();
@@ -128,47 +135,41 @@ export function PassportSummary({ username, onOpen }: { username: string; onOpen
   const data = passport.data;
   if (!data) return null;
   const tried = new Set(data.categories);
-  const stamps = CATEGORIES.filter((c) => tried.has(c.id));
-  const earned = data.badges.filter((b) => b.earnedAt);
-  const empty = data.events === 0;
-  const numbers: [number, string][] = [
-    [data.events, data.events === 1 ? 'event' : 'events'],
-    [data.clubs, data.clubs === 1 ? 'club' : 'clubs'],
-    [stamps.length, `of ${CATEGORIES.length} stamps`],
-    [earned.length, earned.length === 1 ? 'badge' : 'badges'],
-  ];
+  // Collected stamps first, then the ones still to collect.
+  const stamps = [...CATEGORIES].sort((x, y) => Number(tried.has(y.id)) - Number(tried.has(x.id)));
+  const collected = CATEGORIES.filter((c) => tried.has(c.id)).length;
+  const earned = data.badges.filter((b) => b.earnedAt).length;
+  const line =
+    data.events === 0
+      ? 'Go to an event and get checked in to collect your first stamp.'
+      : [plural(data.events, 'event', 'events'), plural(data.clubs, 'club', 'clubs'), plural(earned, 'badge', 'badges')].join(' · ');
   return (
     <Pressable
       onPress={onOpen}
       accessibilityRole="button"
-      accessibilityLabel={
-        empty
-          ? 'City Passport. Go to an event and get checked in to start it'
-          : `City Passport: ${numbers.map(([n, label]) => `${n} ${label}`).join(', ')}`
-      }
+      accessibilityLabel={`City Passport: ${collected} of ${CATEGORIES.length} stamps. ${line}`}
       accessibilityHint="Opens your City Passport"
       style={({ pressed }) => [styles.summary, { borderColor: t.hair, backgroundColor: t.surface, opacity: pressed ? 0.85 : 1 }]}>
       <View style={styles.summaryHead}>
-        <Icon name={ICONS.passport} size={18} color={t.accent} />
-        <Text style={[styles.summaryTitle, { color: t.ink }]}>City Passport</Text>
-        <View style={styles.grow} />
-        {stamps.length > 0 && <Text style={styles.summaryStamps}>{stamps.slice(0, 6).map((c) => c.emoji).join(' ')}</Text>}
+        <View style={[styles.summaryIcon, { backgroundColor: t.accentSoft }]}>
+          <Icon name={ICONS.passport} size={17} color={t.accent} />
+        </View>
+        <View style={styles.grow}>
+          <Text style={[styles.summaryTitle, { color: t.ink }]}>City Passport</Text>
+          <Text style={[styles.summaryLine, { color: t.muted }]} numberOfLines={2}>
+            {line}
+          </Text>
+        </View>
+        <View style={[styles.summaryCount, { backgroundColor: t.surface2 }]}>
+          <Text style={[styles.summaryCountText, { color: t.ink }]}>{`${collected}/${CATEGORIES.length}`}</Text>
+        </View>
         <Icon name={ICONS.chevron} size={16} color={t.muted} />
       </View>
-      {empty ? (
-        <Text style={[styles.summaryEmpty, { color: t.muted }]}>Go to an event and get checked in at the door to start collecting stamps and badges.</Text>
-      ) : (
-        <View style={styles.summaryNumbers}>
-          {numbers.map(([n, label]) => (
-            <View key={label} style={styles.summaryNumber}>
-              <Text style={[styles.summaryValue, { color: t.ink }]}>{n.toLocaleString('en-IN')}</Text>
-              <Text style={[styles.summaryLabel, { color: t.muted }]} numberOfLines={1}>
-                {label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stamps} accessible={false}>
+        {stamps.map((c) => (
+          <Stamp key={c.id} emoji={c.emoji} tint={c.tint} on={tried.has(c.id)} size={36} />
+        ))}
+      </ScrollView>
     </Pressable>
   );
 }
@@ -229,22 +230,20 @@ function BadgeDetails({ badge }: { badge: Badge }) {
 const STAMP = 40;
 
 const styles = StyleSheet.create({
-  summary: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.sm },
-  summaryHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  summaryTitle: { fontSize: fontSize.md, fontWeight: '700' },
-  summaryStamps: { fontSize: 14, letterSpacing: 1 },
-  summaryEmpty: { fontSize: fontSize.sm, lineHeight: 18 },
-  summaryNumbers: { flexDirection: 'row', justifyContent: 'space-between' },
-  summaryNumber: { alignItems: 'flex-start', flexShrink: 1 },
-  summaryValue: { fontSize: fontSize.lg + 1, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  summaryLabel: { fontSize: fontSize.xs + 1 },
+  summary: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.md },
+  summaryHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  summaryIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  summaryTitle: { fontSize: fontSize.md + 1, fontWeight: '800' },
+  summaryLine: { fontSize: fontSize.sm, lineHeight: 17 },
+  summaryCount: { borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 4 },
+  summaryCountText: { fontSize: fontSize.sm, fontWeight: '800', fontVariant: ['tabular-nums'] },
   grow: { flex: 1 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   title: { fontWeight: '700' },
   loading: { marginVertical: space.sm },
   retry: { minHeight: touchTarget, justifyContent: 'center' },
   stamps: { gap: 6 },
-  stamp: { width: STAMP, height: STAMP, borderRadius: STAMP / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stamp: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stampEmoji: { fontSize: 19 },
   faint: { opacity: 0.3 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 6 },

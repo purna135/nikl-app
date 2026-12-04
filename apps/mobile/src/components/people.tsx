@@ -48,13 +48,27 @@ export function Stat({ value, label, spoken, onPress, hint }: { value: string; l
 }
 
 /**
- * The top of a person's profile (founder, 4 Dec 2026): the photo, and beside it the name,
- * @username · area and posts / followers / following; then the bio and anything passed in
- * (interests, Follow, Edit). `followers` already includes this phone's own follow tap.
+ * The top of a person's profile (founder, 4 Dec 2026): the photo with the name and @username · area
+ * beside it, the bio and `about` (interests), posts / followers / following across the full width,
+ * then `children` (Follow, Edit). `followers` already includes this phone's own follow tap.
  */
-export function ProfileHeader({ profile, posts, followers, children }: { profile: PersonProfile; posts: number; followers: number; children?: ReactNode }) {
+export function ProfileHeader({
+  profile,
+  posts,
+  followers,
+  about,
+  children,
+}: {
+  profile: PersonProfile;
+  posts: number;
+  followers: number;
+  /** Under the bio, above the counts (your interests, Add a bio). */
+  about?: ReactNode;
+  children?: ReactNode;
+}) {
   const t = useNiklTheme();
   const name = profile.name ?? profile.username;
+  const divider = <View style={[styles.statDivider, { backgroundColor: t.hair }]} />;
   return (
     <View style={styles.head}>
       <View style={styles.profRow}>
@@ -68,26 +82,29 @@ export function ProfileHeader({ profile, posts, followers, children }: { profile
               {[`@${profile.username}`, profile.area].filter(Boolean).join(' · ')}
             </Text>
           </View>
-          <View style={styles.stats}>
-            <Stat value={formatCount(posts)} label={posts === 1 ? 'post' : 'posts'} spoken={`${posts} ${posts === 1 ? 'post' : 'posts'}`} />
-            <Stat
-              value={formatCount(followers)}
-              label={followers === 1 ? 'follower' : 'followers'}
-              spoken={`${followers} ${followers === 1 ? 'follower' : 'followers'}`}
-              hint="Opens the list of followers"
-              onPress={() => openFollowList('user', profile.username, 'followers')}
-            />
-            <Stat
-              value={formatCount(profile.following)}
-              label="following"
-              spoken={`Following ${profile.following}`}
-              hint="Opens the list of people and clubs followed"
-              onPress={() => openFollowList('user', profile.username, 'following')}
-            />
-          </View>
         </View>
       </View>
       {profile.bio ? <T style={styles.bioText}>{profile.bio}</T> : null}
+      {about}
+      <View style={[styles.stats, { borderColor: t.hair }]}>
+        <Stat value={formatCount(posts)} label={posts === 1 ? 'post' : 'posts'} spoken={`${posts} ${posts === 1 ? 'post' : 'posts'}`} />
+        {divider}
+        <Stat
+          value={formatCount(followers)}
+          label={followers === 1 ? 'follower' : 'followers'}
+          spoken={`${followers} ${followers === 1 ? 'follower' : 'followers'}`}
+          hint="Opens the list of followers"
+          onPress={() => openFollowList('user', profile.username, 'followers')}
+        />
+        {divider}
+        <Stat
+          value={formatCount(profile.following)}
+          label="following"
+          spoken={`Following ${profile.following}`}
+          hint="Opens the list of people and clubs followed"
+          onPress={() => openFollowList('user', profile.username, 'following')}
+        />
+      </View>
       {children}
     </View>
   );
@@ -224,12 +241,13 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: touchTarget + 4, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1.5 },
   head: { gap: space.md },
   profRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  profSide: { flex: 1, minWidth: 0, gap: space.sm },
+  profSide: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: fontSize.lg + 2, fontWeight: '800', letterSpacing: -0.3 },
   handle: { fontSize: fontSize.sm + 0.5 },
-  stats: { flexDirection: 'row', gap: space.lg },
-  stat: { alignItems: 'flex-start' },
-  statTap: { minHeight: touchTarget - 8, justifyContent: 'center' },
+  stats: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.xs },
+  stat: { flex: 1, alignItems: 'center', minHeight: touchTarget, justifyContent: 'center' },
+  statTap: {},
+  statDivider: { width: StyleSheet.hairlineWidth, height: 28 },
   statValue: { fontSize: fontSize.lg + 1, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: fontSize.sm },
   bioText: { lineHeight: 21 },

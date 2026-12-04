@@ -156,14 +156,21 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
   let top;
   if (me) {
     top = (
-      <ProfileHeader profile={me} posts={posts.length} followers={me.followers}>
-        {!me.bio && (
-          <Pressable onPress={() => router.push('/settings/profile')} accessibilityRole="button" hitSlop={8} style={styles.addBio}>
-            <Icon name={ICONS.edit} size={15} color={t.muted} />
-            <Text style={[styles.addBioText, { color: t.muted }]}>Add a bio</Text>
-          </Pressable>
-        )}
-        <Interests ids={profile.interests} />
+      <ProfileHeader
+        profile={me}
+        posts={posts.length}
+        followers={me.followers}
+        about={
+          <>
+            {!me.bio && (
+              <Pressable onPress={() => router.push('/settings/profile')} accessibilityRole="button" hitSlop={8} style={styles.addBio}>
+                <Icon name={ICONS.edit} size={15} color={t.muted} />
+                <Text style={[styles.addBioText, { color: t.muted }]}>Add a bio</Text>
+              </Pressable>
+            )}
+            <Interests ids={profile.interests} />
+          </>
+        }>
         <View style={styles.headActions}>
           <SmallAction icon={ICONS.edit} label="Edit profile" onPress={() => router.push('/settings/profile')} />
           <SmallAction icon={ICONS.ticket} label="Your tickets" onPress={() => router.navigate('/tickets')} />
@@ -375,7 +382,7 @@ function Interests({ ids }: { ids: string[] }) {
   );
 }
 
-/** A small quiet button under your profile (Edit profile, Your tickets): minimal, like Instagram. */
+/** A quiet button under your profile (Edit profile, Your tickets): the two share the width, like Instagram. */
 function SmallAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const t = useNiklTheme();
   return (
@@ -439,14 +446,10 @@ function HeaderSkeleton() {
         <View style={styles.skeletonSide}>
           <Skeleton width="60%" height={18} />
           <Skeleton width="40%" height={13} />
-          <View style={styles.skeletonStats}>
-            <Skeleton width={44} height={30} />
-            <Skeleton width={56} height={30} />
-            <Skeleton width={56} height={30} />
-          </View>
         </View>
       </View>
       <Skeleton width="70%" height={14} />
+      <Skeleton width="100%" height={48} />
     </View>
   );
 }
@@ -479,7 +482,7 @@ const styles = StyleSheet.create({
   saved: { gap: space.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   headActions: { flexDirection: 'row', gap: space.sm },
-  smallAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: space.md, borderRadius: radius.pill },
+  smallAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.md },
   smallActionText: { fontSize: fontSize.sm + 0.5, fontWeight: '700' },
   addBio: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', minHeight: 32 },
   addBioText: { fontSize: fontSize.sm, fontWeight: '600' },
@@ -493,5 +496,4 @@ const styles = StyleSheet.create({
   skeleton: { gap: space.sm },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.xs },
   skeletonSide: { flex: 1, gap: space.sm },
-  skeletonStats: { flexDirection: 'row', gap: space.lg },
 });

@@ -219,6 +219,7 @@
 
 ## Change history
 
+- **4 Dec 2026 (founder's feedback, round 12):** D19: counts and the two buttons across the full width; the City Passport card shows the round stamps.
 - **4 Dec 2026 (founder's feedback, round 11):** D19 changed: name beside the photo, small Edit profile button, City Passport card instead of Your next plan.
 - **4 Dec 2026 (founder's feedback, round 10):** Added D19 (profile improvements).
 - **4 Dec 2026 (founder's feedback, round 9):** Added D18 (share sheet with an image card).
