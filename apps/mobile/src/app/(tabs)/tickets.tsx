@@ -381,7 +381,7 @@ function TicketStub({ booking: b, now, onShow, onChange }: { booking: MyBooking;
         <StubAction
           icon={ICONS.share}
           label="Invite friends"
-          onPress={() => shareEvent(b.event_title, b.event_slug, b.event_id, { when: formatEventWhen(b.starts_at), place, club: b.club_name })}
+          onPress={() => shareEvent(b.event_title, b.event_slug, b.event_id, { when: formatEventWhen(b.starts_at), place, club: b.club_name, posterUrl: b.poster_url, category: b.category })}
         />
         {canCancel && (busy ? <ActivityIndicator color={t.muted} /> : <StubAction icon={ICONS.close} label="Cancel RSVP" danger onPress={cancel} />)}
       </View>

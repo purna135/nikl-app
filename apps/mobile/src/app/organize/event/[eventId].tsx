@@ -228,7 +228,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
           </View>
           {event.status === 'published' && (
             <View style={styles.grow}>
-              <Button label="Share" kind="secondary" onPress={() => shareEvent(event.title, event.slug, event.id)} />
+              <Button label="Share" kind="secondary" onPress={() => shareEvent(event.title, event.slug, event.id, { posterUrl: event.poster_url, category: event.category })} />
             </View>
           )}
         </View>

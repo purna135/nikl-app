@@ -5,6 +5,7 @@ import type { NiklClient } from '@nikl/supabase';
 import { track } from './analytics';
 import { useAuth } from './auth';
 import { useFocusData } from './focus-data';
+import { openShare } from './share';
 import { supabase } from './supabase';
 import { showDialog } from './dialog';
 
@@ -235,8 +236,18 @@ const PUBLIC_SITE = (process.env.EXPO_PUBLIC_SITE_URL ?? '').replace(/\/+$/, '')
 
 export const eventLink = (slug: string): string | null => (/^https:\/\//.test(PUBLIC_SITE) ? `${PUBLIC_SITE}/e/${slug}` : null);
 
-/** What a shared event says besides its name; each line is left out when it's empty. */
-export type ShareDetails = { when?: string | null; place?: string | null; price?: string | null; club?: string | null };
+/**
+ * What a shared event says besides its name; each line is left out when it's empty. The poster and
+ * category draw the image card in the share sheet.
+ */
+export type ShareDetails = {
+  when?: string | null;
+  place?: string | null;
+  price?: string | null;
+  club?: string | null;
+  posterUrl?: string | null;
+  category?: string | null;
+};
 
 /** The event's name, when, where, price and club, one per line. */
 function shareLines(title: string, details: ShareDetails): string {
@@ -250,15 +261,30 @@ export function shareText(title: string, details: ShareDetails, url: string | nu
   return `${shareLines(title, details)}\n\n${url ?? 'On Nikl, the app for events in Bhubaneswar.'}`;
 }
 
-/** Opens the phone's share sheet for an event (with its web link once the site is live). */
+/** Opens Nikl's share sheet for an event (D18): an image card, WhatsApp, Copy and More. */
 export function shareEvent(title: string, slug: string, eventId?: string | null, details: ShareDetails = {}) {
+  openShare({
+    title,
+    slug,
+    eventId: eventId ?? null,
+    when: details.when ?? null,
+    place: details.place ?? null,
+    price: details.price ?? null,
+    club: details.club ?? null,
+    posterUrl: details.posterUrl ?? null,
+    category: details.category ?? null,
+  });
+}
+
+/** The phone's own share menu with the event's details (and its web link once the site is live): "More" in the share sheet. */
+export function shareEventNatively(title: string, slug: string, eventId?: string | null, details: ShareDetails = {}) {
   const url = eventLink(slug);
   // iOS shows the link as a rich preview next to the details; Android sends one text message.
   const content = url && Platform.OS === 'ios' ? { url, message: shareLines(title, details) } : { title, message: shareText(title, details, url) };
   Share.share(content).then(
     (result) => {
       // Android always reports "shared"; iPhone also tells us when the sheet was closed.
-      if (eventId && result.action === Share.sharedAction) track('link_shared', { event_id: eventId, with_link: url !== null });
+      if (eventId && result.action === Share.sharedAction) track('link_shared', { event_id: eventId, via: 'more', with_link: url !== null });
     },
     () => {},
   );

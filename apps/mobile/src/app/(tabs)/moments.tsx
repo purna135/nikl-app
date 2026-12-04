@@ -132,7 +132,7 @@ export default function MomentsScreen() {
   };
   const openComments = (item: MomentItem) => setComments({ kind: item.kind === 'video' ? 'moment' : 'post', id: item.item_id });
   const share = (item: MomentItem) => {
-    if (item.event_slug && item.event_title) shareEvent(item.event_title, item.event_slug, item.event_id);
+    if (item.event_slug && item.event_title) shareEvent(item.event_title, item.event_slug, item.event_id, { posterUrl: item.poster_url, club: item.author_type === 'club' ? item.author_name : null });
     else shareMomentText(item.author_handle ?? 'nikl', item.caption);
   };
   const more = (item: MomentItem) => {

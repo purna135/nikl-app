@@ -213,6 +213,8 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
       place: [venue?.name, venue?.area].filter(Boolean).join(', ') || null,
       price,
       club: club?.name ?? null,
+      posterUrl: event.poster_url,
+      category: event.category,
     });
 
   // "Your plans": share this event as a 24-hour story (needs a login, and an upcoming date).

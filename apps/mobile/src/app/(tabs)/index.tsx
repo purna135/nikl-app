@@ -210,6 +210,8 @@ export default function HomeScreen() {
                 place: placeLabel(e.venue_name, e.area),
                 price: priceLabel(e),
                 club: e.club_name,
+                posterUrl: e.poster_url,
+                category: e.category,
               }),
             follow: followButton(e),
           }}

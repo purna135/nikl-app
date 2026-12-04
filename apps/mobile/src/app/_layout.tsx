@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from '@nikl/tokens';
 import { DialogHost } from '@/components/dialog';
 import { FlashBanner } from '@/components/flash';
+import { ShareHost } from '@/components/share-sheet';
 import { Button } from '@/components/ui';
 import { trackAppOpened } from '@/lib/analytics';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -68,6 +69,7 @@ export default function RootLayout() {
             <Stack.Screen name="organize/date/[occurrenceId]" />
           </Stack>
           <FlashBanner />
+          <ShareHost />
           <DialogHost />
           <PushNotifications />
         </View>
