@@ -39,7 +39,7 @@ export function addDays(ymd: string, days: number): string {
 }
 
 /** The exact moment, with India's offset, the way the database and the website store it. */
-export const istMoment = (ymd: string, hhmm: string) => `${ymd}T${hhmm}:00+05:30`;
+const istMoment = (ymd: string, hhmm: string) => `${ymd}T${hhmm}:00+05:30`;
 
 /** "Sat, 21 Nov" */
 export const dayLabel = (ymd: string) => formatEventDay(istMoment(ymd, '12:00'));
@@ -47,7 +47,7 @@ export const dayLabel = (ymd: string) => formatEventDay(istMoment(ymd, '12:00'))
 export const timeLabel = (hhmm: string) => formatEventTime(istMoment('2026-01-01', hhmm));
 
 /** Every quarter hour of the day, "00:00" … "23:45". */
-export const QUARTER_HOURS: string[] = Array.from({ length: 96 }, (_, i) => {
+const QUARTER_HOURS: string[] = Array.from({ length: 96 }, (_, i) => {
   const h = Math.floor(i / 4);
   const m = (i % 4) * 15;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -131,7 +131,7 @@ export function rupeesOnly(v: string) {
 }
 
 /** When it ends: an end time before the start means it ends after midnight (like the website). */
-export function endsAtFor(date: string, start: string, end: string): string {
+function endsAtFor(date: string, start: string, end: string): string {
   return istMoment(end <= start ? addDays(date, 1) : date, end);
 }
 

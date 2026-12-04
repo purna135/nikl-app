@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Style
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openClub, openPerson } from '@/components/feed';
 import { ClubAvatar, FollowButton, PersonAvatar } from '@/components/social';
-import { Button, EmptyState } from '@/components/ui';
+import { Button, EmptyState, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   FOLLOW_PAGE,
@@ -26,11 +26,6 @@ export function openFollowList(type: 'user' | 'club', handle: string, kind: Foll
   if (type === 'club') router.push({ pathname: '/club/[handle]/followers', params: { handle } });
   else if (kind === 'followers') router.push({ pathname: '/u/[username]/followers', params: { username: handle } });
   else router.push({ pathname: '/u/[username]/following', params: { username: handle } });
-}
-
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
 }
 
 /** A row and when it was loaded (for lining up follow taps made since). */
@@ -165,23 +160,7 @@ export function FollowListScreen({ type, handle: wanted, kind }: { type: FollowL
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <View style={styles.titles} accessible accessibilityRole="header" accessibilityLabel={`${title}, @${handle}`}>
-          <Text style={[styles.topTitle, { color: t.ink }]} numberOfLines={1}>
-            {title}
-          </Text>
-          <Text style={[styles.topSub, { color: t.muted }]} numberOfLines={1}>
-            @{handle}
-          </Text>
-        </View>
-      </View>
+      <TopBar title={title} sub={`@${handle}`} />
       {body}
     </SafeAreaView>
   );
@@ -265,12 +244,6 @@ function FollowRowView({ row, fetchedAt, followBack }: { row: FollowRow; fetched
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  titles: { flex: 1 },
-  topTitle: { fontSize: fontSize.xl, fontWeight: '700', letterSpacing: -0.3 },
-  topSub: { fontSize: fontSize.sm },
   pad: { padding: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   list: { paddingBottom: space.xxl },

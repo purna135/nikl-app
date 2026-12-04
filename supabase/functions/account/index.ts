@@ -5,7 +5,7 @@
 //
 // 1. The database (delete_my_account, run as the person) removes what they shared and blanks the profile;
 //    bookings, tickets and payments stay as money records ("Deleted account").
-// 2. Their personal photo files are deleted from storage.
+// 2. Their personal photo files are deleted from storage, and their Moments' videos at Cloudflare.
 // 3. The login is removed (Supabase's soft delete: the phone number is scrubbed, sessions end), so the
 //    same number can sign up fresh later.
 // Every step is safe to repeat. verify_jwt = false in config.toml: the login is checked here with
@@ -59,7 +59,26 @@ Deno.serve(async (req) => {
     return json({ error: "server", message: "Something went wrong on our side. Please try again in a minute." }, 500);
   }
 
-  const files = (paths ?? []).filter((p: unknown): p is string => typeof p === "string" && p.startsWith(`${userId}/`));
+  const list: unknown[] = paths ?? [];
+  const files = list.filter((p): p is string => typeof p === "string" && p.startsWith(`${userId}/`));
+  // Personal Moments' videos at the video service ("cloudflare:<video id>").
+  const videos = list
+    .filter((p): p is string => typeof p === "string" && p.startsWith("cloudflare:"))
+    .map((p) => p.slice("cloudflare:".length))
+    .filter((id) => /^[A-Za-z0-9]+$/.test(id));
+  const cfAccount = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ?? "";
+  const cfToken = Deno.env.get("CLOUDFLARE_STREAM_TOKEN") ?? "";
+  if (cfAccount && cfToken) {
+    for (const id of videos) {
+      const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount}/stream/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${cfToken}` },
+      }).catch(() => null);
+      if (!res?.ok) console.error("account delete: video not removed at Cloudflare:", id);
+    }
+  } else if (videos.length > 0) {
+    console.error("account delete: Cloudflare not configured; videos left:", videos.join(","));
+  }
   for (let i = 0; i < files.length; i += 100) {
     const { error: removeError } = await admin.storage.from("post-media").remove(files.slice(i, i + 100));
     // Not fatal: the database no longer points at them; log so they can be cleaned up.

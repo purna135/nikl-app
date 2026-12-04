@@ -4,7 +4,8 @@ import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Pressable,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
-import { Icon } from '@/components/social';
+import { Icon, ICONS, type IconName } from '@/components/icon';
+import { Sheet, SheetTitle } from '@/components/sheet';
 import { Button, EmptyState } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { placeLabel, type ExploreEvent } from '@/lib/explore';
@@ -67,7 +68,7 @@ export function ComposerFrame({
     <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, { backgroundColor: t.app }]}>
       <View style={[styles.topBar, { borderBottomColor: t.hair }]}>
         <Pressable onPress={cancel} accessibilityRole="button" accessibilityLabel="Cancel" disabled={busy} style={styles.close}>
-          <Icon name="close" color={t.ink} size={24} />
+          <Icon name={ICONS.close} size={24} />
         </Pressable>
         <Text style={[styles.title, { color: t.ink }]} accessibilityRole="header">
           {title}
@@ -164,7 +165,7 @@ export function EventChoice({
               <PosterTile posterUrl={event.poster_url} category={event.category} emojiSize={18} recyclingKey={event.event_id} style={styles.thumb} />
             ) : (
               <View style={[styles.thumb, styles.noneThumb, { backgroundColor: t.surface2 }]}>
-                <Text style={{ color: t.muted, fontSize: 18 }}>–</Text>
+                <Icon name="remove" size={18} color={t.muted} />
               </View>
             )}
             <View style={styles.choiceText}>
@@ -212,6 +213,61 @@ export function Segmented<V extends string>({ options, value, onChange }: { opti
   );
 }
 
+export type CreatePath = '/create/post' | '/create/moment' | '/create/plan';
+
+/**
+ * What "+" opens (founder, 4 Dec 2026): a calm sheet with Post (photos), Moment (a short video)
+ * and Your plans / Story. `clubName` is set while you're using Nikl as one of your clubs.
+ */
+export function CreateSheet({
+  visible,
+  clubName,
+  onClose,
+  onPick,
+}: {
+  visible: boolean;
+  clubName: string | null;
+  onClose: () => void;
+  onPick: (path: CreatePath) => void;
+}) {
+  const asClub = clubName !== null;
+  return (
+    <Sheet visible={visible} onClose={onClose} label="Create">
+      <SheetTitle body={asClub ? `Posting as ${clubName}` : undefined}>Create</SheetTitle>
+      <CreateRow icon={ICONS.image} label="Post" sub={asClub ? 'Photos for your club’s followers' : 'Photos from a plan, for your followers'} onPress={() => onPick('/create/post')} />
+      <CreateRow icon={ICONS.video} label="Moment" sub="A short video, up to 60 seconds" onPress={() => onPick('/create/moment')} />
+      {asClub ? (
+        <CreateRow icon={ICONS.time} label="Story" sub="A photo or an event, for 24 hours" onPress={() => onPick('/create/plan')} />
+      ) : (
+        <CreateRow icon={ICONS.ticket} label="Your plans" sub="Show friends an event you’re going to, for 24 hours" onPress={() => onPick('/create/plan')} />
+      )}
+      <CreateRow label="Cancel" onPress={onClose} />
+    </Sheet>
+  );
+}
+
+function CreateRow({ icon, label, sub, onPress }: { icon?: IconName; label: string; sub?: string; onPress: () => void }) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={sub ? `${label}. ${sub}` : label}
+      style={({ pressed }) => [styles.createRow, { backgroundColor: pressed ? t.surface2 : 'transparent' }]}>
+      {icon ? (
+        <View style={[styles.createIcon, { borderColor: t.line }]}>
+          <Icon name={icon} size={22} />
+        </View>
+      ) : null}
+      <View style={styles.choiceText}>
+        <Text style={[styles.createLabel, { color: t.ink }, !icon && styles.cancel]}>{label}</Text>
+        {sub ? <Text style={[styles.choiceSub, { color: t.muted }]}>{sub}</Text> : null}
+      </View>
+      {icon ? <Icon name={ICONS.chevron} size={18} color={t.muted} /> : null}
+    </Pressable>
+  );
+}
+
 export const composerStyles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, paddingTop: space.sm + 2, paddingBottom: space.sm + 2, fontSize: fontSize.md + 1, textAlignVertical: 'top' },
   counter: { fontSize: fontSize.sm, alignSelf: 'flex-end' },
@@ -242,4 +298,8 @@ const styles = StyleSheet.create({
   segItem: { flex: 1, minHeight: touchTarget + 8, borderRadius: radius.md - 3, paddingHorizontal: space.sm, paddingVertical: space.sm, justifyContent: 'center' },
   segLabel: { fontSize: fontSize.md, fontWeight: '700' },
   segSub: { fontSize: fontSize.xs + 0.5, marginTop: 1 },
+  createRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget + 12, paddingHorizontal: space.sm, borderRadius: radius.md },
+  createIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  createLabel: { fontSize: fontSize.md + 1, fontWeight: '600', paddingVertical: 2 },
+  cancel: { textAlign: 'center', paddingVertical: space.sm },
 });

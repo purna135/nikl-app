@@ -7,7 +7,8 @@ import { firstUnseen, formatTimeAgo, nextStory, previousStory } from '@nikl/util
 import { openClub, openEvent, openPerson, ReviewPill } from '@/components/feed';
 import { ContentMenu, useContentMenu, type MenuOutcome } from '@/components/safety';
 import { StoryCard, storyAction, storySticker, type StoryEvent } from '@/components/story-card';
-import { ClubAvatar, Icon, PersonAvatar, VerifiedTick } from '@/components/social';
+import { ICONS, Icon } from '@/components/icon';
+import { ClubAvatar, PersonAvatar, VerifiedTick } from '@/components/social';
 import { useHidden } from '@/lib/safety';
 import { postPhotoUrl } from '@/lib/social';
 import { isSeen, markSeen, sendSeen, storyTemplate, useStoryState, useViewerGroups, visibleStoryGroups, type Story, type StoryGroup } from '@/lib/stories';
@@ -60,7 +61,7 @@ export default function StoriesScreen() {
       {body}
       {!playing ? (
         <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close stories" style={[styles.closeAlone, { top: insets.top + space.sm }]}>
-          <Icon name="close" color={WHITE} size={24} />
+          <Icon name={ICONS.close} color={WHITE} size={24} />
         </Pressable>
       ) : null}
     </View>
@@ -360,10 +361,10 @@ function Player({ initialGroups, startKey, loadedAt }: { initialGroups: StoryGro
             accessibilityLabel="More options"
             accessibilityHint={story.mine ? 'Delete this story' : 'Report this story'}
             style={styles.iconButton}>
-            <Icon name="more" color={WHITE} size={22} />
+            <Icon name={ICONS.more} color={WHITE} size={22} />
           </Pressable>
           <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close stories" style={styles.iconButton}>
-            <Icon name="close" color={WHITE} size={24} />
+            <Icon name={ICONS.close} color={WHITE} size={24} />
           </Pressable>
         </View>
       </View>

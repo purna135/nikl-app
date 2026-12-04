@@ -1,6 +1,8 @@
 -- Week 9: featured events, profile editing and photos, follower lists, City Passport, event views.
 begin;
 create extension if not exists pgtap with schema extensions;
+-- The review switch is off by default since P48; these tests check that it still works when on.
+update public.app_settings set value = '"review"' where key = 'moderation_mode';
 select plan(31);
 
 insert into auth.users (id, phone, aud, role) values

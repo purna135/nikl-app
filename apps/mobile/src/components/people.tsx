@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PosterTile } from '@/components/event-card';
 import { openFollowList } from '@/components/follow-list';
+import { Icon, type IconName } from '@/components/icon';
 import { PersonAvatar } from '@/components/social';
 import { T } from '@/components/ui';
 import { postPhotoPaths, type PersonPost, type PersonProfile } from '@/lib/people';
@@ -13,7 +14,7 @@ import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 const GRID_GAP = 2;
 const count = (n: number) => n.toLocaleString('en-IN');
 
-export function openPost(id: string) {
+function openPost(id: string) {
   router.push({ pathname: '/post/[id]', params: { id } });
 }
 
@@ -84,16 +85,19 @@ export function ProfileHeader({ profile, posts, followers, children }: { profile
   );
 }
 
-/** What Nikl decided about one of your own posts, for the badge on its tile. */
+/**
+ * What happened to one of your own posts, for the badge on its tile. Posts go live straight away
+ * (DECISIONS.md P48); a post enough people reported is hidden until Nikl looks.
+ */
 function statusBadge(post: PersonPost): { text: string; tone: 'warn' | 'bad' } | null {
-  if (post.moderation_status === 'pending' || post.moderation_status === 'flagged') return { text: 'Under review', tone: 'warn' };
+  if (post.moderation_status === 'flagged') return { text: 'Hidden for now', tone: 'warn' };
   if (post.moderation_status === 'rejected') return { text: 'Removed', tone: 'bad' };
   return null;
 }
 
 /**
- * A person's posts, three to a row. On your own profile (`own`), posts being checked say
- * "Under review" and removed ones say "Removed" with Nikl's reason underneath.
+ * A person's posts, three to a row. On your own profile (`own`), reported posts say "Hidden for
+ * now" and removed ones say "Removed" with Nikl's reason underneath.
  */
 export function PersonPostGrid({ posts, width, own = false }: { posts: PersonPost[]; width: number; own?: boolean }) {
   const t = useNiklTheme();
@@ -132,7 +136,7 @@ export function PersonPostGrid({ posts, width, own = false }: { posts: PersonPos
               ) : null}
               {paths.length > 1 && (
                 <View style={styles.multi} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text style={styles.multiText}>⧉</Text>
+                  <Icon name="copy" size={16} color="#FFFFFF" />
                 </View>
               )}
               {badge && (
@@ -155,7 +159,43 @@ export function PersonPostGrid({ posts, width, own = false }: { posts: PersonPos
   );
 }
 
+/**
+ * Icon tabs under a profile header (posts, Moments, passport, saved), like Instagram. The current
+ * tab is underlined and its icon filled.
+ */
+export function ProfileTabs<K extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: { key: K; label: string; icon: IconName; iconOn: IconName }[];
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  const t = useNiklTheme();
+  return (
+    <View style={[styles.tabs, { borderBottomColor: t.hair }]} accessibilityRole="tablist">
+      {tabs.map((tab) => {
+        const on = tab.key === value;
+        return (
+          <Pressable
+            key={tab.key}
+            onPress={() => onChange(tab.key)}
+            accessibilityRole="tab"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: on }}
+            style={({ pressed }) => [styles.tab, { borderBottomColor: on ? t.ink : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
+            <Icon name={on ? tab.iconOn : tab.icon} size={24} color={on ? t.ink : t.muted} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
+  tab: { flex: 1, minHeight: touchTarget + 4, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1.5 },
   head: { gap: space.md },
   profRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   stats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
@@ -167,7 +207,6 @@ const styles = StyleSheet.create({
   bioText: { marginTop: space.xs, lineHeight: 21 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   multi: { position: 'absolute', top: 6, right: 6 },
-  multiText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   badge: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
   removed: { fontSize: fontSize.sm, lineHeight: 18 },

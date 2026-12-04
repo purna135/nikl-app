@@ -7,4 +7,6 @@ export type EventsMapProps = {
   selectedId: string | null;
   /** A pin was tapped (id), or the empty map was tapped (null). */
   onSelect: (id: string | null) => void;
+  /** When the map can't load: offers a button that switches Explore to the list. */
+  onShowList?: () => void;
 };

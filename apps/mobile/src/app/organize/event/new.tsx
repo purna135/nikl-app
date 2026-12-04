@@ -7,6 +7,7 @@ import { ChoiceChips, Field, FieldError, Input, PrefixInput, SwitchRow, TextButt
 import { PinField } from '@/components/event-form/pin-field';
 import { PosterField } from '@/components/event-form/poster-field';
 import { DateSheet, PickerButton, shownDay, shownTime, TimeSheet } from '@/components/event-form/when-pickers';
+import { Icon, ICONS, type IconName } from '@/components/icon';
 import { Button, EmptyState } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
 import { useAuth } from '@/lib/auth';
@@ -403,10 +404,10 @@ function TierRow({
   );
 }
 
-/** − 4 weeks + */
+/** [-] 4 weeks [+] */
 function Stepper({ value, min, max, onChange, unit }: { value: number; min: number; max: number; onChange: (n: number) => void; unit: string }) {
   const t = useNiklTheme();
-  const button = (glyph: string, label: string, next: number, disabled: boolean) => (
+  const button = (icon: IconName, label: string, next: number, disabled: boolean) => (
     <Pressable
       onPress={() => onChange(next)}
       disabled={disabled}
@@ -414,7 +415,7 @@ function Stepper({ value, min, max, onChange, unit }: { value: number; min: numb
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.step, { backgroundColor: t.surface2, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}>
-      <Text style={[styles.stepGlyph, { color: t.ink }]}>{glyph}</Text>
+      <Icon name={icon} size={20} color={t.ink} />
     </Pressable>
   );
   return (
@@ -429,11 +430,11 @@ function Stepper({ value, min, max, onChange, unit }: { value: number; min: numb
         if (e.nativeEvent.actionName === 'increment' && value < max) onChange(value + 1);
         if (e.nativeEvent.actionName === 'decrement' && value > min) onChange(value - 1);
       }}>
-      {button('−', 'Fewer weeks', value - 1, value <= min)}
+      {button('remove', 'Fewer weeks', value - 1, value <= min)}
       <Text style={[styles.stepValue, { color: t.ink }]}>
         {value} {unit}
       </Text>
-      {button('+', 'More weeks', value + 1, value >= max)}
+      {button(ICONS.add, 'More weeks', value + 1, value >= max)}
     </View>
   );
 }
@@ -449,6 +450,5 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: space.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   step: { minWidth: touchTarget, minHeight: touchTarget, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  stepGlyph: { fontSize: 22, fontWeight: '600' },
   stepValue: { fontSize: 16, fontWeight: '700', minWidth: 72, textAlign: 'center' },
 });

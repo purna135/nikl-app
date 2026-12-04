@@ -1,296 +1,337 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { categoryById, formatEventWhen, formatIndianPhone } from '@nikl/utils';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Image } from 'expo-image';
+import { router, type Href } from 'expo-router';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { EventCard } from '@/components/event-card';
+import { Icon, ICONS } from '@/components/icon';
 import { CityPassport } from '@/components/passport';
 import { AccountSheet, AccountTitle } from '@/components/organize/account-switcher';
 import { ClubHome } from '@/components/organize/club-home';
-import { PersonPostGrid, ProfileHeader } from '@/components/people';
-import { Button, EmptyState, Screen, T } from '@/components/ui';
+import { PersonPostGrid, ProfileHeader, ProfileTabs } from '@/components/people';
+import { Button, EmptyState, IconAction, Skeleton, T } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
+import { openMoment } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
-import { fetchCheckinDates } from '@/lib/checkin';
 import { useExploreEvents } from '@/lib/explore';
 import { useFocusData } from '@/lib/focus-data';
+import { checkPendingMoments } from '@/lib/moments';
 import { usePersonProfile } from '@/lib/people';
-import { isProfileComplete, useMyProfile, type MyProfile } from '@/lib/profile';
-import { logOut } from '@/lib/push';
+import { fetchMyMoments, isProfileComplete, useMyProfile, type MyMoment, type MyProfile } from '@/lib/profile';
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
-import { supabaseConfigured } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+
+const openSettings = () => router.push('/settings' as Href);
+
+/** The gear at the top right of the You tab: every option and setting lives behind it. */
+function SettingsButton() {
+  return <IconAction icon={ICONS.settings} label="Settings" hint="Notifications, privacy, your clubs, your data and log out" onPress={openSettings} />;
+}
+
+/** The You tab without an account: a title, the gear, and what to do. */
+function PlainScreen({ title, children }: { title: string; children: ReactNode }) {
+  const t = useNiklTheme();
+  return (
+    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { color: t.ink }]} accessibilityRole="header">
+          {title}
+        </Text>
+        <SettingsButton />
+      </View>
+      <ScrollView contentContainerStyle={styles.plain}>{children}</ScrollView>
+    </SafeAreaView>
+  );
+}
 
 export default function ProfileScreen() {
   const { loading, session } = useAuth();
 
   if (!supabaseConfigured) {
     return (
-      <Screen>
-        <T variant="title">You</T>
+      <PlainScreen title="You">
         <EmptyState emoji="🔌" title="Not connected yet" body="Copy the mobile values from .env.example into apps/mobile/.env, then restart Expo." />
-      </Screen>
+      </PlainScreen>
     );
   }
 
   if (loading) {
     return (
-      <Screen>
-        <ActivityIndicator style={{ marginTop: space.xxl }} accessibilityLabel="Loading your profile" />
-      </Screen>
+      <PlainScreen title="You">
+        <HeaderSkeleton />
+      </PlainScreen>
     );
   }
 
   if (!session) {
     return (
-      <Screen>
-        <T variant="title">You</T>
-        <EmptyState emoji="👋" title="Log in to Nikl" body="Use your phone number. We'll text you a 6-digit code, no password needed." />
+      <PlainScreen title="You">
+        <EmptyState emoji="👋" title="Log in to Nikl" body="Use your phone number. We’ll text you a 6-digit code, no password needed." />
         <Button label="Log in with your phone" onPress={() => router.push('/login')} />
-        <SettingsRow
-          emoji="🔒"
-          title="Privacy"
-          sub="Anonymous usage data on this phone"
-          hint="Opens your settings"
-          onPress={() => router.push('/settings/notifications')}
-        />
-      </Screen>
+      </PlainScreen>
     );
   }
 
-  return <SignedInProfile userId={session.user.id} phone={session.user.phone} />;
+  return <SignedInProfile userId={session.user.id} />;
 }
 
-function SignedInProfile({ userId, phone }: { userId: string; phone?: string }) {
-  const t = useNiklTheme();
+function SignedInProfile({ userId }: { userId: string }) {
   const { profile, loading } = useMyProfile(userId);
   const acting = useActingAs();
   const [switching, setSwitching] = useState(false);
-  const phoneText = phone ? formatIndianPhone(`+${phone}`) : 'Not available';
 
   // Coming back to this tab reloads the profile; keep showing the last one meanwhile.
   // While your clubs load, don't flash your own profile if you were last using Nikl as a club.
   if ((loading && !profile) || (acting.acting.kind === 'club' && !acting.club && acting.clubsLoading)) {
     return (
-      <Screen>
-        <ActivityIndicator style={{ marginTop: space.xxl }} accessibilityLabel="Loading your profile" />
-      </Screen>
+      <PlainScreen title="You">
+        <HeaderSkeleton />
+      </PlainScreen>
     );
   }
 
   if (!isProfileComplete(profile)) {
     return (
-      <Screen>
-        <T variant="title">You</T>
-        <EmptyState emoji="✍️" title="Finish setting up" body="Add your name, a username and what you're into, so we can show you plans you'll like." />
+      <PlainScreen title="You">
+        <EmptyState emoji="✍️" title="Finish setting up" body="Add your name, a username and what you’re into, so we can show you plans you’ll like." />
         <Button label="Set up my profile" onPress={() => router.push('/profile-setup')} />
-        <LogOutButton />
-      </Screen>
+      </PlainScreen>
     );
   }
 
   const club = acting.club;
-  const titleLabel = club ? club.handle : (profile?.username ?? 'You');
+  // Your username (or the club's handle) at the top: tap it to switch accounts, like Instagram.
   const header = (
     <>
       <View style={styles.titleRow}>
         <View style={styles.grow}>
           <AccountTitle
-            label={titleLabel}
+            label={club ? club.handle : (profile?.username ?? 'You')}
             spoken={club ? `Using Nikl as ${club.name}` : `Using Nikl as yourself, @${profile?.username ?? ''}`}
             onPress={() => setSwitching(true)}
           />
         </View>
-        {acting.clubs.length > 0 && (
-          <Pressable
-            onPress={() => setSwitching(true)}
-            hitSlop={4}
-            accessibilityRole="button"
-            accessibilityLabel="Switch account"
-            accessibilityHint="Choose yourself or one of your clubs"
-            style={({ pressed }) => [styles.switch, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-            <Text style={[styles.switchText, { color: t.ink }]}>Switch</Text>
-          </Pressable>
-        )}
+        <SettingsButton />
       </View>
       <AccountSheet visible={switching} onClose={() => setSwitching(false)} state={acting} me={profile} />
     </>
   );
 
-  const footer = (
-    <>
-      <SettingsRow
-        emoji="⚙️"
-        title="Settings"
-        sub="Notifications, reminders, privacy"
-        hint="Opens your settings"
-        onPress={() => router.push('/settings/notifications')}
-      />
-      <LogOutButton />
-    </>
-  );
-
   if (club) {
-    return <ClubHome club={club} header={header} footer={footer} onRefreshClubs={acting.refreshClubs} />;
+    return <ClubHome club={club} header={header} onRefreshClubs={acting.refreshClubs} />;
   }
 
-  const details = (
-    <>
-      <View style={styles.chips}>
-        {(profile?.interests ?? []).map((id) => {
-          const c = categoryById(id);
-          return c ? (
-            <View key={id} style={[styles.chip, { backgroundColor: t.tints[c.tint] }]}>
-              <T style={{ color: t.onTint, fontSize: 13, fontWeight: '600' }} accessibilityLabel={c.name}>
-                {c.emoji} {c.short}
-              </T>
-            </View>
-          ) : null;
-        })}
-      </View>
-      <T variant="small">Phone (only you can see this): {phoneText}</T>
-      <Button label="Edit profile" kind="secondary" onPress={() => router.push('/settings/profile')} />
-    </>
-  );
-
-  return (
-    <Screen>
-      {header}
-      <DoorCheckinRow userId={userId} />
-      {profile?.username ? <MyProfileAndPosts profile={profile} username={profile.username} details={details} /> : null}
-      <SavedEvents />
-      {footer}
-    </Screen>
-  );
+  return profile?.username ? <OwnProfile profile={profile} username={profile.username} header={header} /> : null;
 }
 
-/** Logs out (this phone's push notifications stop first). */
-function LogOutButton() {
-  const [busy, setBusy] = useState(false);
-  const press = async () => {
-    setBusy(true);
-    try {
-      await logOut();
-    } finally {
-      setBusy(false);
-    }
-  };
-  return <Button label="Log out" kind="secondary" onPress={press} busy={busy} />;
-}
+type Tab = 'posts' | 'moments' | 'passport' | 'saved';
 
-/** A row that opens a settings screen. */
-function SettingsRow({ emoji, title, sub, hint, onPress }: { emoji: string; title: string; sub: string; hint: string; onPress: () => void }) {
-  const t = useNiklTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${sub}`}
-      accessibilityHint={hint}
-      style={({ pressed }) => [styles.doorRow, { backgroundColor: t.surface2, opacity: pressed ? 0.85 : 1 }]}>
-      <Text style={styles.doorEmoji}>{emoji}</Text>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontWeight: '700' }}>{title}</T>
-        <T variant="small" numberOfLines={1}>
-          {sub}
-        </T>
-      </View>
-      <Text style={[styles.chevron, { color: t.muted }]}>›</Text>
-    </Pressable>
-  );
-}
+const TABS = [
+  { key: 'posts', label: 'Posts', icon: 'grid-outline', iconOn: 'grid' },
+  { key: 'moments', label: 'Moments', icon: 'play-circle-outline', iconOn: 'play-circle' },
+  { key: 'passport', label: 'City Passport', icon: 'ribbon-outline', iconOn: 'ribbon' },
+  { key: 'saved', label: 'Saved events', icon: 'bookmark-outline', iconOn: 'bookmark' },
+] as const;
 
-/**
- * For a club's organizers: opens door check-in. Shown only while they have
- * a date to work, from a week before it until just after it ends.
- */
-function DoorCheckinRow({ userId }: { userId: string }) {
-  const t = useNiklTheme();
-  const load = useCallback(() => fetchCheckinDates(userId), [userId]);
-  const door = useFocusData(`checkin:${userId}`, load);
-  const dates = door.data?.dates ?? [];
-  if (dates.length === 0) return null;
-
-  const first = dates[0];
-  const summary = dates.length === 1 ? `${first.event_title} · ${formatEventWhen(first.starts_at)}` : `${first.event_title} and ${dates.length - 1} more`;
-  return (
-    <Pressable
-      onPress={() => router.push('/checkin')}
-      accessibilityRole="button"
-      accessibilityLabel={`Door check-in. ${summary}`}
-      accessibilityHint="Opens the ticket scanner for your club’s dates"
-      style={({ pressed }) => [styles.doorRow, { backgroundColor: t.surface2, opacity: pressed ? 0.85 : 1 }]}>
-      <Text style={styles.doorEmoji}>🎟️</Text>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontWeight: '700' }}>Door check-in</T>
-        <T variant="small" numberOfLines={1}>
-          {summary}
-        </T>
-      </View>
-      <Text style={[styles.chevron, { color: t.muted }]}>›</Text>
-    </Pressable>
-  );
-}
-
-/** Your profile header (counts) and your posts, with "Under review" and "Removed" on your own tiles. */
-function MyProfileAndPosts({ profile, username, details }: { profile: MyProfile; username: string; details: ReactNode }) {
+/** Your own profile: header with counts, Edit profile, then Posts / Moments / City Passport / Saved. */
+function OwnProfile({ profile, username, header }: { profile: MyProfile; username: string; header: ReactNode }) {
   const t = useNiklTheme();
   const { width } = useWindowDimensions();
   const hidden = useHidden();
   const mine = usePersonProfile(username);
+  const [tab, setTab] = useState<Tab>('posts');
+  const [refreshing, setRefreshing] = useState(false);
   const me = mine.data?.profile ?? null;
   const posts = (mine.data?.posts ?? []).filter((p) => !hidden.posts.has(p.id));
 
-  let header;
+  const refresh = async () => {
+    setRefreshing(true);
+    await mine.refresh();
+    setRefreshing(false);
+  };
+
+  let top;
   if (me) {
-    header = (
-      <ProfileHeader profile={me} posts={posts.length} followers={me.followers}>
-        {details}
-      </ProfileHeader>
-    );
+    top = <ProfileHeader profile={me} posts={posts.length} followers={me.followers} />;
+  } else if (mine.loading) {
+    top = <HeaderSkeleton />;
   } else {
-    // Counts didn't load (yet): the basics we already have.
-    header = (
-      <View style={[styles.card, { backgroundColor: t.surface2 }]}>
-        <T variant="heading">{profile.name}</T>
-        <T variant="muted">
-          @{username}
-          {profile.area ? ` · ${profile.area}` : ''}
+    // Counts didn't load: the basics we already have.
+    top = (
+      <View style={styles.basics}>
+        <T style={styles.name} accessibilityRole="header">
+          {profile.name ?? username}
         </T>
-        {details}
+        <T variant="muted">{[`@${username}`, profile.area].filter(Boolean).join(' · ')}</T>
       </View>
     );
   }
 
-  let grid;
-  if (mine.loading) {
-    grid = <ActivityIndicator color={t.muted} accessibilityLabel="Loading your posts" style={{ marginVertical: space.lg }} />;
-  } else if (mine.failed && !mine.data) {
-    grid = <EmptyState emoji="📡" title="Couldn’t load your posts" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: mine.refresh }} />;
-  } else if (posts.length === 0) {
-    grid = (
-      <EmptyState
-        emoji="📸"
-        title="No posts yet"
-        body="Share photos from the plans you go to. Nikl checks new posts before others see them."
-        action={{ label: 'New post', onPress: () => router.push('/create/post') }}
-      />
+  let content;
+  if (tab === 'posts') {
+    if (mine.loading) {
+      content = <GridSkeleton width={width} />;
+    } else if (mine.failed && !mine.data) {
+      content = (
+        <View style={styles.pad}>
+          <EmptyState emoji="📡" title="Couldn’t load your posts" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: mine.refresh }} />
+        </View>
+      );
+    } else if (posts.length === 0) {
+      content = (
+        <View style={styles.pad}>
+          <EmptyState
+            emoji="📸"
+            title="No posts yet"
+            body="Share photos from the plans you go to. They show up here and for your followers."
+            action={{ label: 'New post', onPress: () => router.push('/create/post') }}
+          />
+        </View>
+      );
+    } else {
+      content = <PersonPostGrid posts={posts} width={width} own />;
+    }
+  } else if (tab === 'moments') {
+    content = <MyMoments width={width} />;
+  } else if (tab === 'passport') {
+    content = (
+      <View style={styles.pad}>
+        <CityPassport username={username} own />
+      </View>
     );
   } else {
-    grid = <PersonPostGrid posts={posts} width={width - space.lg * 2} own />;
+    content = (
+      <View style={styles.pad}>
+        <SavedEvents />
+      </View>
+    );
   }
 
   return (
-    <>
-      {header}
-      <CityPassport username={username} own />
-      <View style={styles.section}>
-        <T variant="heading" accessibilityRole="header">
-          Your posts
-        </T>
-        {grid}
+    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}>
+        {header}
+        <View style={styles.head}>
+          {top}
+          <Button label="Edit profile" kind="secondary" onPress={() => router.push('/settings/profile')} />
+        </View>
+        <ProfileTabs tabs={[...TABS]} value={tab} onChange={setTab} />
+        <View style={styles.tabBody}>{content}</View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const MOMENT_GAP = 2;
+
+/** Your Moments (short videos), three to a row. Ones still being prepared say so. */
+function MyMoments({ width }: { width: number }) {
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const load = useCallback(() => fetchMyMoments(), []);
+  const moments = useFocusData(supabase && userId ? `moments:mine:${userId}` : null, load);
+  const size = Math.floor((width - MOMENT_GAP * 2) / 3);
+  // Videos still being prepared: ask the video service now and then (at most once a minute each),
+  // so one that finished after the composer stopped checking still goes live.
+  const pending = (moments.data ?? [])
+    .filter((m) => m.status === 'uploading' || m.status === 'processing')
+    .map((m) => m.moment_id)
+    .join(',');
+  const { refresh } = moments;
+  useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    const check = () => {
+      void checkPendingMoments(pending.split(',')).then((changed) => {
+        if (active && changed) void refresh();
+      });
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [pending, refresh]);
+
+  if (moments.loading) return <GridSkeleton width={width} tall />;
+  if (!moments.data) {
+    return (
+      <View style={styles.pad}>
+        <EmptyState emoji="📡" title="Couldn’t load your Moments" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: moments.refresh }} />
       </View>
+    );
+  }
+  if (moments.data.length === 0) {
+    return (
+      <View style={styles.pad}>
+        <EmptyState emoji="🎬" title="No Moments yet" body="Short videos you share from your plans show up here." />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.grid}>
+      {moments.data.map((m) => (
+        <MomentTile key={m.moment_id} moment={m} width={size} />
+      ))}
+    </View>
+  );
+}
+
+function momentNote(m: MyMoment): string | null {
+  if (m.moderation_status === 'rejected') return 'Removed';
+  if (m.moderation_status === 'flagged') return 'Hidden for now';
+  if (m.status === 'failed') return 'Didn’t upload';
+  if (m.status !== 'ready') return 'Preparing…';
+  return null;
+}
+
+function MomentTile({ moment, width }: { moment: MyMoment; width: number }) {
+  const t = useNiklTheme();
+  const note = momentNote(moment);
+  const ready = moment.status === 'ready' && moment.moderation_status !== 'rejected';
+  const label = [moment.caption?.trim() || 'Moment', note].filter(Boolean).join(', ');
+  const tile = (
+    <>
+      {moment.thumbnail_url ? (
+        <Image source={{ uri: moment.thumbnail_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={moment.moment_id} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.momentEmpty]}>
+          <Icon name={ICONS.video} size={26} color={t.muted} />
+        </View>
+      )}
+      {note ? (
+        <View style={styles.momentNote}>
+          <Text style={styles.momentNoteText}>{note}</Text>
+        </View>
+      ) : (
+        <View style={styles.momentPlay}>
+          <Icon name={ICONS.play} size={14} color="#FFFFFF" />
+        </View>
+      )}
     </>
+  );
+  const box = { width, height: Math.round((width * 16) / 9), backgroundColor: t.surface2 };
+  if (!ready) {
+    return (
+      <View style={box} accessible accessibilityLabel={label}>
+        {tile}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => openMoment(moment.moment_id)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Plays the Moment"
+      style={({ pressed }) => [box, { opacity: pressed ? 0.85 : 1 }]}>
+      {tile}
+    </Pressable>
   );
 }
 
@@ -307,20 +348,16 @@ function SavedEvents() {
     explore.refresh();
   };
 
-  let body;
   if (saves.loading || explore.loading) {
-    body = <ActivityIndicator color={t.muted} accessibilityLabel="Loading saved events" style={{ marginVertical: space.lg }} />;
-  } else if ((saves.failed && !saves.data) || (explore.error && explore.rows.length === 0)) {
-    body = (
-      <EmptyState
-        emoji="📡"
-        title="Couldn’t load your saved events"
-        body="Check your internet connection and try again."
-        action={{ label: 'Try again', onPress: retry }}
-      />
+    return <ActivityIndicator color={t.muted} accessibilityLabel="Loading saved events" style={{ marginVertical: space.lg }} />;
+  }
+  if ((saves.failed && !saves.data) || (explore.error && explore.rows.length === 0)) {
+    return (
+      <EmptyState emoji="📡" title="Couldn’t load your saved events" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: retry }} />
     );
-  } else if (saved.length === 0) {
-    body = (
+  }
+  if (saved.length === 0) {
+    return (
       <EmptyState
         emoji="🔖"
         title="Nothing saved yet"
@@ -328,30 +365,66 @@ function SavedEvents() {
         action={{ label: 'Find something to do', onPress: () => router.navigate('/explore') }}
       />
     );
-  } else {
-    body = saved.map((e) => <EventCard key={e.event_id} event={e} />);
   }
-
   return (
-    <View style={styles.section}>
-      <T variant="heading" accessibilityRole="header">
-        Saved
-      </T>
-      {body}
+    <View style={styles.saved}>
+      {saved.map((e) => (
+        <EventCard key={e.event_id} event={e} />
+      ))}
+    </View>
+  );
+}
+
+/** Grey shapes where the profile header will be. */
+function HeaderSkeleton() {
+  return (
+    <View style={styles.skeleton}>
+      <View style={styles.skeletonRow}>
+        <Skeleton width={82} height={82} round />
+        <View style={styles.skeletonStats}>
+          <Skeleton width={52} height={34} />
+          <Skeleton width={52} height={34} />
+          <Skeleton width={52} height={34} />
+        </View>
+      </View>
+      <Skeleton width="45%" height={16} />
+      <Skeleton width="70%" height={14} />
+    </View>
+  );
+}
+
+/** Grey tiles where the grid will be. */
+function GridSkeleton({ width, tall = false }: { width: number; tall?: boolean }) {
+  const size = Math.floor((width - MOMENT_GAP * 2) / 3);
+  const height = tall ? Math.round((size * 16) / 9) : size;
+  return (
+    <View style={styles.grid} accessibilityLabel="Loading" accessible>
+      {Array.from({ length: 6 }, (_, i) => (
+        <Skeleton key={i} width={size} height={height} style={{ borderRadius: 0 }} />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  screen: { flex: 1 },
+  scroll: { flexGrow: 1, paddingBottom: space.xxl },
+  plain: { flexGrow: 1, padding: space.lg, paddingTop: space.sm, gap: space.lg },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, paddingRight: space.sm, minHeight: touchTarget + 12 },
+  title: { flex: 1, fontSize: fontSize.xxl, fontWeight: '700', letterSpacing: -0.4 },
   grow: { flex: 1, minWidth: 0 },
-  switch: { minHeight: touchTarget - 8, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
-  switchText: { fontSize: fontSize.md, fontWeight: '600' },
-  card: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginVertical: space.xs },
-  chip: { paddingHorizontal: space.sm + 2, paddingVertical: space.xs + 2, borderRadius: radius.pill },
-  section: { gap: space.md },
-  doorRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md, minHeight: touchTarget + 12 },
-  doorEmoji: { fontSize: 24 },
-  chevron: { fontSize: fontSize.xxl, fontWeight: '600' },
+  head: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.lg, gap: space.md },
+  basics: { gap: 2 },
+  name: { fontWeight: '700' },
+  tabBody: { paddingTop: MOMENT_GAP },
+  pad: { padding: space.lg },
+  saved: { gap: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: MOMENT_GAP },
+  momentEmpty: { alignItems: 'center', justifyContent: 'center' },
+  momentNote: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
+  momentNoteText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
+  momentPlay: { position: 'absolute', top: 6, right: 6 },
+  skeleton: { gap: space.sm },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.xs },
+  skeletonStats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
 });

@@ -51,8 +51,6 @@ export type EditableProfile = {
   area: string | null;
   interests: string[];
   avatarPath: string | null;
-  /** A new photo or bio is waiting for Nikl's check (others still see the old one). */
-  waitingForCheck: boolean;
 };
 
 /** The signed-in person's profile as it is now, for the edit form. Null: not set up. Throws on failure. */
@@ -60,7 +58,7 @@ export async function fetchEditableProfile(userId: string): Promise<EditableProf
   if (!supabase) return null;
   const [{ data, error }, { data: own }] = await Promise.all([
     supabase.from('profiles').select('name, username, bio, area, interests, avatar_url').eq('id', userId).maybeSingle(),
-    // A new photo or bio waiting for Nikl's check (P20): shown here so it doesn't look lost.
+    // A photo or bio held back before P48 (or while the admin review switch is on): shown here so it doesn't look lost.
     supabase.from('profiles_private').select('profile_pending').eq('id', userId).maybeSingle(),
   ]);
   if (error) throw error;
@@ -76,7 +74,6 @@ export async function fetchEditableProfile(userId: string): Promise<EditableProf
     // Only interests that are still on the list (the form can't show, or remove, any others).
     interests: (data.interests ?? []).filter((id) => categoryById(id) !== undefined),
     avatarPath: pendingAvatar ?? data.avatar_url,
-    waitingForCheck: pendingBio !== null || pendingAvatar !== null,
   };
 }
 
@@ -88,25 +85,22 @@ function profileMessage(error: { code?: string; message?: string }): string {
 }
 
 /**
- * What saving did: `problem` to show when it didn't work; `pending` when a new photo or bio waits
- * for Nikl's check before others see it (DECISIONS.md P20).
+ * Saves name, username, bio, area and interests. They go live straight away (DECISIONS.md P48).
+ * Returns a message to show when it didn't work, else null.
  */
-export type SaveResult = { problem: string | null; pending: boolean };
-
-/** Saves name, username, bio, area and interests. */
-export async function saveProfile(p: { name: string; username: string; bio: string; area: string; interests: string[] }): Promise<SaveResult> {
-  if (!supabase) return { problem: SAVE_FAILED, pending: false };
+export async function saveProfile(p: { name: string; username: string; bio: string; area: string; interests: string[] }): Promise<string | null> {
+  if (!supabase) return SAVE_FAILED;
   try {
-    const { data, error } = await supabase.rpc('update_profile', {
+    const { error } = await supabase.rpc('update_profile', {
       p_name: p.name,
       p_username: p.username,
       p_bio: p.bio,
       p_area: p.area,
       p_interests: p.interests,
     });
-    return error ? { problem: profileMessage(error), pending: false } : { problem: null, pending: data === 'pending' };
+    return error ? profileMessage(error) : null;
   } catch {
-    return { problem: SAVE_FAILED, pending: false };
+    return SAVE_FAILED;
   }
 }
 
@@ -114,13 +108,32 @@ export async function saveProfile(p: { name: string; username: string; bio: stri
  * Sets the profile photo to a photo you uploaded (the path uploadPhoto returns), or removes it
  * (null). Returns a message to show when it didn't work, else null.
  */
-export async function setProfilePhoto(path: string | null): Promise<SaveResult> {
-  if (!supabase) return { problem: SAVE_FAILED, pending: false };
+export async function setProfilePhoto(path: string | null): Promise<string | null> {
+  if (!supabase) return SAVE_FAILED;
   try {
     // The database takes null to remove the photo; the generated types only say text.
-    const { data, error } = await supabase.rpc('set_profile_photo', { p_path: path as string });
-    return error ? { problem: profileMessage(error), pending: false } : { problem: null, pending: data === 'pending' };
+    const { error } = await supabase.rpc('set_profile_photo', { p_path: path as string });
+    return error ? profileMessage(error) : null;
   } catch {
-    return { problem: SAVE_FAILED, pending: false };
+    return SAVE_FAILED;
   }
+}
+
+/** One of your Moments (short videos), for the Moments tab on your profile. */
+export type MyMoment = {
+  moment_id: string;
+  author_type: string;
+  status: string;
+  caption: string | null;
+  thumbnail_url: string | null;
+  created_at: string;
+  moderation_status: string;
+};
+
+/** The Moments you made (yourself, newest first, up to 100). Throws on failure (for useFocusData). */
+export async function fetchMyMoments(): Promise<MyMoment[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('my_moments');
+  if (error) throw error;
+  return ((data ?? []) as MyMoment[]).filter((m) => m.author_type === 'user');
 }

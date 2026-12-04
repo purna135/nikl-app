@@ -2,8 +2,8 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useNiklTheme } from '@/theme';
 
 /**
- * Launch tab bar (DEV_PLAN §1): Home · Explore · Tickets · You.
- * Moments joins in P1. Explore opens on the map by default (week 3).
+ * Tab bar: Home (events) · Explore · Moments (photos and short videos) · Tickets · You.
+ * Explore opens on the map by default (week 3). Android allows at most 5 tabs.
  */
 export default function AppTabs() {
   const t = useNiklTheme();
@@ -16,6 +16,10 @@ export default function AppTabs() {
       <NativeTabs.Trigger name="explore">
         <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="moments">
+        <NativeTabs.Trigger.Label>Moments</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'play.rectangle', selected: 'play.rectangle.fill' }} md="smart_display" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="tickets">
         <NativeTabs.Trigger.Label>Tickets</NativeTabs.Trigger.Label>

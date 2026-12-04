@@ -31,7 +31,7 @@ const NETWORK = 'Couldn’t reach Nikl. Check your internet connection and try a
  * The database explains booking problems in plain words (code 22023, e.g. "Only 2 Regular left.";
  * P0001, "You’re doing that a lot…"); show those as they are, and a general message for anything else.
  */
-export function bookingMessage(error: { code?: string; message?: string } | null | undefined, fallback = NETWORK): string {
+function bookingMessage(error: { code?: string; message?: string } | null | undefined, fallback = NETWORK): string {
   if ((error?.code === '22023' || error?.code === 'P0001') && error.message) return error.message;
   if (error?.code === '42501') return 'Log in to book.';
   return fallback;
@@ -52,7 +52,7 @@ export async function fetchMyBookings(): Promise<MyBooking[]> {
   })) as MyBooking[];
 }
 
-export async function quoteBooking(occurrenceId: string, items: Selection, promo: string | null): Promise<Quote> {
+async function quoteBooking(occurrenceId: string, items: Selection, promo: string | null): Promise<Quote> {
   if (!supabase) throw new BookingError(NETWORK);
   const { data, error } = await supabase.rpc('quote_booking', {
     p_occurrence_id: occurrenceId,

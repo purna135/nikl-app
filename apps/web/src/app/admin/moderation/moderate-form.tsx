@@ -4,8 +4,8 @@ import { useActionState } from "react";
 import type { ActionResult } from "@/lib/errors";
 import { moderateAction } from "../actions";
 
-/** Approve or remove one post, story or profile change. Removing asks for a reason, which the person sees. */
-export function ModerateForm({ targetType, targetId }: { targetType: "post" | "story" | "profile"; targetId: string }) {
+/** Approve or remove one post, story, comment, Moment or profile change. Removing asks for a reason, which the person sees. */
+export function ModerateForm({ targetType, targetId }: { targetType: "post" | "story" | "comment" | "moment" | "profile"; targetId: string }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(moderateAction, null);
   if (state?.ok) {
     return (

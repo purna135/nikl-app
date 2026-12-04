@@ -43,9 +43,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Nikl uses your photos only when you pick them for a post, your plans or your profile photo.",
-          "cameraPermission": "Club teams use the camera to scan tickets at the door.",
-          "microphonePermission": false
+          "photosPermission": "Nikl uses your photos and videos only when you pick them for a post, a Moment, your plans or your profile photo.",
+          "cameraPermission": "Nikl uses the camera when you record a Moment, and for club organizers to scan tickets at the door.",
+          "microphonePermission": "Nikl records sound only while you record a Moment."
         }
       ],
       [
@@ -63,7 +63,8 @@
           "color": "#D81B60",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

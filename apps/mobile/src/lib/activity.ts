@@ -71,8 +71,21 @@ export function useUnreadActivity(): number {
   return userId ? (data ?? 0) : 0;
 }
 
+const MOMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Opens one Moment in the Moments tab. Typed routes only learn new screens when the dev server
+ * runs, so the address is passed as a plain string.
+ */
+export function openMoment(id: string) {
+  router.navigate({ pathname: '/moments', params: { id } } as unknown as Href);
+}
+
 /** Opens an Activity item or a tapped notification. Unknown paths open Home. */
 export function openAppPath(path: string | null | undefined) {
+  // A comment on your Moment: "/moments?id=<moment id>" (links.ts only knows paths, not "?id=").
+  const moment = path ? /^\/moments\?id=([^&#]+)/.exec(path) : null;
+  if (moment && MOMENT_ID.test(moment[1])) return openMoment(moment[1]);
   const href = appPathForLink(path);
   // Tabs are switched to, not stacked.
   if (href === '/' || href === '/tickets' || href === '/profile' || href === '/explore') router.navigate(href);

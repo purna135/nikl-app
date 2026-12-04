@@ -20,7 +20,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventTime, formatEventWhen, parseTicketScan } from '@nikl/utils';
-import { Button, EmptyState, T } from '@/components/ui';
+import { Icon, ICONS } from '@/components/icon';
+import { Button, EmptyState, IconAction, T, TopBar } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useNow } from '@/lib/booking';
@@ -50,9 +51,9 @@ const LIST_MS = 2 * 60_000;
 
 /** Result colours: they mean go, careful and stop, so they stay the same in light and dark mode. */
 const TONES = {
-  go: { bg: '#15803D', glyph: '✓' },
-  wait: { bg: '#B45309', glyph: '!' },
-  stop: { bg: '#B91C1C', glyph: '✕' },
+  go: { bg: '#15803D', icon: ICONS.check },
+  wait: { bg: '#B45309', icon: 'alert' },
+  stop: { bg: '#B91C1C', icon: ICONS.close },
 } as const;
 type Tone = keyof typeof TONES;
 
@@ -142,25 +143,11 @@ export default function DoorScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <View style={{ flex: 1 }} accessible accessibilityRole="header">
-          <T variant="heading" numberOfLines={1}>
-            {info?.event_title ?? 'Door check-in'}
-          </T>
-          {info ? (
-            <T variant="small" numberOfLines={1}>
-              {[formatEventWhen(info.starts_at), info.venue_name].filter(Boolean).join(' · ')}
-            </T>
-          ) : null}
-        </View>
-      </View>
+      <TopBar
+        title={info?.event_title ?? 'Door check-in'}
+        sub={info ? [formatEventWhen(info.starts_at), info.venue_name].filter(Boolean).join(' · ') : null}
+        onBack={goBack}
+      />
       {body}
     </SafeAreaView>
   );
@@ -459,7 +446,7 @@ function ResultCard({ card, canUndo, undoing, onUndo }: { card: Card; canUndo: b
     <View style={[styles.result, { backgroundColor: tone.bg }]} accessibilityLiveRegion="assertive">
       <View style={styles.resultRow} accessible accessibilityLabel={[card.title, ...card.lines].join('. ')}>
         <View style={styles.glyphCircle}>
-          <Text style={[styles.glyph, { color: tone.bg }]}>{tone.glyph}</Text>
+          <Icon name={tone.icon} size={26} color={tone.bg} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.resultTitle}>{card.title}</Text>
@@ -517,14 +504,7 @@ function StatusBanner({ door, now, onDismiss }: { door: DoorState; now: Date; on
           <T variant="small" style={{ color: t.ink, flex: 1 }} accessibilityRole="alert">
             {n.text}
           </T>
-          <Pressable
-            onPress={() => onDismiss(n.id)}
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss"
-            hitSlop={8}
-            style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={{ color: t.muted, fontSize: fontSize.lg }}>✕</Text>
-          </Pressable>
+          <IconAction icon={ICONS.close} size={20} color={t.muted} label="Dismiss" onPress={() => onDismiss(n.id)} />
         </View>
       ))}
     </View>
@@ -578,22 +558,17 @@ function GuestRow({ guest: g, busy, disabled, onCheckIn }: { guest: Guest; busy:
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { padding: space.lg },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
   content: { padding: space.lg, paddingTop: space.xs, gap: space.lg, paddingBottom: space.xxl },
   counts: { gap: 2 },
   banners: { gap: space.sm },
   banner: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   notice: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  dismiss: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   camera: { height: 260, borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cameraNote: { borderRadius: radius.lg, padding: space.lg, gap: space.sm, alignItems: 'center', justifyContent: 'center', minHeight: 160 },
   frame: { width: 180, height: 180, borderRadius: radius.lg, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)', pointerEvents: 'none' },
   result: { borderRadius: radius.lg, padding: space.lg, gap: space.md, minHeight: 88, justifyContent: 'center' },
   resultRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   glyphCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 24, fontWeight: '800' },
   resultTitle: { color: '#FFFFFF', fontSize: fontSize.xxl, fontWeight: '800', letterSpacing: -0.4 },
   resultName: { color: '#FFFFFF', fontSize: fontSize.xl, fontWeight: '700' },
   resultLine: { color: '#FFFFFF', fontSize: fontSize.lg, fontWeight: '500' },

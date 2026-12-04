@@ -1,6 +1,8 @@
 -- Stories, user posts, follow privacy, reports, blocks and moderation.
 begin;
 create extension if not exists pgtap with schema extensions;
+-- The review switch is off by default since P48; these tests check that it still works when on.
+update public.app_settings set value = '"review"' where key = 'moderation_mode';
 select plan(40);
 
 -- People: organizer, alice, bob, carol, dan (4 reporters need 3 others), admin

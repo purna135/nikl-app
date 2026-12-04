@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
 import type { Tone } from '@/lib/event-form';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
@@ -174,31 +173,6 @@ export function SectionTitle({ children, note }: { children: string; note?: stri
   );
 }
 
-/** Goes back, or to `fallback` when the screen was opened straight from a link. */
-export function goBackOr(fallback: Href) {
-  if (router.canGoBack()) router.back();
-  else router.replace(fallback);
-}
-
-/** ← and a title, like Settings. */
-export function TopBar({ title, onBack, right }: { title: string; onBack: () => void; right?: ReactNode }) {
-  const t = useNiklTheme();
-  return (
-    <View style={styles.topBar}>
-      <Pressable
-        onPress={onBack}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-        <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-      </Pressable>
-      <Text style={[styles.topTitle, { color: t.ink }]} accessibilityRole="header" numberOfLines={1}>
-        {title}
-      </Text>
-      {right}
-    </View>
-  );
-}
 
 export const formStyles = StyleSheet.create({
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.sm },
@@ -239,8 +213,4 @@ const styles = StyleSheet.create({
   textButtonLabel: { fontSize: fontSize.md + 1, fontWeight: '600' },
   sectionHead: { gap: space.xs },
   sectionTitle: { fontSize: fontSize.lg + 1, fontWeight: '700', letterSpacing: -0.2 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  topTitle: { flex: 1, fontSize: fontSize.xl, fontWeight: '700', letterSpacing: -0.3 },
 });

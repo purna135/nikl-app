@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { router, type Href } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View, type RefreshControlProps } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type RefreshControlProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { goBack, TopBar } from '@/components/ui';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 /**
@@ -13,12 +14,11 @@ export function openOrganize(path: string) {
 }
 
 /** Back to the screen before, or to the You tab (where the club lives) when there is none. */
-export function goBackToYou() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/profile');
+function goBackToYou() {
+  goBack('/profile');
 }
 
-/** A club tool screen: ← back, a title with the club's name under it, and scrolling content. */
+/** A club tool screen: back, a title with the club's name under it, and scrolling content. */
 export function OrganizeScreen({
   title,
   sub,
@@ -33,25 +33,7 @@ export function OrganizeScreen({
   const t = useNiklTheme();
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBackToYou}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <View style={styles.titleBox} accessible accessibilityRole="header" accessibilityLabel={sub ? `${title}, ${sub}` : title}>
-          <Text style={[styles.title, { color: t.ink }]} numberOfLines={1}>
-            {title}
-          </Text>
-          {sub ? (
-            <Text style={[styles.sub, { color: t.muted }]} numberOfLines={1}>
-              {sub}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      <TopBar title={title} sub={sub} onBack={goBackToYou} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
@@ -98,12 +80,6 @@ export const organizeStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { paddingHorizontal: space.lg, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  titleBox: { flex: 1, minWidth: 0 },
-  title: { fontSize: fontSize.lg + 2, fontWeight: '700' },
-  sub: { fontSize: fontSize.sm },
   content: { padding: space.lg, paddingTop: space.sm, gap: space.lg, flexGrow: 1 },
   pill: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2 },
   pillText: { fontSize: fontSize.xs + 0.5, fontWeight: '700' },

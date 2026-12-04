@@ -3,9 +3,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 import { CATEGORIES } from '@nikl/utils';
 import { ComposerFrame, Section, type DiscardCopy } from '@/components/composer';
-import { ChoiceChips, Field, FieldError, Input, SwitchRow, goBackOr } from '@/components/event-form/form-bits';
+import { ChoiceChips, Field, FieldError, Input, SwitchRow } from '@/components/event-form/form-bits';
 import { PosterField } from '@/components/event-form/poster-field';
-import { Button, EmptyState } from '@/components/ui';
+import { Button, EmptyState, goBack } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { manageEventHref } from '@/lib/event-form';
 import { showFlash } from '@/lib/flash';
@@ -123,7 +123,7 @@ function EditForm({ eventId, userId, initial }: { eventId: string; userId: strin
       return;
     }
     showFlash('Saved.');
-    goBackOr(manageEventHref(eventId));
+    goBack(manageEventHref(eventId));
   }
 
   const footer = (

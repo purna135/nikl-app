@@ -147,7 +147,7 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
       setPhotoProblem('Couldn’t upload your photo. Check your internet connection and try again.');
       return;
     }
-    const { problem, pending } = await setProfilePhoto(path);
+    const problem = await setProfilePhoto(path);
     setPhotoBusy(null);
     if (problem) {
       await removePhotos(client, userId, [path]);
@@ -156,8 +156,7 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
     }
     setAvatar(path);
     profileChanged();
-    // While Nikl checks new photos (P20), others keep seeing the old one until it's approved.
-    showFlash(pending ? 'Photo sent for a quick check. Others see it once Nikl approves it.' : 'Profile photo updated');
+    showFlash('Profile photo updated');
   }
 
   function removePhoto() {
@@ -170,7 +169,7 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
         onPress: async () => {
           setPhotoBusy('remove');
           setPhotoProblem(null);
-          const { problem } = await setProfilePhoto(null);
+          const problem = await setProfilePhoto(null);
           setPhotoBusy(null);
           if (problem) {
             setPhotoProblem(problem);
@@ -199,14 +198,14 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
     setBusy(true);
     setError(null);
     const p = parsed.data;
-    const { problem, pending } = await saveProfile({ name: p.name, username: p.username, bio: bio.trim(), area: p.area, interests: p.interests });
+    const problem = await saveProfile({ name: p.name, username: p.username, bio: bio.trim(), area: p.area, interests: p.interests });
     setBusy(false);
     if (problem) {
       setError(problem);
       return;
     }
     profileChanged();
-    showFlash(pending ? 'Saved. Your new bio shows once Nikl checks it.' : 'Profile saved');
+    showFlash('Profile saved');
     leave();
   }
 
@@ -255,9 +254,6 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
         <Text style={[styles.error, { color: t.like }]} accessibilityLiveRegion="polite">
           {photoProblem}
         </Text>
-      )}
-      {initial.waitingForCheck && (
-        <T variant="small">Your new photo or bio is waiting for a quick check by Nikl. Others see it once it&apos;s approved.</T>
       )}
 
       <View style={styles.field}>

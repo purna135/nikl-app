@@ -4,10 +4,10 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleS
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen, formatPaise } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
-import { Pill, SectionTitle, TextButton, TopBar, formStyles, goBackOr } from '@/components/event-form/form-bits';
+import { Pill, SectionTitle, TextButton, formStyles } from '@/components/event-form/form-bits';
 import { PinField } from '@/components/event-form/pin-field';
 import { PromoSection } from '@/components/event-form/promo-section';
-import { Button, EmptyState, T } from '@/components/ui';
+import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   dateHref,
@@ -88,7 +88,7 @@ export default function ManageEventScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <TopBar title="Manage event" onBack={() => goBackOr('/')} />
+      <TopBar title="Manage event" onBack={() => goBack('/')} />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -164,7 +164,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       {
         text: 'Delete draft',
         style: 'destructive',
-        onPress: () => void run('delete', () => deleteDraft(event.id), 'Draft deleted.', () => goBackOr('/')),
+        onPress: () => void run('delete', () => deleteDraft(event.id), 'Draft deleted.', () => goBack('/')),
       },
     ]);
 

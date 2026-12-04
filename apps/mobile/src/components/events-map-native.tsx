@@ -4,7 +4,7 @@ import { Camera, MapView, MarkerView, setAccessToken, type MapState } from '@rnm
 import { BBSR_CENTER, stackOffsetPx } from '@nikl/utils';
 import { categoryLook } from '@/lib/explore';
 import { space, useNiklTheme } from '@/theme';
-import { T } from './ui';
+import { Button, T } from './ui';
 import type { EventsMapProps, MapPoint } from './events-map-types';
 
 const TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN;
@@ -26,7 +26,7 @@ function pinCoordinate(p: MapPoint, zoom: number): [number, number] {
 }
 
 /** Native Mapbox map with one tappable emoji pin per event. Only loaded in builds that include Mapbox. */
-export function EventsMapNative({ points, selectedId, onSelect }: EventsMapProps) {
+export function EventsMapNative({ points, selectedId, onSelect, onShowList }: EventsMapProps) {
   const t = useNiklTheme();
   const dark = useColorScheme() === 'dark';
   const camera = useRef<ComponentRef<typeof Camera>>(null);
@@ -55,8 +55,13 @@ export function EventsMapNative({ points, selectedId, onSelect }: EventsMapProps
     return (
       <View style={[StyleSheet.absoluteFill, styles.fallback, { backgroundColor: t.surface2 }]}>
         <T variant="small" style={{ textAlign: 'center' }}>
-          The map isn’t available right now. Switch to List to see every event.
+          The map isn’t available right now. The list shows every event.
         </T>
+        {onShowList && (
+          <View style={styles.fallbackAction}>
+            <Button label="Show the list" kind="secondary" onPress={onShowList} />
+          </View>
+        )}
       </View>
     );
   }
@@ -109,7 +114,8 @@ export function EventsMapNative({ points, selectedId, onSelect }: EventsMapProps
 }
 
 const styles = StyleSheet.create({
-  fallback: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  fallback: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md },
+  fallbackAction: { alignSelf: 'stretch', maxWidth: 320, width: '100%' },
   pin: {
     width: PIN,
     height: PIN,

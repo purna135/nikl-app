@@ -70,9 +70,9 @@ function PlanComposer({ userId, initialEvent, acting }: { userId: string; initia
   );
   const chosen = choices.find((e) => e.event_id === eventId) ?? null;
   const trimmed = note.trim();
-  const reviewed = photo !== null || trimmed.length > 0;
+  const extras = photo !== null || trimmed.length > 0;
   const previewWidth = Math.min(width * 0.5, 220);
-  const dirty = chosen !== null && (reviewed || eventId !== initialEvent);
+  const dirty = chosen !== null && (extras || eventId !== initialEvent);
 
   async function addPhoto() {
     const result = await pickPhotos(1);
@@ -118,9 +118,9 @@ function PlanComposer({ userId, initialEvent, acting }: { userId: string; initia
     invalidate('home:');
     track('story_shared', { event_id: chosen.event_id, with_photo: path !== null, with_note: Boolean(trimmed) });
     showFlash(
-      made?.moderation_status === 'approved' || !reviewed
+      made?.moderation_status === 'approved' || !extras
         ? 'Added to your plans. It’s up for 24 hours.'
-        : 'Added to your plans — your followers will see it once Nikl has checked your photo and note, usually within a few hours.',
+        : 'Added to your plans. Your followers will see it shortly.',
     );
     leaveComposer();
   }
@@ -191,9 +191,7 @@ function PlanComposer({ userId, initialEvent, acting }: { userId: string; initia
       </Section>
 
       <Text style={[styles.info, { color: t.muted }]}>
-        {reviewed
-          ? 'With a photo or note, Nikl checks your story before your followers see it (usually within a few hours).'
-          : 'Just the event card goes up straight away.'}
+        It goes up straight away, for 24 hours. Anything that breaks the community guidelines is removed.
       </Text>
     </ComposerFrame>
   );

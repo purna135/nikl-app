@@ -55,6 +55,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 13. **Door check-in on the phone**: log in on the phone as `test.organizer` (70000 00001), then You → **Door check-in** → pick the date → scan the QR code of `test.user`'s ticket shown on the other screen. Turn on aeroplane mode and scan again: it still works and syncs later. Add more organizers from the dashboard's **Organizers** panel.
 14. **Your data**: on http://localhost:3000/account press **Download my data**; read http://localhost:3000/privacy, `/terms` and `/refund-policy` (links in the footer). Try **Delete my account** only with a spare test number (your main test account owns a club, so it's refused with the reason). In the app: You → **Settings**.
 15. **Run a club from the phone**: log in on the phone as `test.organizer` (70000 00001), go to **You**, tap your name at the top and pick **Nikl Test Club**. Create an event (poster, date, tickets), open it, look at a date's guest list, add a promo code, post as the club, then tap your name again to switch back to yourself. Sign up with `99999 99999` and pick **Host events too** to create a club from scratch.
+16. **Moments, comments and clubs** (after closing and reopening Nikl in Expo Go): open the **Moments** tab and swipe through the photos and the two sample videos; like one and leave a comment. On **Explore**, see the map, then tap **Clubs** and follow one. On **You**, tap the gear for Settings. Home now shows events with Book buttons.
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).
 
@@ -68,6 +69,7 @@ The poster button is hidden while AI poster reading is on hold (your call, 21 No
 | 4 | **Register the business** (2.1): Razorpay live mode, payouts to clubs, SMS login (2.3) and Google Play all wait on it. | Yes, for launch. |
 | 5 | **Firebase for push notifications** (1.8), when you want real pushes. | No: Activity works without it. |
 | 6 | **PostHog key** (1.9) for anonymous usage analytics. | No. |
+| 6b | **Cloudflare Stream** (1.10) for posting Moments (videos). | Moments posting only. |
 | 7 | Two **open questions** in DECISIONS.md: who pays Razorpay's fee on refunds, and whether guests may cancel paid bookings. | No: today Nikl absorbs the fee and only clubs refund. |
 | 8 | **Restrict your Mapbox token** (1.5) and decide the **domain** (2.5). | No, but before sharing links widely. |
 
@@ -173,6 +175,17 @@ The phone map uses Mapbox's native code, which Expo Go can't run, so you install
 - [ ] Send both to Claude; Claude adds them to the app and website settings.
 
 ---
+
+### 1.10 Video for Moments (Cloudflare Stream, about 15 minutes) — *needed to post Moments*
+
+You chose a video service for Moments (P49). Until this is done, posting a Moment says it isn't switched on yet; the sample videos still play locally.
+
+1. Go to **dash.cloudflare.com** and sign up (or log in). Add a payment method: Stream costs **$5 for every 1,000 minutes of video stored** and **$1 for every 1,000 minutes watched**, billed monthly.
+2. In the left menu open **Stream** and turn it on.
+3. Copy your **Account ID** (right side of the Stream page). It isn't secret: you can paste it in chat.
+4. **My Profile → API Tokens → Create Token → Custom token**: name it "Nikl Stream", permission **Account · Stream · Edit**, your account only. Copy the token. **This one is secret: don't paste it in chat.**
+5. In **Supabase → Project Settings → Edge Functions → Secrets**, add `CLOUDFLARE_ACCOUNT_ID` (the Account ID) and `CLOUDFLARE_STREAM_TOKEN` (the token).
+6. Tell Claude it's done. Claude deploys the `moments` function and gives you the webhook address to paste in **Stream → Settings → Webhooks**; Cloudflare then shows a **signing secret**, which you add as the Supabase secret `CLOUDFLARE_STREAM_WEBHOOK_SECRET` (again, not in chat).
 
 ## 2. Start now: these take weeks
 

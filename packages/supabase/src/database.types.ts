@@ -227,6 +227,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"comments": {
+                  Row: {
+                    "body": string,"created_at": string,"id": string,"moderation_status": Database["public"]['Enums']["moderation_status"],"moment_id": string | null,"post_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comments_moment_id_fkey"
+      columns: ["moment_id"]
+isOneToOne: false
+      referencedRelation: "moments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_occurrences": {
                   Row: {
                     "capacity": number | null,"created_at": string,"ends_at": string | null,"event_id": string,"id": string,"seats_taken": number,"starts_at": string,"status": Database["public"]['Enums']["occurrence_status"],"updated_at": string
@@ -368,6 +400,58 @@ isOneToOne: false
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moment_likes": {
+                  Row: {
+                    "created_at": string,"moment_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"moment_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"moment_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moment_likes_moment_id_fkey"
+      columns: ["moment_id"]
+isOneToOne: false
+      referencedRelation: "moments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moment_likes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moments": {
+                  Row: {
+                    "author_id": string,"author_type": Database["public"]['Enums']["author_type"],"caption": string | null,"created_at": string,"created_by": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"moderation_status": Database["public"]['Enums']["moderation_status"],"playback_url": string | null,"provider": string,"ready_at": string | null,"status": string,"thumbnail_url": string | null,"video_id": string | null,"moment_visible": boolean | null
+                  }
+                  ComputedFields: "moment_visible"
+                  Insert: {
+                    "author_id": string,"author_type": Database["public"]['Enums']["author_type"],"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"playback_url"?: string | null,"provider"?: string,"ready_at"?: string | null,"status"?: string,"thumbnail_url"?: string | null,"video_id"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"author_type"?: Database["public"]['Enums']["author_type"],"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"playback_url"?: string | null,"provider"?: string,"ready_at"?: string | null,"status"?: string,"thumbnail_url"?: string | null,"video_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moments_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moments_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
       referencedColumns: ["id"]
     }
                   ]
@@ -918,6 +1002,9 @@ isOneToOne: false
             "add_club_member":
 { Args: { "p_club_id": string,"p_username": string }; Returns: string
                            },
+"add_comment":
+{ Args: { "p_body": string,"p_moment_id": string,"p_post_id": string }; Returns: string
+                           },
 "admin_featured":
 { Args: Record<PropertyKey, never>; Returns: {
               "club_name": string,"event_id": string,"live": boolean,"note": string,"slug": string,"title": string,"until": string
@@ -960,6 +1047,9 @@ isOneToOne: false
 "can_manage_occurrence":
 { Args: { "occ": string }; Returns: boolean
                            },
+"can_see_post":
+{ Args: { "p_post_id": string }; Returns: boolean
+                           },
 "can_staff_occurrence":
 { Args: { "occ": string }; Returns: boolean
                            },
@@ -995,12 +1085,27 @@ isOneToOne: false
 "cleanup_old":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"club_directory":
+{ Args: { "p_category"?: string,"p_limit"?: number,"p_offset"?: number,"p_query"?: string }; Returns: {
+              "area": string,"bio": string,"category": string,"club_id": string,"followers": number,"following": boolean,"handle": string,"kind": string,"logo_url": string,"name": string,"upcoming_events": number,"verified": boolean
+            }[]
+                           },
 "club_is_live":
 { Args: { "club": string }; Returns: boolean
                            },
 "club_money":
 { Args: { "p_club_id": string }; Returns: {
               "bookings": number,"checked_in": number,"ends_at": string,"event_id": string,"event_title": string,"fees_paise": number,"occurrence_id": string,"occurrence_status": string,"payout_after": string,"payout_state": string,"refunded_paise": number,"sales_paise": number,"starts_at": string,"tickets": number
+            }[]
+                           },
+"comment_counts":
+{ Args: { "p_post_ids": (string)[] }; Returns: {
+              "comments": number,"post_id": string
+            }[]
+                           },
+"comments_for":
+{ Args: { "p_moment_id": string,"p_post_id": string }; Returns: {
+              "avatar_url": string,"body": string,"can_delete": boolean,"comment_id": string,"created_at": string,"hidden": boolean,"mine": boolean,"name": string,"user_id": string,"username": string
             }[]
                            },
 "complete_profile":
@@ -1026,6 +1131,12 @@ isOneToOne: false
                            },
 "create_user_story":
 { Args: { "p_event_id": string,"p_media_path"?: string,"p_note"?: string }; Returns: string
+                           },
+"delete_comment":
+{ Args: { "p_comment_id": string }; Returns: undefined
+                           },
+"delete_moment":
+{ Args: { "p_moment_id": string }; Returns: string
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
@@ -1148,6 +1259,17 @@ isOneToOne: false
               "author_handle": string,"author_id": string,"author_name": string,"author_type": string,"caption": string,"created_at": string,"event_title": string,"media_paths": (string)[],"reasons": (string)[],"report_count": number,"status": string,"target_id": string,"target_type": string
             }[]
                            },
+"moment_video":
+{ Args: { "p_duration"?: number,"p_moment_id": string,"p_playback_url"?: string,"p_status": string,"p_thumbnail_url"?: string,"p_video_id": string }; Returns: undefined
+                           },
+"moment_visible":
+{ Args: { "m": Omit<Database["public"]['Tables']["moments"]['Row'], Database["public"]['Tables']["moments"]['ComputedFields']> }; Returns: boolean
+                           },
+"moments_feed":
+{ Args: { "p_before"?: string,"p_limit"?: number }; Returns: {
+              "area": string,"author_avatar_url": string,"author_handle": string,"author_id": string,"author_name": string,"author_type": string,"author_verified": boolean,"caption": string,"comment_count": number,"created_at": string,"duration_seconds": number,"event_id": string,"event_slug": string,"event_title": string,"following": boolean,"is_free": boolean,"item_id": string,"kind": string,"like_count": number,"liked": boolean,"media_paths": (string)[],"min_price_paise": number,"mine": boolean,"playback_url": string,"poster_url": string,"starts_at": string,"thumbnail_url": string
+            }[]
+                           },
 "my_activity":
 { Args: { "p_before"?: string,"p_limit"?: number }; Returns: {
               "actor_avatar": string,"actor_category": string,"actor_handle": string,"actor_id": string,"actor_name": string,"actor_type": string,"body": string,"created_at": string,"i_follow_actor": boolean,"id": string,"image_url": string,"is_read": boolean,"path": string,"title": string,"type": string
@@ -1165,6 +1287,16 @@ isOneToOne: false
                            },
 "my_data":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"my_followed_clubs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "club_id": string,"handle": string
+            }[]
+                           },
+"my_moments":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "author_id": string,"author_type": string,"caption": string,"created_at": string,"moderation_status": string,"moment_id": string,"playback_url": string,"status": string,"thumbnail_url": string
+            }[]
                            },
 "my_notification_settings":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1311,6 +1443,9 @@ isOneToOne: false
 "set_moderation_mode":
 { Args: { "p_mode": string }; Returns: undefined
                            },
+"set_moment_like":
+{ Args: { "p_moment_id": string,"p_on": boolean }; Returns: undefined
+                           },
 "set_notification_settings":
 { Args: { "p_prefs": Json,"p_share_going"?: boolean }; Returns: undefined
                            },
@@ -1319,6 +1454,9 @@ isOneToOne: false
                            },
 "set_save":
 { Args: { "p_event_id": string,"p_on": boolean }; Returns: undefined
+                           },
+"start_moment":
+{ Args: { "p_caption"?: string,"p_club_id"?: string,"p_event_id"?: string }; Returns: string
                            },
 "start_payment":
 { Args: { "p_order_id": string,"p_provider": string,"p_token": string }; Returns: {
@@ -1371,7 +1509,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "author_type": "club"|"user","booking_status": "held"|"payment_pending"|"failed"|"paid"|"confirmed"|"expired"|"late_paid"|"cancel_requested"|"refunded"|"checked_in"|"cancelled","club_member_status": "invited"|"active"|"removed","club_review_status": "pending"|"approved"|"rejected"|"suspended","club_role": "owner"|"admin"|"checkin","event_status": "draft"|"published"|"cancelled"|"ended","follow_target": "club"|"user","kyc_status": "not_started"|"pending"|"verified"|"rejected","moderation_status": "pending"|"approved"|"rejected"|"flagged","occurrence_status": "scheduled"|"cancelled"|"ended","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded"|"partially_refunded","payout_status": "pending"|"on_hold"|"processed"|"reversed"|"failed","post_kind": "photo"|"event"|"going","refund_status": "pending"|"processed"|"failed","report_status": "open"|"reviewing"|"actioned"|"dismissed","report_target": "post"|"story"|"user"|"club"|"event","story_kind": "event_auto"|"custom"|"your_plan","ticket_status": "valid"|"used"|"void","visibility": "public"|"friends"|"unlisted"|"private"
+            "author_type": "club"|"user","booking_status": "held"|"payment_pending"|"failed"|"paid"|"confirmed"|"expired"|"late_paid"|"cancel_requested"|"refunded"|"checked_in"|"cancelled","club_member_status": "invited"|"active"|"removed","club_review_status": "pending"|"approved"|"rejected"|"suspended","club_role": "owner"|"admin"|"checkin","event_status": "draft"|"published"|"cancelled"|"ended","follow_target": "club"|"user","kyc_status": "not_started"|"pending"|"verified"|"rejected","moderation_status": "pending"|"approved"|"rejected"|"flagged","occurrence_status": "scheduled"|"cancelled"|"ended","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded"|"partially_refunded","payout_status": "pending"|"on_hold"|"processed"|"reversed"|"failed","post_kind": "photo"|"event"|"going","refund_status": "pending"|"processed"|"failed","report_status": "open"|"reviewing"|"actioned"|"dismissed","report_target": "post"|"story"|"user"|"club"|"event"|"comment"|"moment","story_kind": "event_auto"|"custom"|"your_plan","ticket_status": "valid"|"used"|"void","visibility": "public"|"friends"|"unlisted"|"private"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1491,7 +1629,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "author_type": ["club", "user"],"booking_status": ["held", "payment_pending", "failed", "paid", "confirmed", "expired", "late_paid", "cancel_requested", "refunded", "checked_in", "cancelled"],"club_member_status": ["invited", "active", "removed"],"club_review_status": ["pending", "approved", "rejected", "suspended"],"club_role": ["owner", "admin", "checkin"],"event_status": ["draft", "published", "cancelled", "ended"],"follow_target": ["club", "user"],"kyc_status": ["not_started", "pending", "verified", "rejected"],"moderation_status": ["pending", "approved", "rejected", "flagged"],"occurrence_status": ["scheduled", "cancelled", "ended"],"payment_status": ["created", "authorized", "captured", "failed", "refunded", "partially_refunded"],"payout_status": ["pending", "on_hold", "processed", "reversed", "failed"],"post_kind": ["photo", "event", "going"],"refund_status": ["pending", "processed", "failed"],"report_status": ["open", "reviewing", "actioned", "dismissed"],"report_target": ["post", "story", "user", "club", "event"],"story_kind": ["event_auto", "custom", "your_plan"],"ticket_status": ["valid", "used", "void"],"visibility": ["public", "friends", "unlisted", "private"]
+            "author_type": ["club", "user"],"booking_status": ["held", "payment_pending", "failed", "paid", "confirmed", "expired", "late_paid", "cancel_requested", "refunded", "checked_in", "cancelled"],"club_member_status": ["invited", "active", "removed"],"club_review_status": ["pending", "approved", "rejected", "suspended"],"club_role": ["owner", "admin", "checkin"],"event_status": ["draft", "published", "cancelled", "ended"],"follow_target": ["club", "user"],"kyc_status": ["not_started", "pending", "verified", "rejected"],"moderation_status": ["pending", "approved", "rejected", "flagged"],"occurrence_status": ["scheduled", "cancelled", "ended"],"payment_status": ["created", "authorized", "captured", "failed", "refunded", "partially_refunded"],"payout_status": ["pending", "on_hold", "processed", "reversed", "failed"],"post_kind": ["photo", "event", "going"],"refund_status": ["pending", "processed", "failed"],"report_status": ["open", "reviewing", "actioned", "dismissed"],"report_target": ["post", "story", "user", "club", "event", "comment", "moment"],"story_kind": ["event_auto", "custom", "your_plan"],"ticket_status": ["valid", "used", "void"],"visibility": ["public", "friends", "unlisted", "private"]
           }
         }
 } as const

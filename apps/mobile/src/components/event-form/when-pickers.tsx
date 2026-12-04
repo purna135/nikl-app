@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon, ICONS, type IconName } from '@/components/icon';
 import { Sheet, SheetTitle } from '@/components/sheet';
 import { Button } from '@/components/ui';
 import { dayLabel, TIME_GROUPS, timeLabel } from '@/lib/event-form';
@@ -84,11 +85,11 @@ export function DateSheet({
     <Sheet visible={visible} onClose={onClose} label={title}>
       <SheetTitle>{title}</SheetTitle>
       <View style={styles.monthRow}>
-        <ArrowButton glyph="‹" label="Previous month" disabled={!canBack} onPress={() => move(-1)} />
+        <ArrowButton icon={ICONS.back} label="Previous month" disabled={!canBack} onPress={() => move(-1)} />
         <Text style={[styles.month, { color: t.ink }]} accessibilityRole="header" accessibilityLiveRegion="polite">
           {MONTHS[shown.m]} {shown.y}
         </Text>
-        <ArrowButton glyph="›" label="Next month" disabled={!canForward} onPress={() => move(1)} />
+        <ArrowButton icon={ICONS.chevron} label="Next month" disabled={!canForward} onPress={() => move(1)} />
       </View>
       <View style={styles.week} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {WEEKDAYS.map((d, i) => (
@@ -132,7 +133,7 @@ export function DateSheet({
   );
 }
 
-function ArrowButton({ glyph, label, disabled, onPress }: { glyph: string; label: string; disabled: boolean; onPress: () => void }) {
+function ArrowButton({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) {
   const t = useNiklTheme();
   return (
     <Pressable
@@ -142,7 +143,7 @@ function ArrowButton({ glyph, label, disabled, onPress }: { glyph: string; label
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.arrow, { backgroundColor: t.surface2, opacity: disabled ? 0.3 : pressed ? 0.7 : 1 }]}>
-      <Text style={[styles.arrowGlyph, { color: t.ink }]}>{glyph}</Text>
+      <Icon name={icon} size={20} color={t.ink} />
     </Pressable>
   );
 }
@@ -230,7 +231,6 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.xs },
   month: { fontSize: fontSize.lg, fontWeight: '700' },
   arrow: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  arrowGlyph: { fontSize: 26, fontWeight: '500', marginTop: -3 },
   week: { flexDirection: 'row', marginTop: space.sm },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: fontSize.sm, fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

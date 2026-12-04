@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Icon, ICONS } from '@/components/icon';
 import { Sheet, SheetRow, SheetTitle } from '@/components/sheet';
 import { Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -152,7 +153,7 @@ function MenuBody({ target, onClose, onDone }: { target: MenuTarget; onClose: ()
       <>
         <View style={styles.thanks} accessible accessibilityLiveRegion="polite">
           <View style={[styles.ok, { backgroundColor: t.surface2 }]}>
-            <Text style={[styles.okGlyph, { color: t.ink }]}>✓</Text>
+            <Icon name={ICONS.check} size={28} />
           </View>
           <Text style={[styles.thanksTitle, { color: t.ink }]}>Thanks — Nikl will take a look.</Text>
           <Text style={[styles.thanksBody, { color: t.muted }]}>We check reports by hand. If something breaks the community guidelines, we take it down.</Text>
@@ -204,10 +205,10 @@ function MenuBody({ target, onClose, onDone }: { target: MenuTarget; onClose: ()
   const canBlock = person !== null && !target.mine;
   return (
     <>
-      {canDelete && <SheetRow emoji="🗑️" label={`Delete ${noun}`} danger onPress={() => go('delete')} />}
+      {canDelete && <SheetRow icon={ICONS.trash} label={`Delete ${noun}`} danger onPress={() => go('delete')} />}
       {!target.mine && (
         <SheetRow
-          emoji="🚩"
+          icon={ICONS.flag}
           label={target.type === 'user' || target.type === 'club' ? `Report ${name ? `@${name}` : noun}` : `Report ${noun}`}
           sub="Tell Nikl what’s wrong"
           onPress={() => go('report')}
@@ -216,13 +217,13 @@ function MenuBody({ target, onClose, onDone }: { target: MenuTarget; onClose: ()
       {canBlock &&
         (target.blocked ? (
           <SheetRow
-            emoji="🔓"
+            icon="lock-open-outline"
             label={`Unblock @${person.handle}`}
             sub="You’ll see each other’s posts again"
             onPress={() => run(() => setBlock(person.id, false), 'unblocked', 'close')}
           />
         ) : (
-          <SheetRow emoji="⛔" label={`Block @${person.handle}`} sub="They won’t see you, and you won’t see them" danger onPress={() => go('block')} />
+          <SheetRow icon={ICONS.block} label={`Block @${person.handle}`} sub="They won’t see you, and you won’t see them" danger onPress={() => go('block')} />
         ))}
       {busy && <ActivityIndicator color={t.muted} />}
       {error}
@@ -258,7 +259,6 @@ const styles = StyleSheet.create({
   error: { fontSize: fontSize.md, marginTop: space.sm },
   thanks: { alignItems: 'center', gap: space.sm, paddingVertical: space.lg },
   ok: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
-  okGlyph: { fontSize: 24, fontWeight: '800' },
   thanksTitle: { fontSize: fontSize.lg + 1, fontWeight: '700', textAlign: 'center' },
   thanksBody: { fontSize: fontSize.md, textAlign: 'center', lineHeight: 20 },
   danger: { minHeight: touchTarget + 4, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

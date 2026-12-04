@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AREA_CENTERS, type Area } from '@nikl/utils';
-import { Icon } from '@/components/social';
-import { Button, T } from '@/components/ui';
+import { Icon, ICONS } from '@/components/icon';
+import { Button, T, TopBar } from '@/components/ui';
 import { pinInIndia, type Pin } from '@/lib/event-form';
-import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { fontSize, radius, space, useNiklTheme } from '@/theme';
 import { FieldError, TextButton } from './form-bits';
 import { PinMap } from './pin-map';
 
@@ -39,7 +39,7 @@ export function PinField({
   if (!PinMap) {
     return (
       <View style={[styles.box, { borderColor: t.line }]}>
-        <Text style={[styles.status, { color: t.ink }]}>{value ? '📍 Pin added' : '📍 No map pin yet'}</Text>
+        <PinStatus on={value !== null} />
         <T variant="small">{laterNote}</T>
       </View>
     );
@@ -47,7 +47,7 @@ export function PinField({
 
   return (
     <View style={[styles.box, { borderColor: t.line }]}>
-      <Text style={[styles.status, { color: t.ink }]}>{value ? '📍 Pin added' : '📍 No map pin yet'}</Text>
+      <PinStatus on={value !== null} />
       <T variant="small">
         {value ? 'It shows on the Explore map.' : 'Optional. Events with a pin show on the Explore map; the rest still show in lists.'}
       </T>
@@ -98,13 +98,8 @@ function PinModal({
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={[styles.modal, { backgroundColor: t.app, paddingTop: insets.top }]}>
-        <View style={[styles.topBar, { borderBottomColor: t.hair }]}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel" style={styles.close}>
-            <Icon name="close" color={t.ink} size={24} />
-          </Pressable>
-          <Text style={[styles.title, { color: t.ink }]} accessibilityRole="header">
-            Map pin
-          </Text>
+        <View style={[styles.bar, { borderBottomColor: t.hair }]}>
+          <TopBar title="Map pin" back="close" backLabel="Cancel" onBack={onClose} />
         </View>
         <View style={styles.map}>{Map && <Map value={pin} center={center} onPick={setPin} />}</View>
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md), borderTopColor: t.hair }]}>
@@ -122,15 +117,24 @@ function PinModal({
   );
 }
 
+function PinStatus({ on }: { on: boolean }) {
+  const t = useNiklTheme();
+  return (
+    <View style={styles.statusRow}>
+      <Icon name={ICONS.place} size={20} color={on ? t.accent : t.muted} />
+      <Text style={[styles.status, { color: t.ink }]}>{on ? 'Pin added' : 'No map pin yet'}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   status: { fontSize: fontSize.md + 1, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   grow: { flex: 1 },
   modal: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth },
-  close: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: fontSize.lg + 1, fontWeight: '700' },
+  bar: { borderBottomWidth: StyleSheet.hairlineWidth },
   map: { flex: 1 },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   hint: { fontSize: fontSize.md, lineHeight: 20 },

@@ -21,6 +21,11 @@ const REASONS: Record<string, string> = {
   other: "Something else",
 };
 
+/** What each kind of reported or hidden content is called here (P48, P49). */
+const KIND: Record<string, string> = { post: "Post", story: "Story", comment: "Comment", moment: "Moment" };
+const MODERATED = ["post", "story", "comment", "moment"] as const;
+type Moderated = (typeof MODERATED)[number];
+
 export default function ModerationPage() {
   return (
     <>
@@ -79,7 +84,7 @@ async function Moderation() {
         </h2>
         {error && <p className="notice notice-bad">{error.message}</p>}
         {(queue ?? []).length === 0 ? (
-          <p className="muted">All clear. New posts from people, and anything reported, show up here.</p>
+          <p className="muted">All clear. Anything reported shows up here (posts, stories, comments and Moments go live straight away).</p>
         ) : (
           <ul className="review-list">
             {(queue ?? []).map((item) => (
@@ -87,7 +92,7 @@ async function Moderation() {
                 <div className="review-main">
                   <div className="actions-row">
                     <strong>
-                      {item.target_type === "post" ? "Post" : "Story"} by {item.author_type === "club" ? "club " : ""}
+                      {KIND[item.target_type] ?? "Post"} by {item.author_type === "club" ? "club " : ""}
                       {item.author_handle ? `@${item.author_handle}` : item.author_name ?? "someone"}
                     </strong>
                     <Pill tone={item.status === "flagged" ? "bad" : item.status === "pending" ? "warn" : "muted"}>
@@ -101,7 +106,7 @@ async function Moderation() {
                       ? ` · ${item.report_count} report${item.report_count > 1 ? "s" : ""}: ${item.reasons.map((r) => REASONS[r] ?? r).join(", ")}`
                       : ""}
                   </span>
-                  {item.media_paths.length > 0 && (
+                  {item.target_type !== "moment" && item.media_paths.length > 0 && (
                     <div className="mod-photos">
                       {item.media_paths.map((path) => {
                         const url = postMediaUrl(path);
@@ -114,9 +119,15 @@ async function Moderation() {
                       })}
                     </div>
                   )}
+                  {item.target_type === "moment" && item.media_paths[0] && /^https:\/\//.test(item.media_paths[0]) && (
+                    <div className="mod-photos">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- the Moment's thumbnail, from the video service */}
+                      <img src={item.media_paths[0]} alt="Moment under review" loading="lazy" />
+                    </div>
+                  )}
                   {item.caption && <p>{item.caption}</p>}
                 </div>
-                <ModerateForm targetType={item.target_type === "story" ? "story" : "post"} targetId={item.target_id} />
+                <ModerateForm targetType={MODERATED.includes(item.target_type as Moderated) ? (item.target_type as Moderated) : "post"} targetId={item.target_id} />
               </li>
             ))}
           </ul>

@@ -3,9 +3,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventTime, formatEventWhen, formatPaise } from '@nikl/utils';
-import { FieldError, Input, Pill, TextButton, TopBar, formStyles, goBackOr } from '@/components/event-form/form-bits';
+import { FieldError, Input, Pill, TextButton, formStyles } from '@/components/event-form/form-bits';
 import { Sheet, SheetTitle } from '@/components/sheet';
-import { Button, EmptyState, T } from '@/components/ui';
+import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   byBooking,
@@ -84,7 +84,7 @@ export default function DateGuestsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <TopBar title="Guest list" onBack={() => goBackOr(eventId ? manageEventHref(eventId) : '/')} />
+      <TopBar title="Guest list" onBack={() => goBack(eventId ? manageEventHref(eventId) : '/')} />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

@@ -43,6 +43,8 @@ export default function RootLayout() {
             <Stack.Screen name="checkin/index" />
             <Stack.Screen name="checkin/[occurrenceId]" />
             <Stack.Screen name="activity" />
+            <Stack.Screen name="settings/index" />
+            <Stack.Screen name="settings/privacy" />
             <Stack.Screen name="settings/notifications" />
             <Stack.Screen name="settings/delete-account" />
             {/* No swipe-back: it would lose unsaved changes (✕ and Android back ask first). */}
@@ -54,6 +56,7 @@ export default function RootLayout() {
             {/* Composers slide up but are ordinary screens, so a closing sheet never clashes with them. No swipe-back: it would lose the draft. */}
             <Stack.Screen name="create/post" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="create/plan" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+            <Stack.Screen name="create/moment" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             {/* Running a club in the app (DECISIONS.md P47). Forms slide up with no swipe-back, like the composers. */}
             <Stack.Screen name="organize/new-club" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/[clubId]/organizers" />

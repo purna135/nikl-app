@@ -27,13 +27,14 @@ export async function reviewClubAction(_prev: ActionResult | null, fd: FormData)
   return { ok: true, message: decision === "approved" ? "Approved. The club and its events are now live." : "Saved." };
 }
 
-/** Approve or remove a post or story from the moderation queue. Removing needs a reason (the person sees it). */
+/** Approve or remove a post, story, comment or Moment from the moderation queue. Removing needs a reason (the person sees it). */
 export async function moderateAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const targetType = fd.get("targetType");
   const targetId = fd.get("targetId");
   const decision = fd.get("decision");
   const note = (fd.get("note") as string | null)?.trim() || undefined;
-  if ((targetType !== "post" && targetType !== "story" && targetType !== "profile") || typeof targetId !== "string") {
+  const known = ["post", "story", "comment", "moment", "profile"];
+  if (typeof targetType !== "string" || !known.includes(targetType) || typeof targetId !== "string") {
     return { ok: false, message: "Missing item." };
   }
   if (decision !== "approved" && decision !== "rejected") return { ok: false, message: "Approve or remove." };
@@ -57,6 +58,11 @@ export async function moderateAction(_prev: ActionResult | null, fd: FormData): 
     p_note: note,
   });
   if (error) return { ok: false, message: dbErrorMessage(error) };
+  // A removed Moment's video stops playing everywhere (the moments function deletes it at Cloudflare).
+  if ((removedPaths ?? []).some((p) => p.startsWith("cloudflare:")) || (targetType === "moment" && decision === "rejected")) {
+    const { error: purgeError } = await supabase.functions.invoke("moments", { body: { action: "purge", momentId: targetId } });
+    if (purgeError) console.error("removed Moment video cleanup failed:", purgeError.message);
+  }
   // Removed content: delete its photos too, so old links stop working (admins may delete any post photo).
   const paths = (removedPaths ?? []).filter((p) => POST_MEDIA_PATH.test(p));
   if (paths.length > 0) {

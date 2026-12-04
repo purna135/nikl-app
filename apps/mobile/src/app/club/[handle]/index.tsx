@@ -6,20 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EventCard, PosterTile } from '@/components/event-card';
 import { openEvent } from '@/components/feed';
 import { openFollowList } from '@/components/follow-list';
-import { Stat } from '@/components/people';
+import { ProfileTabs, Stat } from '@/components/people';
 import { ClubAvatar, FollowButton, VerifiedTick } from '@/components/social';
-import { EmptyState, T } from '@/components/ui';
+import { EmptyState, T, TopBar } from '@/components/ui';
 import { firstPhotoPath, useClubProfile, type ClubData, type ClubPost, type ClubProfile } from '@/lib/club';
 import { categoryLook, useExploreEvents } from '@/lib/explore';
 import { adjustCount, postPhotoUrl, useSocial } from '@/lib/social';
-import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { fontSize, space, useNiklTheme } from '@/theme';
 
 const GRID_GAP = 2;
-
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
 
 const count = (n: number) => n.toLocaleString('en-IN');
 
@@ -71,27 +66,11 @@ export default function ClubScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        {club && (
-          <View
-            style={styles.topTitle}
-            accessibilityRole="header"
-            accessible
-            accessibilityLabel={`${club.handle}${club.verified ? ', verified' : ''}`}>
-            <Text style={[styles.topHandle, { color: t.ink }]} numberOfLines={1}>
-              {club.handle}
-            </Text>
-            {club.verified && <VerifiedTick />}
-          </View>
-        )}
-      </View>
+      <TopBar
+        title={club ? club.handle : (handle ?? '')}
+        titleExtra={club?.verified ? <VerifiedTick /> : undefined}
+        spokenTitle={club ? `${club.handle}${club.verified ? ', verified' : ''}` : undefined}
+      />
       {body}
     </SafeAreaView>
   );
@@ -175,24 +154,14 @@ function ClubBody({
         )}
       </View>
 
-      <View style={[styles.tabs, { backgroundColor: t.surface2 }]} accessibilityRole="tablist">
-        {(
-          [
-            ['posts', 'Posts'],
-            ['events', 'Upcoming events'],
-          ] as const
-        ).map(([id, label]) => (
-          <Pressable
-            key={id}
-            onPress={() => setTab(id)}
-            hitSlop={{ top: 3, bottom: 3 }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === id }}
-            style={[styles.tab, tab === id && { backgroundColor: t.app }]}>
-            <Text style={{ color: tab === id ? t.ink : t.muted, fontWeight: '600', fontSize: fontSize.md }}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <ProfileTabs
+        tabs={[
+          { key: 'posts', label: 'Posts', icon: 'grid-outline', iconOn: 'grid' },
+          { key: 'events', label: 'Upcoming events', icon: 'calendar-outline', iconOn: 'calendar' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'posts' ? (
         <PostGrid posts={data.posts} />
@@ -271,11 +240,6 @@ function PostGrid({ posts }: { posts: ClubPost[] }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { paddingHorizontal: space.lg, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  topTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs + 1 },
-  topHandle: { fontSize: fontSize.lg + 1, fontWeight: '700', flexShrink: 1 },
   scroll: { paddingBottom: space.xxl },
   head: { paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.lg },
   profRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
@@ -283,12 +247,10 @@ const styles = StyleSheet.create({
   bio: { gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 1 },
   bioText: { marginTop: space.xs, lineHeight: 21 },
-  tabs: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 3, marginHorizontal: space.lg, marginBottom: space.md },
-  tab: { flex: 1, minHeight: touchTarget - 6, borderRadius: radius.md - 3, alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, marginTop: GRID_GAP },
   textTile: { padding: space.sm, justifyContent: 'center' },
   textTileText: { fontSize: fontSize.sm },
-  events: { paddingHorizontal: space.lg, gap: space.md },
+  events: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.md },
   none: { textAlign: 'center', paddingVertical: space.xl },
   pad: { padding: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },

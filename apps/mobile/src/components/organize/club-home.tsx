@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
+import { Icon, ICONS, type IconName } from '@/components/icon';
 import { Notice, openOrganize, organizeStyles, Pill } from '@/components/organize/frame';
 import { ClubAvatar } from '@/components/social';
-import { Button, EmptyState, Screen, T } from '@/components/ui';
+import { Stat } from '@/components/people';
+import { Button, EmptyState, SectionLabel, Skeleton, T } from '@/components/ui';
 import { clubReviewNote, eventStatus, groupClubEvents, useClubHome, type ClubEventRow } from '@/lib/club-home';
 import type { MyClub } from '@/lib/organizer';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
@@ -17,10 +20,10 @@ const count = (n: number) => n.toLocaleString('en-IN');
 
 /**
  * The You tab while you're acting as one of your clubs (DECISIONS.md P47): the club's header,
- * its tools, and its events as Drafts / Upcoming / Past. `header` is the account switcher;
- * `footer` keeps Settings and Log out reachable.
+ * its tools, and its events as Drafts / Upcoming / Past. `header` is the account switcher and
+ * the Settings gear, the same as on your own profile.
  */
-export function ClubHome({ club, header, footer, onRefreshClubs }: { club: MyClub; header: ReactNode; footer: ReactNode; onRefreshClubs: () => void }) {
+export function ClubHome({ club, header, onRefreshClubs }: { club: MyClub; header: ReactNode; onRefreshClubs: () => void }) {
   const t = useNiklTheme();
   const home = useClubHome(club.id);
   const [showAllPast, setShowAllPast] = useState(false);
@@ -34,16 +37,28 @@ export function ClubHome({ club, header, footer, onRefreshClubs }: { club: MyClu
   };
 
   const followers = home.data?.followers;
-  const meta = [`@${club.handle}`, followers != null ? `${count(followers)} ${followers === 1 ? 'follower' : 'followers'}` : null].filter(Boolean).join(' · ');
+  const groups = home.data ? groupClubEvents(home.data.events) : null;
 
   let events;
   if (home.loading) {
-    events = <ActivityIndicator color={t.muted} accessibilityLabel="Loading your club’s events" style={{ marginVertical: space.lg }} />;
+    events = (
+      <View style={styles.skeleton} accessible accessibilityLabel="Loading your club’s events">
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={styles.skeletonRow}>
+            <Skeleton width={56} height={56} />
+            <View style={styles.skeletonText}>
+              <Skeleton width="70%" height={15} />
+              <Skeleton width="45%" height={12} />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
   } else if (!home.data) {
     events = (
       <EmptyState emoji="📡" title="Couldn’t load your events" body="Check your internet connection and try again." action={{ label: 'Try again', onPress: home.refresh }} />
     );
-  } else if (home.data.events.length === 0) {
+  } else if (!groups || home.data.events.length === 0) {
     events = (
       <EmptyState
         emoji="🎪"
@@ -53,7 +68,6 @@ export function ClubHome({ club, header, footer, onRefreshClubs }: { club: MyClu
       />
     );
   } else {
-    const groups = groupClubEvents(home.data.events);
     const past = showAllPast ? groups.past : groups.past.slice(0, PAST_SHOWN);
     events = (
       <>
@@ -73,48 +87,61 @@ export function ClubHome({ club, header, footer, onRefreshClubs }: { club: MyClu
   }
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={home.refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}>
-      {header}
+    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={<RefreshControl refreshing={home.refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}>
+        {header}
+        <View style={styles.body}>
+          <View style={styles.head}>
+            <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={82} />
+            <View style={styles.stats}>
+              <Stat
+                value={followers != null ? count(followers) : '–'}
+                label={followers === 1 ? 'follower' : 'followers'}
+                hint="Opens the list of followers"
+                onPress={() => router.push({ pathname: '/club/[handle]/followers', params: { handle: club.handle } })}
+              />
+              <Stat value={groups ? count(groups.upcoming.length) : '–'} label="upcoming" />
+              <Stat value={groups ? count(groups.drafts.length) : '–'} label={groups?.drafts.length === 1 ? 'draft' : 'drafts'} />
+            </View>
+          </View>
+          <View style={styles.headText}>
+            <T style={styles.name} accessibilityRole="header">
+              {club.name}
+            </T>
+            <T variant="muted">@{club.handle}</T>
+          </View>
+          {review && <Notice tone={club.review_status === 'pending' ? 'warn' : 'bad'} title={review.label}>{review.body}</Notice>}
 
-      <View style={styles.head}>
-        <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={76} />
-        <View style={styles.headText}>
-          <T variant="heading" numberOfLines={2}>
-            {club.name}
-          </T>
-          <T variant="muted">{meta}</T>
+          <Button label="New event" onPress={newEvent} />
+          <View style={styles.tiles}>
+            <Tile icon={ICONS.image} label="Post" hint="Write a post as your club" onPress={() => router.push('/create/post')} />
+            <Tile icon={ICONS.addBox} label="Story" hint="Share a 24-hour story as your club" onPress={() => router.push('/create/plan')} />
+            <Tile icon={ICONS.scan} label="Door check-in" hint="Scan tickets at the door" onPress={() => router.push('/checkin')} />
+            <Tile icon={ICONS.money} label="Money" hint="Sales, refunds and payouts" onPress={() => openOrganize(`/organize/${club.id}/money`)} />
+            <Tile icon={ICONS.people} label="Organizers" hint="Who runs this club with you" onPress={() => openOrganize(`/organize/${club.id}/organizers`)} />
+            <Tile
+              icon="eye-outline"
+              label="Public page"
+              hint="See your club page as others see it"
+              onPress={() => router.push({ pathname: '/club/[handle]', params: { handle: club.handle } })}
+            />
+          </View>
+
+          <View style={styles.events}>
+            <T variant="heading" accessibilityRole="header">
+              Events
+            </T>
+            {events}
+          </View>
         </View>
-      </View>
-      {review && <Notice tone={club.review_status === 'pending' ? 'warn' : 'bad'} title={review.label}>{review.body}</Notice>}
-
-      <Button label="New event" onPress={newEvent} />
-      <View style={styles.tiles}>
-        <Tile emoji="📸" label="Post" hint="Write a post as your club" onPress={() => router.push('/create/post')} />
-        <Tile emoji="✨" label="Story" hint="Share a 24-hour story as your club" onPress={() => router.push('/create/plan')} />
-        <Tile emoji="🎟️" label="Door check-in" hint="Scan tickets at the door" onPress={() => router.push('/checkin')} />
-        <Tile emoji="💰" label="Money" hint="Sales, refunds and payouts" onPress={() => openOrganize(`/organize/${club.id}/money`)} />
-        <Tile emoji="👥" label="Organizers" hint="Who runs this club with you" onPress={() => openOrganize(`/organize/${club.id}/organizers`)} />
-        <Tile
-          emoji="👀"
-          label="Public page"
-          hint="See your club page as others see it"
-          onPress={() => router.push({ pathname: '/club/[handle]', params: { handle: club.handle } })}
-        />
-      </View>
-
-      <View style={styles.events}>
-        <T variant="heading" accessibilityRole="header">
-          Events
-        </T>
-        {events}
-      </View>
-
-      {footer}
-    </Screen>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-function Tile({ emoji, label, hint, onPress }: { emoji: string; label: string; hint: string; onPress: () => void }) {
+function Tile({ icon, label, hint, onPress }: { icon: IconName; label: string; hint: string; onPress: () => void }) {
   const t = useNiklTheme();
   return (
     <Pressable
@@ -123,9 +150,7 @@ function Tile({ emoji, label, hint, onPress }: { emoji: string; label: string; h
       accessibilityLabel={label}
       accessibilityHint={hint}
       style={({ pressed }) => [styles.tile, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-      <Text style={styles.tileEmoji} accessibilityElementsHidden importantForAccessibility="no">
-        {emoji}
-      </Text>
+      <Icon name={icon} size={24} />
       <Text style={[styles.tileLabel, { color: t.ink }]} numberOfLines={2}>
         {label}
       </Text>
@@ -134,13 +159,10 @@ function Tile({ emoji, label, hint, onPress }: { emoji: string; label: string; h
 }
 
 function EventGroup({ title, rows, live }: { title: string; rows: ClubEventRow[]; live: boolean }) {
-  const t = useNiklTheme();
   if (rows.length === 0) return null;
   return (
     <View style={organizeStyles.section}>
-      <Text style={[styles.groupTitle, { color: t.muted }]} accessibilityRole="header">
-        {title} · {rows.length}
-      </Text>
+      <SectionLabel>{`${title} · ${rows.length}`}</SectionLabel>
       {rows.map((row) => (
         <EventRow key={row.event.id} row={row} live={live} />
       ))}
@@ -185,8 +207,16 @@ function EventRow({ row, live }: { row: ClubEventRow; live: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  headText: { flex: 1, minWidth: 0, gap: 2 },
+  screen: { flex: 1 },
+  scroll: { flexGrow: 1, paddingBottom: space.xxl },
+  body: { paddingHorizontal: space.lg, paddingTop: space.xs, gap: space.lg },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  stats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
+  headText: { gap: 2, marginTop: -space.sm },
+  name: { fontWeight: '700' },
+  skeleton: { gap: space.md },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  skeletonText: { flex: 1, gap: space.xs },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tile: {
     flexBasis: '31%',
@@ -199,10 +229,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xs,
   },
-  tileEmoji: { fontSize: 24 },
   tileLabel: { fontSize: fontSize.sm + 0.5, fontWeight: '600', textAlign: 'center' },
   events: { gap: space.md },
-  groupTitle: { fontSize: fontSize.sm, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   eventRow: { borderRadius: radius.md, marginHorizontal: -space.xs, paddingHorizontal: space.xs },
   thumb: { width: 56, height: 56, borderRadius: radius.sm },
 });

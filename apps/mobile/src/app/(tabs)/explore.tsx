@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CATEGORIES, TIME_FILTERS, categoryById, inTimeWindow, stackBySpot, type CategoryId, type TimeFilter } from '@nikl/utils';
 import { FilterChip } from '@/components/chip';
 import { EventCard } from '@/components/event-card';
-import { EventsMap, type MapPoint } from '@/components/events-map';
+import { ClubDirectory } from '@/components/clubs/club-directory';
+import { SearchBox } from '@/components/clubs/search-box';
+import { EventsMap, mapTokenAvailable, type MapPoint } from '@/components/events-map';
+import { Icon, ICONS } from '@/components/icon';
 import { EmptyState, T } from '@/components/ui';
 import { searchLengthBucket, track } from '@/lib/analytics';
 import { matchesQuery, useExploreEvents } from '@/lib/explore';
@@ -13,25 +16,114 @@ import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const parseCategory = (raw?: string): CategoryId | null => (raw && categoryById(raw) ? (raw as CategoryId) : null);
 const parseWhen = (raw?: string): TimeFilter => TIME_FILTERS.find((f) => f.id === raw)?.id ?? 'any';
+type Section = 'events' | 'clubs';
+const parseSection = (raw?: string): Section => (raw === 'clubs' ? 'clubs' : 'events');
 
 /** A search counts once the person stops typing for this long. */
 const SEARCH_SETTLE_MS = 1500;
 
 /**
- * Explore: everything on in the next 60 days, with search and filters.
- * Opens on the map (DECISIONS.md D4) in Nikl's own builds; Expo Go has no native map, so it shows the list.
- * Links can preselect filters: /explore?category=music or /explore?when=weekend.
+ * Explore has two parts: Events (everything on in the next 60 days, on a map or in a list) and
+ * Clubs (every approved club, to browse and follow). Links can open either one and preselect
+ * filters: /explore?category=music, /explore?when=weekend, /explore?tab=clubs.
  */
 export default function ExploreScreen() {
   const t = useNiklTheme();
-  const params = useLocalSearchParams<{ category?: string; when?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; category?: string; when?: string }>();
+  const [section, setSection] = useState<Section>(() => parseSection(params.tab));
+  // Clubs loads the first time it's opened, then stays, so switching back and forth keeps its place.
+  const [clubsOpened, setClubsOpened] = useState(section === 'clubs');
+  const [view, setView] = useState<'map' | 'list'>(EventsMap ? 'map' : 'list');
+
+  // Follow new links even when this tab is already open.
+  // A link with event filters (from Home) opens Events.
+  const [seenLink, setSeenLink] = useState({ tab: params.tab, category: params.category, when: params.when });
+  if (seenLink.tab !== params.tab || seenLink.category !== params.category || seenLink.when !== params.when) {
+    const eventFilters = (params.category && params.category !== seenLink.category) || (params.when && params.when !== seenLink.when);
+    setSeenLink({ tab: params.tab, category: params.category, when: params.when });
+    if (params.tab === 'clubs' && params.tab !== seenLink.tab) {
+      setSection('clubs');
+      setClubsOpened(true);
+    } else if (eventFilters) {
+      setSection('events');
+    }
+  }
+
+  const pickSection = (next: Section) => {
+    setSection(next);
+    if (next === 'clubs') setClubsOpened(true);
+    router.setParams({ tab: next === 'clubs' ? 'clubs' : undefined });
+  };
+
+  return (
+    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
+      <View style={styles.header}>
+        <View style={styles.titleRow}>
+          <T variant="title">Explore</T>
+          {section === 'events' && EventsMap && (
+            <Pressable
+              onPress={() => setView(view === 'map' ? 'list' : 'map')}
+              accessibilityRole="button"
+              accessibilityLabel={view === 'map' ? 'Show events as a list' : 'Show events on the map'}
+              style={({ pressed }) => [styles.viewToggle, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
+              <Icon name={view === 'map' ? ICONS.list : ICONS.map} size={20} />
+              <Text style={[styles.viewToggleText, { color: t.ink }]}>{view === 'map' ? 'List' : 'Map'}</Text>
+            </Pressable>
+          )}
+        </View>
+        <View style={[styles.seg, { backgroundColor: t.surface2 }]} accessibilityRole="tablist">
+          {(
+            [
+              ['events', 'Events'],
+              ['clubs', 'Clubs'],
+            ] as const
+          ).map(([id, label]) => (
+            <Pressable
+              key={id}
+              onPress={() => pickSection(id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: section === id }}
+              hitSlop={{ top: 3, bottom: 3 }}
+              style={[styles.segBtn, section === id && { backgroundColor: t.app }]}>
+              <Text style={{ color: section === id ? t.ink : t.muted, fontWeight: '600', fontSize: fontSize.md }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <View style={[styles.flex, section !== 'events' && styles.hidden]}>
+        <ExploreEvents view={view} setView={setView} category={params.category} when={params.when} />
+      </View>
+      {clubsOpened && (
+        <View style={[styles.flex, section !== 'clubs' && styles.hidden]}>
+          <ClubDirectory />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+/**
+ * Explore → Events. Opens on the map (DECISIONS.md D4): the native map in Nikl's own builds, the
+ * lighter WebView map in Expo Go, and the list when there's no Mapbox token.
+ */
+function ExploreEvents({
+  view,
+  setView,
+  ...params
+}: {
+  view: 'map' | 'list';
+  setView: (view: 'map' | 'list') => void;
+  category?: string;
+  when?: string;
+}) {
+  const t = useNiklTheme();
   const { connected, loading, refreshing, error, rows, fetchedAt, refresh } = useExploreEvents();
 
   const [query, setQuery] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
   const [category, setCategory] = useState(() => parseCategory(params.category));
   const [when, setWhen] = useState(() => parseWhen(params.when));
-  const [view, setView] = useState<'map' | 'list'>(EventsMap ? 'map' : 'list');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Follow new links from Home even when this tab is already open.
@@ -123,7 +215,7 @@ export default function ExploreScreen() {
   } else if (view === 'map' && EventsMap) {
     body = (
       <View style={styles.mapArea}>
-        <EventsMap points={points} selectedId={selected ? selected.event_id : null} onSelect={setSelectedId} />
+        <EventsMap points={points} selectedId={selected ? selected.event_id : null} onSelect={setSelectedId} onShowList={() => setView('list')} />
         <View style={styles.mapTop} pointerEvents="box-none">
           <View style={[styles.mapPill, { backgroundColor: t.surface }]}>
             <T variant="small" accessibilityLiveRegion="polite" style={error ? { color: t.warn } : undefined}>
@@ -142,7 +234,7 @@ export default function ExploreScreen() {
             accessibilityRole="button"
             accessibilityLabel="Refresh events"
             style={[styles.mapPill, styles.mapRefresh, { backgroundColor: t.surface }]}>
-            {refreshing ? <ActivityIndicator size="small" color={t.muted} /> : <Text style={{ color: t.ink, fontSize: fontSize.lg }}>↻</Text>}
+            {refreshing ? <ActivityIndicator size="small" color={t.muted} /> : <Icon name="refresh-outline" size={20} />}
           </Pressable>
         </View>
         {selected ? (
@@ -153,7 +245,7 @@ export default function ExploreScreen() {
               accessibilityRole="button"
               accessibilityLabel="Close event card"
               style={styles.mapCardClose}>
-              <Text style={{ color: t.muted, fontSize: fontSize.lg }}>✕</Text>
+              <Icon name={ICONS.close} size={22} color={t.muted} />
             </Pressable>
           </View>
         ) : (
@@ -183,6 +275,7 @@ export default function ExploreScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}
         ListHeaderComponent={
           <View style={{ gap: space.xs, marginBottom: space.sm }}>
+            {!mapTokenAvailable && Platform.OS !== 'web' && <T variant="small">The map isn’t set up in this copy of the app, so here’s the list.</T>}
             {filtered.length > 0 && (
               <T variant="small">
                 {filtered.length} {filtered.length === 1 ? 'event' : 'events'}
@@ -213,43 +306,9 @@ export default function ExploreScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <T variant="title">Explore</T>
-          {EventsMap && (
-            <View style={[styles.seg, { backgroundColor: t.surface2 }]} accessibilityRole="radiogroup" accessibilityLabel="View">
-              {(['map', 'list'] as const).map((v) => (
-                <Pressable
-                  key={v}
-                  onPress={() => setView(v)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: view === v }}
-                  hitSlop={3}
-                  style={[styles.segBtn, view === v && { backgroundColor: t.surface }]}>
-                  <Text style={{ color: view === v ? t.ink : t.muted, fontWeight: '600', fontSize: fontSize.md }}>{v === 'map' ? 'Map' : 'List'}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
-        <View style={[styles.search, { borderColor: t.line, backgroundColor: t.surface }]}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search events, clubs, places"
-            placeholderTextColor={t.muted}
-            style={[styles.searchInput, { color: t.ink }]}
-            returnKeyType="search"
-            autoCorrect={false}
-            accessibilityLabel="Search events, clubs and places"
-          />
-          {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" style={styles.clear}>
-              <Text style={{ color: t.muted, fontSize: fontSize.lg }}>✕</Text>
-            </Pressable>
-          )}
-        </View>
+    <>
+      <View style={styles.searchWrap}>
+        <SearchBox value={query} onChangeText={setQuery} placeholder="Search events, clubs, places" label="Search events, clubs and places" />
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
@@ -265,7 +324,7 @@ export default function ExploreScreen() {
       </ScrollView>
 
       {body}
-    </SafeAreaView>
+    </>
   );
 }
 
@@ -275,10 +334,15 @@ function Gap() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  flex: { flex: 1 },
+  hidden: { display: 'none' },
+  header: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md, gap: space.md },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touchTarget },
+  viewToggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touchTarget, paddingHorizontal: space.md, borderRadius: radius.pill },
+  viewToggleText: { fontSize: fontSize.md, fontWeight: '600' },
   seg: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 3 },
-  segBtn: { minHeight: touchTarget - 6, paddingHorizontal: space.lg, borderRadius: radius.md - 3, alignItems: 'center', justifyContent: 'center' },
+  segBtn: { flex: 1, minHeight: touchTarget - 6, paddingHorizontal: space.lg, borderRadius: radius.md - 3, alignItems: 'center', justifyContent: 'center' },
+  searchWrap: { paddingHorizontal: space.lg },
   mapArea: { flex: 1, overflow: 'hidden' },
   mapTop: { position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm },
   mapPill: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.xs, flexShrink: 1 },
@@ -296,9 +360,6 @@ const styles = StyleSheet.create({
   // Leaves room for the close button so the card's text never runs under it.
   mapCardWithClose: { paddingRight: touchTarget },
   mapCardClose: { position: 'absolute', top: 0, right: 0, width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md },
-  searchInput: { flex: 1, minHeight: touchTarget + 4, paddingHorizontal: space.md, fontSize: fontSize.lg },
-  clear: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   chipsScroll: { flexGrow: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, alignItems: 'center' },
   divider: { width: 1, height: 22, marginHorizontal: space.xs },

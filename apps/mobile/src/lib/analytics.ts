@@ -81,8 +81,6 @@ const client = createAnalytics({
   fetchImpl: guardedFetch,
 });
 
-/** True when this build has a PostHog key (whether or not the person switched analytics off). */
-export const analyticsConfigured = client.configured;
 
 /** Records one event. Pass only ids, counts and flags; never names, numbers or anything typed. */
 export function track(event: AnalyticsEvent, props?: AnalyticsProps) {

@@ -72,7 +72,7 @@ export type PostAuthorInfo =
   | { type: 'club'; id: string; name: string; handle: string; verified: boolean; category: string; logoUrl: string | null }
   | { type: 'user'; id: string; name: string; handle: string; avatarUrl: string | null };
 
-/** `post` is null when it doesn't exist or you can't see it (friends only, blocked, being checked). */
+/** `post` is null when it doesn't exist or you can't see it (friends only, blocked, or hidden after reports). */
 export type PostData = { post: PostRow | null; author: PostAuthorInfo | null; likes: number; liked: boolean };
 
 async function fetchPost(id: string, userId: string | null): Promise<PostData> {

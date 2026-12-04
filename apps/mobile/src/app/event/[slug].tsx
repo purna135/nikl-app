@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen, formatPaise } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
 import { openClub } from '@/components/feed';
-import { IconButton, VerifiedTick } from '@/components/social';
-import { Button, EmptyState, T } from '@/components/ui';
+import { Icon, ICONS } from '@/components/icon';
+import { VerifiedTick } from '@/components/social';
+import { Button, EmptyState, goBack, IconAction, T } from '@/components/ui';
 import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
 import { recordEventView, track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
@@ -15,11 +16,6 @@ import { categoryLook } from '@/lib/explore';
 import { shareEvent, useSavedEventIds, useSocial } from '@/lib/social';
 import { isFull, spotOffered, useWaitlistStatuses, waitingLabel, type WaitlistStatus } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
-
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
 
 /** One event: poster, dates and tickets, venue, save, share, and Book / RSVP. */
 export default function EventScreen() {
@@ -67,23 +63,14 @@ export default function EventScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
       <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
+        <IconAction icon={ICONS.back} size={26} label="Go back" onPress={() => goBack('/')} />
         {event && (
-          <View style={[styles.round, { backgroundColor: t.surface2 }]}>
-            <IconButton
-              icon={saved ? 'bookmarkOn' : 'bookmark'}
-              size={22}
-              label="Save event"
-              on={saved}
-              onPress={() => social.setSave(event.id, !saved)}
-            />
-          </View>
+          <IconAction
+            icon={saved ? ICONS.saved : ICONS.save}
+            label="Save event"
+            on={saved}
+            onPress={() => social.setSave(event.id, !saved)}
+          />
         )}
       </View>
       {body}
@@ -164,9 +151,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
                 by <Text style={{ color: t.ink, fontWeight: '600' }}>{club.name}</Text>
               </T>
               {club.verified && <VerifiedTick size={18} />}
-              <Text style={[styles.chevron, { color: t.muted }]} accessibilityElementsHidden importantForAccessibility="no">
-                ›
-              </Text>
+              <Icon name={ICONS.chevron} size={18} color={t.muted} />
             </Pressable>
           )}
         </View>
@@ -273,16 +258,12 @@ function DateCard({ date, status, full }: { date: EventDate; status: WaitlistSta
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { paddingHorizontal: space.lg, paddingVertical: space.sm, flexDirection: 'row', justifyContent: 'space-between' },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  round: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, overflow: 'hidden' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
+  topBar: { paddingHorizontal: space.sm, paddingVertical: space.xs, flexDirection: 'row', justifyContent: 'space-between' },
   content: { padding: space.lg, paddingTop: space.xs, gap: space.xl },
   poster: { width: '100%', borderRadius: radius.lg },
   tag: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xs + 2 },
   tagText: { fontSize: fontSize.sm, fontWeight: '600' },
   clubRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget, alignSelf: 'flex-start' },
-  chevron: { fontSize: 22, marginTop: -2 },
   description: { lineHeight: 22 },
   section: { gap: space.md },
   shareRow: { gap: space.sm },

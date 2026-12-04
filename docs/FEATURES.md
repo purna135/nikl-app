@@ -149,7 +149,7 @@ The website has no social feed, no stories and no posts by people. Those live in
   - An **event strip** with the date, time, area and price, and a **Book** or **RSVP** button. It opens the event page, where you can book. It shows while the event still has an upcoming date.
   - **Like**, **comment**, **share** and **save** buttons. The comment button opens the event for now; comments come after launch.
   - The number of likes ("Be the first to like this" when there are none), the caption (long ones fold, with "more"), and how long ago it was posted.
-  - Your own posts that Nikl hasn't checked yet say **Under review** and "Only you can see this for now".
+  - Posts go live straight away (P48). A post hidden by reports says **Hidden for now** to you.
 - **"Clubs you might like":** After the second post. Clubs you don't follow yet, best matches for your interests and area first, each with a Follow button.
 - **"You're all caught up":** At the end, with a button to Explore.
 - **Refreshing:** Pull down. If it fails, you keep the last feed and a short note says so.
@@ -166,7 +166,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 - **Three kinds:**
   - **Club stories:** a club's team adds a photo, an event card with a Book button, or both, from the website (see 18). They go out straight away.
   - **Automatic "New" stories:** the first time a club publishes an event, Nikl makes a story for it from the event's details (poster, date, area, price). Moving the event back to draft and publishing again, or restoring a cancelled event, doesn't make another one.
-  - **"Your plans":** you share an upcoming event you're going to, with an optional photo and a short note (up to 100 characters). Pick from your saved upcoming events, or start from an event's "Share to your plans" button. Only your followers see it. An event card on its own goes out straight away; with a photo or a note, it waits for Nikl's check while the review switch is on (see 20), and until then only you see it, marked "Under review".
+  - **"Your plans":** you share an upcoming event you're going to, with an optional photo and a short note (up to 100 characters). Pick from your saved upcoming events, or start from an event's "Share to your plans" button. Only your followers see it. It goes out straight away (P48).
 - **The viewer:** Full screen. Each story shows for 5 seconds. Tap the right side for the next one and the left side for the previous one. Hold to pause. Swipe left to skip to the next club or person, swipe right to go back, and swipe down to close. Tap the name to open their profile. Event stories show a sticker (date, area, price) and a **Book** or **RSVP** button that opens the event. **⋯** reports a story, or deletes your own. It pauses for screen readers, and photo stories wait until the photo has loaded.
 - **Seen:** Logged in, Nikl remembers which stories you've watched. Logged out, the rings turn grey only until you close the app.
 - **Who:** Anyone can watch club stories. People's stories are only for their followers. Sharing your plans needs a login and a finished profile.
@@ -177,7 +177,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 ### 9. People's posts (app)
 
 - **What it does:** Post photos from the plans you go to: 1 to 5 photos from your gallery, a caption (up to 2,200 characters), and optionally an event you saved, so people can book it from your post. Choose who sees it: **Public** (your followers' Home, and your profile for anyone) or **Friends** (only people who follow you and whom you follow back).
-- **Under review** (decision P20): while Nikl's review switch is on (the default), a new post shows only to you, marked "Under review", until a Nikl admin approves it. If it's removed, your profile shows "Removed" with Nikl's reason, and its photos are deleted.
+- **Goes live straight away** (decision P48, replacing P20): people's posts, stories, profile photos and bios show at once; only new clubs are reviewed. Three different people reporting a post hides it ("Hidden for now") until a Nikl admin looks; if it's removed, your profile shows "Removed" with Nikl's reason, and its photos are deleted. Nikl admins can still switch on review for everything in an emergency (`/admin/moderation`).
 - **Where:** Home, **+**, then **New post**. App only.
 - **Who:** Logged in, with a finished profile.
 - **Good to know:** Photos are made smaller (1,080 pixels wide) before uploading, to save data. Up to 10 posts a day. Only events you saved can be tagged (decision P21). A post stays after its event is over; the Book button then disappears. If posting fails, the uploaded photos are removed again. Closing the composer with something added asks before throwing the draft away.
@@ -188,7 +188,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 
 - **What you see:** Their photo (or initials on a soft colour), how many posts, followers and following, their name, @username and area, and bio. **Follow** (or Following), plus "Follows you" when they follow you. Their posts in a grid, three across (a small mark shows posts with several photos). Tap a post to open it on its own, with its photos, likes, caption, tagged event and "Friends only" when it is.
 - **Friends:** two people who follow each other. Friends see each other's friends-only posts.
-- **Your own profile** is the You tab: your counts, interests, phone number (only you see it), **Your posts** and your Saved events. On your own posts, tiles say "Under review" or "Removed", with Nikl's reason under the grid.
+- **Your own profile** is the You tab (D10): photo, counts, name, bio and **Edit profile**, then tabs for **Posts**, **Moments**, **City Passport** and **Saved** events. Everything else (notifications, privacy, your clubs, door check-in, your data, about, log out) is behind the **gear** at the top right. Tap your name at the top to switch to one of your clubs.
 - **Where:** App. Tap a person's name on a post or story.
 - **Who:** Anyone can look. Following needs a login.
 - **Today:** Built, not yet tested on a phone.
@@ -511,6 +511,37 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
   - **Money** (sales, fees, refunds, payouts per date), **Organizers** (add by username, remove, leave), **Post** and **Story** as the club, and the club's public page.
 - **Sign-up:** "Host events too" goes straight to creating your club in the app.
 - **Today:** Built, not yet tested on a phone. The website keeps the same organizer dashboard; Nikl admin tools are on the website only. Changes made in the app show on the website within a minute or so.
+
+### 52. Home: events and workshops
+
+- **What it does** (P49): Home shows stories at the top, the Featured row, quick filters (**All, Today, This weekend, Free**), then upcoming events: from clubs you follow first, then more coming up, each with its poster, when, where, price, how many are going and a **Book** or **RSVP** button. "Clubs you might like" sits among them. The **+** at the top opens Post, Moment or Your plans.
+- **Today:** Built, not yet tested on a phone.
+
+### 53. Moments
+
+- **What it does** (P49): the **Moments** tab shows everything people and clubs post: photos and **short videos** (up to a minute), full screen, swipe up for the next one, newest first. Videos play muted (tap to hear), only the one on screen plays. Each has like, comment, share and ⋯ (report, block, delete your own), and a **Book** bar when it's about an event.
+- **Posting a Moment:** + → **Moment**: pick or record a video, add a caption and (optionally) an event; people and clubs both can. Videos are processed by Cloudflare Stream and appear a minute or so later.
+- **Today:** Built, not yet tested on a phone. Posting Moments needs Nikl's Cloudflare Stream account (NEXT_STEPS 1.10); until then the app says it isn't switched on yet. Locally there are two sample videos.
+
+### 54. Comments
+
+- **What it does** (P48): comment on any post or Moment you can see (up to 1,000 characters). Delete your own; the person (or club) whose post it is can delete any comment on it; report the rest (three reports hide a comment). The author is told in Activity, and by push with the **Likes and comments** setting.
+- **Today:** Built, not yet tested on a phone; the rules are covered by the automatic tests.
+
+### 55. All clubs
+
+- **What it does** (P50): Explore → **Clubs** lists every club on Nikl (most followed first) with search, categories, followers, upcoming events and a **Follow** button.
+- **Today:** Built, not yet tested on a phone.
+
+### 56. The map in Expo Go
+
+- **What it does** (T39): Explore opens on the map in Expo Go too, using a lighter web map; Nikl's own test build keeps the faster native map. Same pins and event cards.
+- **Today:** Built, not yet tested on a phone.
+
+### 57. Activity and settings
+
+- **What it does** (D10): Activity groups items by **Today, This week, Earlier**, with avatars, an icon for each kind, unread dots, **Follow back**, and the new comment notices. Settings is one calm screen behind the gear (Account, Notifications, Privacy, Your clubs, Your data, About, Log out). Every control icon now uses one simple outline style.
+- **Today:** Built, not yet tested on a phone.
 
 ## Try it yourself
 

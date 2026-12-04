@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, EmptyState, T } from '@/components/ui';
+import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
 import { deleteMyAccount, shareMyData } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { showFlash } from '@/lib/flash';
 import { logOut } from '@/lib/push';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+
+const SETTINGS = '/settings' as Href;
 
 /** What the person types to unlock the button. */
 const CONFIRM_WORD = 'delete';
@@ -19,11 +21,6 @@ const DELETED = [
   'Your profile: name, username, photo and bio',
 ];
 
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/settings/notifications');
-}
-
 /** Back to Home, logged out, with nothing of the old account left on the screen stack. */
 function goHome() {
   if (router.canDismiss()) router.dismissAll();
@@ -31,7 +28,7 @@ function goHome() {
 }
 
 /**
- * Delete my account (Settings → Your account). Says plainly what goes and what stays, asks the
+ * Delete my account (Settings → Your data). Says plainly what goes and what stays, asks the
  * person to type "delete", then asks once more. The server may refuse (an upcoming paid ticket, a
  * live club they're the only organizer of); its reason is shown as it is.
  */
@@ -162,19 +159,7 @@ export default function DeleteAccountScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <Text style={[styles.topTitle, { color: t.ink }]} accessibilityRole="header">
-          Delete account
-        </Text>
-      </View>
+      <TopBar title="Delete account" onBack={busy ? () => undefined : () => goBack(SETTINGS)} />
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {body}
@@ -186,10 +171,6 @@ export default function DeleteAccountScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  topTitle: { fontSize: fontSize.xl, fontWeight: '700', letterSpacing: -0.3 },
   content: { padding: space.lg, paddingTop: space.xs, gap: space.lg, paddingBottom: space.xxl },
   box: { borderRadius: radius.lg, padding: space.md, gap: space.sm },
   boxTitle: { fontWeight: '700' },

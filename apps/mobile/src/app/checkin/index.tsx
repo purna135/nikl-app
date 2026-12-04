@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen } from '@nikl/utils';
-import { EmptyState, T } from '@/components/ui';
+import { EmptyState, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { fetchCheckinDates, queuedCount, syncDoor, useDoor, type CheckinDate, type DoorDates } from '@/lib/checkin';
 import { useNow } from '@/lib/booking';
@@ -77,18 +77,7 @@ export default function CheckinDatesScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <T variant="heading" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
-          Door check-in
-        </T>
-      </View>
+      <TopBar title="Door check-in" onBack={goBack} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={list.refresh} tintColor={t.muted} />}>
@@ -136,9 +125,6 @@ function DateCard({ date: d, userId, now }: { date: CheckinDate; userId: string;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
   content: { padding: space.lg, paddingTop: space.sm, gap: space.md, flexGrow: 1 },
   notice: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.xs, minHeight: touchTarget },

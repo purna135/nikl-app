@@ -436,3 +436,7 @@ verify_jwt = false
 # Delete my account: checks the person's login itself (auth.getUser), like payments does for refunds.
 [functions.account]
 verify_jwt = false
+
+# Moments (Cloudflare Stream): checks logins itself (auth.getUser) and Cloudflare's webhook signature.
+[functions.moments]
+verify_jwt = false

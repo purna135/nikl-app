@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon, type IconName } from '@/components/icon';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 /**
@@ -62,8 +63,12 @@ export function SheetTitle({ children, body }: { children: string; body?: string
   );
 }
 
-/** One row in a sheet: an emoji, a label and an optional line under it. `danger` is for delete and block. */
+/**
+ * One row in a sheet: an icon (or, for older callers, an emoji), a label and an optional line
+ * under it. `danger` is for delete and block.
+ */
 export function SheetRow({
+  icon,
   emoji,
   label,
   sub,
@@ -71,6 +76,7 @@ export function SheetRow({
   onPress,
   hint,
 }: {
+  icon?: IconName;
   emoji?: string;
   label: string;
   sub?: string;
@@ -86,7 +92,11 @@ export function SheetRow({
       accessibilityLabel={sub ? `${label}. ${sub}` : label}
       accessibilityHint={hint}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.surface2 : 'transparent' }]}>
-      {emoji ? (
+      {icon ? (
+        <View style={[styles.rowIcon, { backgroundColor: t.surface2 }]}>
+          <Icon name={icon} size={20} color={danger ? t.like : t.ink} />
+        </View>
+      ) : emoji ? (
         <View style={[styles.rowIcon, { backgroundColor: t.surface2 }]}>
           <Text style={styles.rowEmoji}>{emoji}</Text>
         </View>

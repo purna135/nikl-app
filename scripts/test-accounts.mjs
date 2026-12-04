@@ -240,6 +240,25 @@ async function main() {
       select public.create_club_post('${club}', 'Our Sunrise Run is now every week. Chai is on us 🫖', '${ev("Sunrise Run & Chai")}', '{}');
       select public.create_club_story('${club}', null, '${ev("Rooftop Indie Night")}');`));
   }
+  // Sample Moments (videos) until the video service is set up: public test streams, local only
+  if (!psql(`select 1 from public.moments where provider = 'sample' limit 1;`)) {
+    const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);
+    psql(`insert into public.moments (author_type, author_id, event_id, caption, provider, video_id, status, playback_url, created_by, ready_at, created_at)
+          values
+          ('club', '${club}', ${gigEvent ? `'${gigEvent}'` : "null"}, 'Soundcheck for Friday 🎸', 'sample', 'sample-1', 'ready',
+           'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', '${organizer}', now() - interval '2 hours', now() - interval '2 hours'),
+          ('user', '${user}', null, 'Sunday vibes at the lake', 'sample', 'sample-2', 'ready',
+           'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8', '${user}', now() - interval '5 hours', now() - interval '5 hours');`);
+  }
+  // A few comments
+  if (!psql(`select 1 from public.comments where user_id = '${user}' limit 1;`)) {
+    const post = psql(`select id from public.posts where author_type = 'club' and author_id = '${club}' and caption like 'Tickets are live%' limit 1;`);
+    const moment = psql(`select id from public.moments where video_id = 'sample-1';`);
+    if (post) psql(asUser(user, `select public.add_comment('${post}', null, 'Got my tickets! See you there 🙌');`));
+    if (moment) psql(asUser(user, `select public.add_comment(null, '${moment}', 'Sounds amazing 🔥');`));
+    if (post) psql(asUser(organizer, `select public.add_comment('${post}', null, 'Thanks Riya! Doors at 7.');`));
+  }
+
   // The user's "Your plans" story for the gig
   if (!psql(`select 1 from public.stories where author_type = 'user' and author_id = '${user}' and expires_at > now();`)) {
     const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);

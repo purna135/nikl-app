@@ -15,6 +15,9 @@ export default function AppTabs() {
         <TabTrigger name="explore" href="/explore" asChild>
           <TabButton>Explore</TabButton>
         </TabTrigger>
+        <TabTrigger name="moments" href="/moments" asChild>
+          <TabButton>Moments</TabButton>
+        </TabTrigger>
         <TabTrigger name="tickets" href="/tickets" asChild>
           <TabButton>Tickets</TabButton>
         </TabTrigger>
@@ -40,5 +43,5 @@ function TabButton({ children, isFocused, onPress, onLongPress }: TabTriggerSlot
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1, paddingVertical: space.sm },
   tab: { flex: 1, alignItems: 'center' },
-  pill: { minHeight: touchTarget - 8, paddingHorizontal: space.lg, borderRadius: 999, justifyContent: 'center' },
+  pill: { minHeight: touchTarget - 8, paddingHorizontal: space.md, borderRadius: 999, justifyContent: 'center' },
 });

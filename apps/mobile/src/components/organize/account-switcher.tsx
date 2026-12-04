@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon, ICONS } from '@/components/icon';
 import { Sheet, SheetTitle } from '@/components/sheet';
 import { ClubAvatar, PersonAvatar } from '@/components/social';
 import type { ActingAs } from '@/lib/acting';
@@ -92,7 +93,7 @@ export function AccountSheet({
         <AccountRow
           avatar={
             <View style={[styles.plus, { backgroundColor: t.surface2 }]}>
-              <Text style={[styles.plusGlyph, { color: t.ink }]}>+</Text>
+              <Icon name={ICONS.add} size={24} />
             </View>
           }
           title="Create a club"
@@ -140,13 +141,17 @@ function AccountRow({
           {sub}
         </Text>
       </View>
-      {selected ? <Text style={[styles.check, { color: t.accent }]}>✓</Text> : null}
+      {selected ? (
+        <View style={styles.check}>
+          <Icon name="checkmark-circle" size={22} color={t.accent} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
 /**
- * The You tab's title: your username (or the club's handle) with ▾, which opens the switcher.
+ * The You tab's title: your username (or the club's handle) with a small down arrow, which opens the switcher.
  * Instagram does the same with the username at the top of the profile.
  */
 export function AccountTitle({ label, spoken, onPress }: { label: string; spoken: string; onPress: () => void }) {
@@ -161,7 +166,7 @@ export function AccountTitle({ label, spoken, onPress }: { label: string; spoken
       <Text style={[styles.titleText, { color: t.ink }]} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={[styles.caret, { color: t.ink }]}>▾</Text>
+      <Icon name={ICONS.down} size={18} />
     </Pressable>
   );
 }
@@ -216,12 +221,10 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0, paddingVertical: space.sm },
   rowTitle: { fontSize: fontSize.md + 1, fontWeight: '600' },
   rowSub: { fontSize: fontSize.sm, marginTop: 1 },
-  check: { fontSize: 20, fontWeight: '700', paddingHorizontal: space.xs },
-  plus: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  plusGlyph: { fontSize: 24, fontWeight: '500' },
+  check: { paddingHorizontal: space.xs },
+  plus: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   title: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touchTarget, alignSelf: 'flex-start', maxWidth: '100%' },
   titleText: { fontSize: fontSize.xxl, fontWeight: '700', letterSpacing: -0.4, flexShrink: 1 },
-  caret: { fontSize: fontSize.lg, marginTop: 2 },
   asRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, paddingLeft: space.sm, minHeight: touchTarget + 8 },
   asText: { flex: 1, fontSize: fontSize.md },
   asName: { fontWeight: '700' },

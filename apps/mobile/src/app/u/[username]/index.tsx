@@ -1,23 +1,19 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CityPassport } from '@/components/passport';
 import { PersonPostGrid, ProfileHeader } from '@/components/people';
 import { ContentMenu, useContentMenu } from '@/components/safety';
-import { FollowButton, Icon } from '@/components/social';
-import { Button, EmptyState, T } from '@/components/ui';
+import { ICONS } from '@/components/icon';
+import { FollowButton } from '@/components/social';
+import { Button, EmptyState, IconAction, T, TopBar } from '@/components/ui';
 import { usePersonProfile, type PersonData, type PersonProfile } from '@/lib/people';
 import { setBlock, useHidden } from '@/lib/safety';
 import { adjustCount, useSocial } from '@/lib/social';
 import { radius, fontSize, space, touchTarget, useNiklTheme } from '@/theme';
 
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
-
-/** A person's profile: who they are, follow, their posts. Report and block from ⋯. */
+/** A person's profile: who they are, follow, their posts. Report and block from the ••• button. */
 export default function PersonScreen() {
   const t = useNiklTheme();
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -66,37 +62,28 @@ export default function PersonScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <Text style={[styles.topHandle, { color: t.ink }]} numberOfLines={1} accessibilityRole="header">
-          {profile ? profile.username : (username ?? '')}
-        </Text>
-        {profile && !profile.is_me && (
-          <Pressable
-            onPress={() =>
-              menu.open({
-                type: 'user',
-                id: profile.user_id,
-                mine: false,
-                handle: profile.username,
-                person: { id: profile.user_id, handle: profile.username },
-                blocked,
-              })
-            }
-            accessibilityRole="button"
-            accessibilityLabel="More options"
-            accessibilityHint="Report or block"
-            style={styles.more}>
-            <Icon name="more" color={t.ink} size={22} />
-          </Pressable>
-        )}
-      </View>
+      <TopBar
+        title={profile ? profile.username : (username ?? '')}
+        right={
+          profile && !profile.is_me ? (
+            <IconAction
+              icon={ICONS.more}
+              label="More options"
+              hint="Report or block"
+              onPress={() =>
+                menu.open({
+                  type: 'user',
+                  id: profile.user_id,
+                  mine: false,
+                  handle: profile.username,
+                  person: { id: profile.user_id, handle: profile.username },
+                  blocked,
+                })
+              }
+            />
+          ) : undefined
+        }
+      />
       {body}
       <ContentMenu target={menu.target} onClose={menu.close} onDone={refresh} />
     </SafeAreaView>
@@ -200,11 +187,6 @@ function BlockedBody({ profile, onChanged }: { profile: PersonProfile; onChanged
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { paddingLeft: space.lg, paddingRight: space.sm, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  topHandle: { flex: 1, fontSize: fontSize.lg + 1, fontWeight: '700' },
-  more: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingBottom: space.xxl },
   headPad: { paddingHorizontal: space.lg, paddingBottom: space.lg },
   passport: { marginTop: space.lg },

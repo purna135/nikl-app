@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatCountdown, formatEventWhen, formatPaise, stepQuantity, tierAvailability, type TierAvailability } from '@nikl/utils';
-import { Button, EmptyState, T } from '@/components/ui';
+import { Icon, ICONS, type IconName } from '@/components/icon';
+import { Button, EmptyState, T, TopBar } from '@/components/ui';
 import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
@@ -71,18 +72,7 @@ export default function BookScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={close}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          style={({ pressed }) => [styles.round, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.glyph, { color: t.ink }]}>✕</Text>
-        </Pressable>
-        <T variant="heading" numberOfLines={1} style={{ flex: 1 }} accessibilityRole="header">
-          {event?.title ?? 'Tickets'}
-        </T>
-      </View>
+      <TopBar title={event?.title ?? 'Tickets'} back="close" onBack={close} />
       {body}
     </SafeAreaView>
   );
@@ -266,7 +256,7 @@ function Booking({ event, now, userId, startDate }: { event: EventDetail; now: D
               accessibilityState={{ checked: womanOk }}
               style={({ pressed }) => [styles.checkRow, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.checkBox, { borderColor: womanOk ? t.accent : t.line, backgroundColor: womanOk ? t.accent : 'transparent' }]}>
-                {womanOk && <Text style={[styles.checkMark, { color: t.onAccent }]}>✓</Text>}
+                {womanOk && <Icon name={ICONS.check} size={16} color={t.onAccent} />}
               </View>
               <T style={{ fontWeight: '600' }}>I’m a woman</T>
             </Pressable>
@@ -405,18 +395,18 @@ function TierRow({
       </View>
       {!off && (
         <View style={styles.stepper}>
-          <StepButton glyph="−" label={`One less ${tier.name}`} disabled={qty === 0} onPress={() => onStep(tier, -1, avail.max)} />
+          <StepButton icon="remove" label={`One less ${tier.name}`} disabled={qty === 0} onPress={() => onStep(tier, -1, avail.max)} />
           <Text style={[styles.qty, { color: t.ink }]} accessibilityLabel={`${qty} ${tier.name}`}>
             {qty}
           </Text>
-          <StepButton glyph="+" label={`One more ${tier.name}`} disabled={!canAdd} onPress={() => onStep(tier, 1, avail.max)} />
+          <StepButton icon={ICONS.add} label={`One more ${tier.name}`} disabled={!canAdd} onPress={() => onStep(tier, 1, avail.max)} />
         </View>
       )}
     </View>
   );
 }
 
-function StepButton({ glyph, label, disabled, onPress }: { glyph: string; label: string; disabled: boolean; onPress: () => void }) {
+function StepButton({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) {
   const t = useNiklTheme();
   return (
     <Pressable
@@ -426,7 +416,7 @@ function StepButton({ glyph, label, disabled, onPress }: { glyph: string; label:
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.step, { backgroundColor: t.surface2, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}>
-      <Text style={[styles.stepGlyph, { color: t.ink }]}>{glyph}</Text>
+      <Icon name={icon} size={20} color={t.ink} />
     </Pressable>
   );
 }
@@ -446,21 +436,16 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { paddingHorizontal: space.lg, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  round: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 18, fontWeight: '600' },
   content: { padding: space.lg, paddingTop: space.xs, gap: space.xl },
   pad: { padding: space.lg },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget },
   checkBox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  checkMark: { fontSize: 15, fontWeight: '800' },
   section: { gap: space.md },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   choice: { borderWidth: 1.5, borderRadius: radius.md, minHeight: touchTarget + 4, paddingHorizontal: space.md, justifyContent: 'center' },
   tier: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderWidth: 1, borderRadius: radius.lg, padding: space.md },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   step: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  stepGlyph: { fontSize: 22, fontWeight: '600' },
   qty: { minWidth: 24, textAlign: 'center', fontSize: fontSize.lg, fontWeight: '700' },
   promoRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   input: { flex: 1, minHeight: touchTarget + 4, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, fontSize: fontSize.md + 1 },

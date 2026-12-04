@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ComposerFrame, ComposerGate, composerStyles, EventChoice, leaveComposer, Section, Segmented } from '@/components/composer';
+import { Icon, ICONS } from '@/components/icon';
 import { ActingGate } from '@/components/organize/acting-gate';
 import { PostingAs } from '@/components/organize/account-switcher';
 import { ClubEventChoice } from '@/components/organize/club-event-choice';
@@ -12,6 +12,7 @@ import { track } from '@/lib/analytics';
 import { postableEvents, useClubHome } from '@/lib/club-home';
 import { useExploreEvents } from '@/lib/explore';
 import { invalidate } from '@/lib/focus-data';
+import { markMomentsStale } from '@/lib/moments';
 import { showFlash } from '@/lib/flash';
 import { explainPickProblem, pickPhotos, removePhotos, uploadPhoto, type PickedPhoto } from '@/lib/media';
 import { createClubPost, OrganizerError, type MyClub } from '@/lib/organizer';
@@ -128,12 +129,14 @@ function PostComposer({ userId }: { userId: string }) {
       return;
     }
 
-    // While Nikl reviews new posts (moderation switch on "review") it starts as pending.
+    // Posts go live straight away (DECISIONS.md P48). Only if Nikl turns on its emergency review
+    // switch does a new post wait, so say so then.
     const { data: made } = await client.from('posts').select('moderation_status').eq('id', postId).maybeSingle();
     invalidate('home:', 'user:');
+    markMomentsStale();
     track('post_created', { photos: uploaded.length, with_event: Boolean(eventId), friends_only: audience === 'friends' });
-    showFlash(made?.moderation_status === 'approved' ? 'Posted.' : 'Posted — it’ll appear for others once Nikl has checked it, usually within a few hours.');
-    router.dismissTo('/');
+    showFlash(made && made.moderation_status !== 'approved' ? 'Posted. Others will see it shortly.' : 'Posted. Find it in Moments and on your profile.');
+    leaveComposer();
   }
 
   /** Uploads the photos to your own folder, then posts them as the club. */
@@ -166,6 +169,7 @@ function PostComposer({ userId }: { userId: string }) {
       return;
     }
     invalidate('home:');
+    markMomentsStale();
     track('post_created', { photos: uploaded.length, with_event: Boolean(eventId), as_club: true });
     showFlash(as.review_status === 'approved' ? `Posted as ${as.name}.` : `Posted. It shows in your followers’ feed once Nikl approves ${as.name}.`);
     leaveComposer();
@@ -199,7 +203,7 @@ function PostComposer({ userId }: { userId: string }) {
             accessibilityLabel="Remove this photo"
             style={styles.remove}>
             <View style={styles.removeDot}>
-              <Text style={styles.removeGlyph}>✕</Text>
+              <Icon name={ICONS.close} size={18} color="#FFFFFF" />
             </View>
           </Pressable>
         </View>
@@ -210,7 +214,7 @@ function PostComposer({ userId }: { userId: string }) {
           accessibilityLabel="Add photos"
           accessibilityHint="Opens your gallery. Pick up to 5 photos"
           style={({ pressed }) => [styles.empty, { borderColor: t.line, backgroundColor: pressed ? t.surface2 : t.surface, height: Math.min(width - space.lg * 2, 360) }]}>
-          <Text style={styles.emptyEmoji}>📸</Text>
+          <Icon name={ICONS.image} size={40} color={t.muted} />
           <Text style={[styles.emptyTitle, { color: t.ink }]}>Add photos</Text>
           <Text style={[styles.emptyBody, { color: t.muted }]}>{club ? 'Up to 5 from your gallery (optional with an event)' : 'Up to 5 from your gallery'}</Text>
         </Pressable>
@@ -236,7 +240,7 @@ function PostComposer({ userId }: { userId: string }) {
               accessibilityRole="button"
               accessibilityLabel="Add more photos"
               style={[styles.thumb, styles.addThumb, { backgroundColor: t.surface2 }]}>
-              <Text style={[styles.addGlyph, { color: t.muted }]}>+</Text>
+              <Icon name={ICONS.add} size={28} color={t.muted} />
             </Pressable>
           )}
         </ScrollView>
@@ -296,7 +300,7 @@ function PostComposer({ userId }: { userId: string }) {
           ? club.review_status === 'approved'
             ? 'Club posts go to your followers’ feed and your club page straight away.'
             : 'Your club is waiting for approval. Posts show up once it’s approved.'
-          : 'Nikl checks new posts before others see them. Posts that break the community guidelines are removed.'}
+          : 'Posts go live straight away. Anything that breaks the community guidelines is removed.'}
       </Text>
     </ComposerFrame>
   );
@@ -306,15 +310,12 @@ const styles = StyleSheet.create({
   preview: { width: '100%', aspectRatio: 4 / 5 },
   remove: { position: 'absolute', top: 0, right: 0, width: touchTarget + 8, height: touchTarget + 8, alignItems: 'center', justifyContent: 'center' },
   removeDot: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  removeGlyph: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: space.xs },
-  emptyEmoji: { fontSize: 40 },
   emptyTitle: { fontSize: fontSize.lg, fontWeight: '700' },
   emptyBody: { fontSize: fontSize.md },
   roll: { gap: space.sm, marginTop: -space.md },
   thumb: { width: 64, height: 64, borderRadius: radius.md, borderWidth: 2.5, overflow: 'hidden' },
   addThumb: { alignItems: 'center', justifyContent: 'center', borderWidth: 0 },
-  addGlyph: { fontSize: 28, fontWeight: '500' },
   caption: { minHeight: 96 },
   note: { fontSize: fontSize.sm, lineHeight: 18 },
 });

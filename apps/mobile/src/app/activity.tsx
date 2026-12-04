@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityRow } from '@/components/activity';
-import { Button, EmptyState, T } from '@/components/ui';
+import { ActivityRow, ActivitySkeleton } from '@/components/activity';
+import { Button, EmptyState, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { ACTIVITY_PAGE, fetchActivity, groupActivity, markAllActivityRead, type ActivityItem } from '@/lib/activity';
 import { track } from '@/lib/analytics';
@@ -11,17 +11,16 @@ import { useFocusData } from '@/lib/focus-data';
 import { clearAppBadge } from '@/lib/push';
 import { useHidden } from '@/lib/safety';
 import { supabase } from '@/lib/supabase';
-import { fontSize, space, touchTarget, useNiklTheme } from '@/theme';
-
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
+import { fontSize, space, useNiklTheme } from '@/theme';
 
 /** Older pages, loaded while scrolling. They belong to one load of the first page (`base`). */
 type Older = { base: number; items: ActivityItem[]; done: boolean; failed: boolean };
 
-/** Activity: follows, likes, friends going, reminders, refunds… newest first, grouped by day. */
+/**
+ * Activity: follows, likes, comments, friends going, reminders, refunds… newest first, grouped
+ * Today / This week / Earlier. Opening it marks everything read; new items keep their dot until
+ * the next load, so you can see what's new.
+ */
 export default function ActivityScreen() {
   const t = useNiklTheme();
   const { loading: authLoading, session } = useAuth();
@@ -85,17 +84,13 @@ export default function ActivityScreen() {
         <EmptyState
           emoji="❤️"
           title="Your activity lives here"
-          body="Log in to see new followers, likes, reminders for your plans and updates about your tickets."
+          body="Log in to see new followers, likes, comments, reminders for your plans and updates about your tickets."
           action={{ label: 'Log in with your phone', onPress: () => router.push('/login') }}
         />
       </View>
     );
   } else if (authLoading || first.loading) {
-    body = (
-      <View style={styles.center}>
-        <ActivityIndicator color={t.muted} accessibilityLabel="Loading your activity" />
-      </View>
-    );
+    body = <ActivitySkeleton />;
   } else if (first.data === null || base === null) {
     body = (
       <View style={styles.pad}>
@@ -155,7 +150,7 @@ export default function ActivityScreen() {
             <EmptyState
               emoji="🌱"
               title="Nothing here yet"
-              body="New followers, likes, friends going to events and reminders for your plans will show up here."
+              body="When people follow you, like or comment on your posts, or friends book events, you’ll see it here. Reminders for your plans too."
               action={{ label: 'Find something to do', onPress: () => router.navigate('/explore') }}
             />
           </View>
@@ -168,18 +163,7 @@ export default function ActivityScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.back, { backgroundColor: t.surface2, opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={[styles.backGlyph, { color: t.ink }]}>←</Text>
-        </Pressable>
-        <Text style={[styles.topTitle, { color: t.ink }]} accessibilityRole="header">
-          Activity
-        </Text>
-      </View>
+      <TopBar title="Activity" />
       {body}
     </SafeAreaView>
   );
@@ -187,14 +171,9 @@ export default function ActivityScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  back: { width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 22, fontWeight: '600' },
-  topTitle: { fontSize: fontSize.xl, fontWeight: '700', letterSpacing: -0.3 },
   pad: { padding: space.lg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   list: { paddingBottom: space.xxl },
-  sectionTitle: { fontSize: fontSize.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs },
+  sectionTitle: { fontSize: fontSize.lg, fontWeight: '700', paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs },
   note: { paddingHorizontal: space.lg, paddingVertical: space.sm, fontSize: 13 },
   more: { marginVertical: space.lg },
 });
