@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon, ICONS } from '@/components/icon';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CATEGORIES, IST } from '@nikl/utils';
 import { Sheet, SheetRow } from '@/components/sheet';
@@ -117,6 +118,61 @@ export function CityPassport({ username, own }: { username: string; own: boolean
   );
 }
 
+/**
+ * Your City Passport at a glance, on your own profile (D19): events, clubs, stamps and badges in
+ * one row, with the stamps you've collected; tap for the whole passport (`onOpen`).
+ */
+export function PassportSummary({ username, onOpen }: { username: string; onOpen: () => void }) {
+  const t = useNiklTheme();
+  const passport = useCityPassport(username);
+  const data = passport.data;
+  if (!data) return null;
+  const tried = new Set(data.categories);
+  const stamps = CATEGORIES.filter((c) => tried.has(c.id));
+  const earned = data.badges.filter((b) => b.earnedAt);
+  const empty = data.events === 0;
+  const numbers: [number, string][] = [
+    [data.events, data.events === 1 ? 'event' : 'events'],
+    [data.clubs, data.clubs === 1 ? 'club' : 'clubs'],
+    [stamps.length, `of ${CATEGORIES.length} stamps`],
+    [earned.length, earned.length === 1 ? 'badge' : 'badges'],
+  ];
+  return (
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel={
+        empty
+          ? 'City Passport. Go to an event and get checked in to start it'
+          : `City Passport: ${numbers.map(([n, label]) => `${n} ${label}`).join(', ')}`
+      }
+      accessibilityHint="Opens your City Passport"
+      style={({ pressed }) => [styles.summary, { borderColor: t.hair, backgroundColor: t.surface, opacity: pressed ? 0.85 : 1 }]}>
+      <View style={styles.summaryHead}>
+        <Icon name={ICONS.passport} size={18} color={t.accent} />
+        <Text style={[styles.summaryTitle, { color: t.ink }]}>City Passport</Text>
+        <View style={styles.grow} />
+        {stamps.length > 0 && <Text style={styles.summaryStamps}>{stamps.slice(0, 6).map((c) => c.emoji).join(' ')}</Text>}
+        <Icon name={ICONS.chevron} size={16} color={t.muted} />
+      </View>
+      {empty ? (
+        <Text style={[styles.summaryEmpty, { color: t.muted }]}>Go to an event and get checked in at the door to start collecting stamps and badges.</Text>
+      ) : (
+        <View style={styles.summaryNumbers}>
+          {numbers.map(([n, label]) => (
+            <View key={label} style={styles.summaryNumber}>
+              <Text style={[styles.summaryValue, { color: t.ink }]}>{n.toLocaleString('en-IN')}</Text>
+              <Text style={[styles.summaryLabel, { color: t.muted }]} numberOfLines={1}>
+                {label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 function BadgeTile({ badge, onPress }: { badge: Badge; onPress: () => void }) {
   const t = useNiklTheme();
   const earned = badge.earnedAt !== null;
@@ -173,6 +229,16 @@ function BadgeDetails({ badge }: { badge: Badge }) {
 const STAMP = 40;
 
 const styles = StyleSheet.create({
+  summary: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.sm },
+  summaryHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  summaryTitle: { fontSize: fontSize.md, fontWeight: '700' },
+  summaryStamps: { fontSize: 14, letterSpacing: 1 },
+  summaryEmpty: { fontSize: fontSize.sm, lineHeight: 18 },
+  summaryNumbers: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryNumber: { alignItems: 'flex-start', flexShrink: 1 },
+  summaryValue: { fontSize: fontSize.lg + 1, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  summaryLabel: { fontSize: fontSize.xs + 1 },
+  grow: { flex: 1 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   title: { fontWeight: '700' },
   loading: { marginVertical: space.sm },

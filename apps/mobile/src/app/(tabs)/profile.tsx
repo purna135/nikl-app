@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EventCard, PosterTile } from '@/components/event-card';
-import { Icon, ICONS } from '@/components/icon';
-import { CityPassport } from '@/components/passport';
+import { EventCard } from '@/components/event-card';
+import { Icon, ICONS, type IconName } from '@/components/icon';
+import { CityPassport, PassportSummary } from '@/components/passport';
 import { AccountSheet, AccountTitle } from '@/components/organize/account-switcher';
 import { ClubHome } from '@/components/organize/club-home';
 import { GRID_GAP, NewTile, PersonPostGrid, ProfileHeader, ProfileTabs } from '@/components/people';
@@ -13,8 +13,7 @@ import { Button, EmptyState, IconAction, Skeleton, T } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
 import { openMoment } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
-import { fetchWallet, useNow } from '@/lib/booking';
-import { placeLabel, useExploreEvents } from '@/lib/explore';
+import { useExploreEvents } from '@/lib/explore';
 import { useFocusData } from '@/lib/focus-data';
 import { checkPendingMoments } from '@/lib/moments';
 import { usePersonProfile } from '@/lib/people';
@@ -22,7 +21,7 @@ import { fetchMyMoments, isProfileComplete, useMyProfile, type MyMoment, type My
 import { useHidden } from '@/lib/safety';
 import { useSavedEventIds, useSocial } from '@/lib/social';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
-import { bookingSection, categoryById, formatEventTime, relativeDay } from '@nikl/utils';
+import { categoryById } from '@nikl/utils';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const openSettings = () => router.push('/settings' as Href);
@@ -165,6 +164,10 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
           </Pressable>
         )}
         <Interests ids={profile.interests} />
+        <View style={styles.headActions}>
+          <SmallAction icon={ICONS.edit} label="Edit profile" onPress={() => router.push('/settings/profile')} />
+          <SmallAction icon={ICONS.ticket} label="Your tickets" onPress={() => router.navigate('/tickets')} />
+        </View>
       </ProfileHeader>
     );
   } else if (mine.loading) {
@@ -229,8 +232,7 @@ function OwnProfile({ profile, username, header }: { profile: MyProfile; usernam
         {header}
         <View style={styles.head}>
           {top}
-          <Button label="Edit profile" kind="secondary" onPress={() => router.push('/settings/profile')} />
-          <NextPlan />
+          <PassportSummary username={username} onOpen={() => setTab('passport')} />
         </View>
         <ProfileTabs tabs={[...TABS]} value={tab} onChange={setTab} />
         <View style={styles.tabBody}>{content}</View>
@@ -373,38 +375,17 @@ function Interests({ ids }: { ids: string[] }) {
   );
 }
 
-/** Your soonest upcoming ticket ("Your next plan · Tomorrow"); tap for Tickets. Nothing when there's none. */
-function NextPlan() {
+/** A small quiet button under your profile (Edit profile, Your tickets): minimal, like Instagram. */
+function SmallAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const t = useNiklTheme();
-  const { session } = useAuth();
-  const userId = session?.user.id ?? null;
-  const load = useCallback(() => (userId ? fetchWallet(userId) : Promise.resolve({ bookings: [], savedAt: null })), [userId]);
-  const wallet = useFocusData(userId ? `bookings:${userId}:next` : null, load);
-  const now = useNow(false);
-  const next = (wallet.data?.bookings ?? [])
-    .filter((b) => b.occurrence_status !== 'cancelled' && bookingSection({ ...b, ticket_count: b.tickets.length }, now) === 'upcoming')
-    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0];
-  if (!next) return null;
-  const when = relativeDay(next.starts_at, now);
-  const place = placeLabel(next.venue_name, next.area);
   return (
     <Pressable
-      onPress={() => router.navigate('/tickets')}
+      onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Your next plan, ${when}: ${next.event_title}, ${formatEventTime(next.starts_at)}${place ? `, ${place}` : ''}`}
-      accessibilityHint="Opens your tickets"
-      style={({ pressed }) => [styles.next, { borderColor: t.hair, backgroundColor: t.surface, opacity: pressed ? 0.85 : 1 }]}>
-      <PosterTile posterUrl={next.poster_url} category={next.category} emojiSize={22} recyclingKey={`next-${next.booking_id}`} style={styles.nextPoster} />
-      <View style={styles.nextText}>
-        <Text style={[styles.nextLabel, { color: t.accent }]}>{`Your next plan · ${when}`}</Text>
-        <Text style={[styles.nextTitle, { color: t.ink }]} numberOfLines={1}>
-          {next.event_title}
-        </Text>
-        <Text style={[styles.nextMeta, { color: t.muted }]} numberOfLines={1}>
-          {[formatEventTime(next.starts_at), place].filter(Boolean).join(' · ')}
-        </Text>
-      </View>
-      <Icon name={ICONS.ticket} size={22} color={t.ink} />
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={({ pressed }) => [styles.smallAction, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={15} color={t.ink} />
+      <Text style={[styles.smallActionText, { color: t.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -449,19 +430,22 @@ function SavedEvents() {
   );
 }
 
-/** Grey shapes where the profile header will be. */
+/** Grey shapes where the profile header will be: the photo, and the name and counts beside it. */
 function HeaderSkeleton() {
   return (
     <View style={styles.skeleton}>
       <View style={styles.skeletonRow}>
-        <Skeleton width={82} height={82} round />
-        <View style={styles.skeletonStats}>
-          <Skeleton width={52} height={34} />
-          <Skeleton width={52} height={34} />
-          <Skeleton width={52} height={34} />
+        <Skeleton width={84} height={84} round />
+        <View style={styles.skeletonSide}>
+          <Skeleton width="60%" height={18} />
+          <Skeleton width="40%" height={13} />
+          <View style={styles.skeletonStats}>
+            <Skeleton width={44} height={30} />
+            <Skeleton width={56} height={30} />
+            <Skeleton width={56} height={30} />
+          </View>
         </View>
       </View>
-      <Skeleton width="45%" height={16} />
       <Skeleton width="70%" height={14} />
     </View>
   );
@@ -494,22 +478,20 @@ const styles = StyleSheet.create({
   pad: { padding: space.lg },
   saved: { gap: space.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  headActions: { flexDirection: 'row', gap: space.sm },
+  smallAction: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: space.md, borderRadius: radius.pill },
+  smallActionText: { fontSize: fontSize.sm + 0.5, fontWeight: '700' },
   addBio: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', minHeight: 32 },
   addBioText: { fontSize: fontSize.sm, fontWeight: '600' },
   interests: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   interest: { borderRadius: radius.pill, paddingHorizontal: space.sm + 2, paddingVertical: 5 },
   interestText: { fontSize: fontSize.sm, fontWeight: '600' },
-  next: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.sm },
-  nextPoster: { width: 52, height: 52, borderRadius: radius.md },
-  nextText: { flex: 1, minWidth: 0, gap: 2 },
-  nextLabel: { fontSize: fontSize.xs + 1, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase' },
-  nextTitle: { fontSize: fontSize.md, fontWeight: '700' },
-  nextMeta: { fontSize: fontSize.sm },
   momentEmpty: { alignItems: 'center', justifyContent: 'center' },
   momentNote: { position: 'absolute', left: 4, right: 4, bottom: 4, borderRadius: radius.sm, paddingVertical: 3, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   momentNoteText: { color: '#FFFFFF', fontSize: fontSize.xs, fontWeight: '700' },
   momentPlay: { position: 'absolute', top: 6, right: 6 },
   skeleton: { gap: space.sm },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.xs },
-  skeletonStats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
+  skeletonSide: { flex: 1, gap: space.sm },
+  skeletonStats: { flexDirection: 'row', gap: space.lg },
 });
