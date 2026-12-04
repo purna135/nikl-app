@@ -27,6 +27,21 @@ export function eventDateParts(date: Date | string): { weekday: string; day: str
   return { weekday: get('weekday'), day: get('day'), month: get('month') };
 }
 
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const istDayNumber = (ms: number) => Math.floor((ms + IST_OFFSET_MS) / (24 * 60 * 60 * 1000));
+
+/**
+ * How soon a date is, in India's calendar: "Today", "Tomorrow", "In 3 days" (up to a week), else
+ * "Sat, 21 Nov". A date already gone is its day ("Sat, 21 Nov").
+ */
+export function relativeDay(date: Date | string, now: Date = new Date()): string {
+  const days = istDayNumber(new Date(date).getTime()) - istDayNumber(now.getTime());
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days > 1 && days < 7) return `In ${days} days`;
+  return formatEventDay(date);
+}
+
 /** "Sat, 21 Nov · 7:30 PM" */
 export function formatEventWhen(date: Date | string): string {
   return `${formatEventDay(date)} · ${formatEventTime(date)}`;

@@ -4,6 +4,7 @@ import {
   cartTotals,
   eventDateParts,
   formatCount,
+  relativeDay,
   formatEventWhen,
   formatIndianPhone,
   formatTimeAgo,
@@ -136,6 +137,21 @@ describe('time windows (IST)', () => {
     expect(inTimeWindow('2026-11-21T01:00:00Z', '2026-11-21T02:00:00Z', 'today', satMorning)).toBe(false);
     // Started an hour ago, still going: happening now
     expect(inTimeWindow('2026-11-21T03:30:00Z', '2026-11-21T06:00:00Z', 'now', satMorning)).toBe(true);
+  });
+});
+
+describe('relativeDay', () => {
+  // 21 Nov 2026, 9 PM in India
+  const now = new Date('2026-11-21T15:30:00Z');
+  it('says how soon, on the India calendar', () => {
+    expect(relativeDay('2026-11-21T17:00:00Z', now)).toBe('Today');
+    // 22 Nov 00:30 UTC is 6 AM on the 22nd in India
+    expect(relativeDay('2026-11-22T00:30:00Z', now)).toBe('Tomorrow');
+    // 18:40 UTC on the 21st is already 00:10 on the 22nd in India
+    expect(relativeDay('2026-11-21T18:40:00Z', now)).toBe('Tomorrow');
+    expect(relativeDay('2026-11-24T10:00:00Z', now)).toBe('In 3 days');
+    expect(relativeDay('2026-12-05T10:00:00Z', now)).toBe('Sat, 5 Dec');
+    expect(relativeDay('2026-11-20T10:00:00Z', now)).toBe('Fri, 20 Nov');
   });
 });
 

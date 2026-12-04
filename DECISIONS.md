@@ -79,6 +79,7 @@
 | D14 ✅ | **Explore, redesigned** (founder, 4 Dec 2026): the tabs **Events · Clubs** are the title; search with a map/list button beside it; one filter row with **When ▾** (a small menu instead of six chips), Free and categories; on the map a **swipeable row of event cards that follows the pins**; the list **grouped by day**. **Clubs** rows show followers and upcoming events with small icons and a fixed-width **Follow** pill. | More room for the map, fewer chips, and the map and list answer "what's on, when" faster. Considered: a bottom sheet list over the map (more complex). | After user testing. |
 | D15 ✅ | **Nikl's own dialogs, never the phone's plain alerts** (founder, 4 Dec 2026): questions and messages are a themed card (one or two buttons) or a bottom sheet (three or more), in light and dark mode; tapping outside or Back is Cancel. The code can't use `Alert.alert` (a lint rule). | The default white Android dialog looked out of place. | – |
 | D16 ✅ | **Moments feel like Reels** (founder, 4 Dec 2026): one Moment per swipe, the next photos loaded ahead, tap for sound (a speaker flashes), double tap to like (a heart), hold to pause, a thin progress line on videos, a soft shade behind the title. | Smoother and familiar. | After user testing. |
+| D17 ✅ | **Tickets as ticket stubs** (founder, 4 Dec 2026): Upcoming · Past; each booking is a stub (when label, tear line, Show QR); QR codes open full screen, one per ticket, black on white; on the day (from 6 hours before) the first QR is on the card; Directions, Invite friends, Cancel RSVP. | A long page of big QR codes was hard to scan through; at the door the code should be one tap away or already showing. | After user testing (consider screen brightness up at the door, Add to calendar). |
 | D4 ✅ | **Explore opens on the map** by default, with a row of event cards and a Map/Grid switch. | Your decision: "what's near me" is the key question. | After launch analytics. |
 | D5 ✅ | Every tappable thing is at least **44 px**, and screens must be readable on cheap Android phones in sunlight, with Odia/Hindi text rendering correctly. | Our audience's phones. | During QA (week 10). |
 | D6 ✅ | Copy is plain and friendly. **English first**, Odia and Hindi later. | Fastest path to launch. | After launch. |
@@ -216,6 +217,7 @@
 
 ## Change history
 
+- **4 Dec 2026 (founder's feedback, round 8):** Added D17 (Tickets redesign).
 - **4 Dec 2026 (founder's feedback, round 7):** Added D15 (Nikl's own dialogs everywhere) and D16 (Moments gestures and smoother scrolling).
 - **4 Dec 2026 (founder's feedback, round 6):** Added P52 (replies to comments), D14 (Explore redesign, club rows, Follow pill) and T40 (the Expo Go map page gets a real web address).
 - **4 Dec 2026 (founder's feedback, round 5):** Added D13 (event page redesign; Follow buttons are ink, pink is for Book).
