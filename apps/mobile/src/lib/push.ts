@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isRunningInExpoGo } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Alert, Platform } from 'react-native';
 import type * as ExpoNotifications from 'expo-notifications';
@@ -19,7 +20,11 @@ import { supabase } from './supabase';
 
 type Notifications = typeof ExpoNotifications;
 
-export const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+/**
+ * Expo's own check (the one expo-notifications uses before it throws on Android). The older
+ * `executionEnvironment` signal alone missed Expo Go on SDK 58, so push setup ran there.
+ */
+export const inExpoGo = isRunningInExpoGo() || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 /** True in development and store builds on a phone; false in Expo Go and on the web. */
 export const pushAvailable = !inExpoGo && (Platform.OS === 'android' || Platform.OS === 'ios');
