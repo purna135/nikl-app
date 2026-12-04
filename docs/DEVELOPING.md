@@ -207,7 +207,7 @@ Key modules in `src/lib/` and `src/components/`:
 
 - `config.toml`: local settings (phone sign-up on, test OTP numbers, analytics off).
 - `config.toml` also sets `verify_jwt = false` for `payments` (the pay token and Razorpay signatures prove requests instead), `push` (a shared secret) and `account` (checks the login itself with `auth.getUser`).
-- `migrations/`: applied in filename order (26 files).
+- `migrations/`: applied in filename order (27 files).
 
 | Migration | What it adds |
 |---|---|
@@ -222,6 +222,7 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261128000000_bookings.sql` | `promo_codes`; booking columns (`subtotal_paise`, `discount_paise`, `promo_code_id`, `pay_token`, `confirmed_at`), `tickets.admits`, `payment_events`; pricing, hold, confirm, expiry and payment functions; `my_bookings`; the `nikl-expire-holds` pg_cron job |
 | `20261129000000_public_lists_women_only.sql` | Follow and like rows public again (P19 revised); `bookings.women_only_declared`; `hold_booking` gains `p_women_only_ok` (P28) |
 | `20261129000100_booking_cancelled_status.sql` | `booking_status` value `cancelled` (its own file: a new enum value can't be used in the transaction that adds it) |
+| `20261208000700_club_moments.sql` | D20: `club_moments(handle)`: a club's ready, visible videos for its page |
 | `20261208000600_person_moments.sql` | `moments_feed(…, p_item_id)` returns just that item (opening a Moment by link, however old); `person_moments(username)`: a person's ready, visible videos |
 | `20261208000500_profile_interests.sql` | D19: `user_profile` also returns `interests` (dropped and re-created, grants restored) |
 | `20261208000400_people_search.sql` | P53: `profiles_private.discoverable`; `search_people(query)` (name or username, 2–40 characters, wildcards as plain text, `i_follow`, `follows_me`, `mutuals`); `suggested_people()` (follows you, friends of friends, same public events with `share_going`, same interests and area; with a reason); `my_notification_settings` / `set_notification_settings` gain `discoverable`. Logged-in only; blocked and hidden people left out |
@@ -238,7 +239,7 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261202000000_activity_push_reminders_waitlist.sql` | `pg_net`; notification push columns and the push rules trigger; `profiles_private.notification_prefs` and `share_going`; booking reminder columns; `push_tokens`; Activity, settings, push queue, waitlist, reminder and auto-story functions; follow, like, new-event, booking-confirmed and seats-freed triggers; the `nikl-push`, `nikl-scheduled` and `nikl-cleanup` pg_cron jobs |
 | `20261129000200_checkin_refunds_money.sql` | `tickets.tier_id` (back-filled for single-type bookings) and `checked_in_device`; `bookings.cancelled_at` / `cancel_reason`; refund columns (`requested_by`, `sent_at`, `attempts`, `last_error`, `processed_at`) and one live refund per payment; `confirm_booking` v2; `void_booking`, `cancel_rsvp`, `refund_booking`; the `occurrence_cancelled` and `event_cancelled` triggers; `payment_captured` v2; `guest_list`, `check_in`, `undo_check_in`, `my_checkin_dates`; `add_club_member`, `remove_club_member`; `club_money`; `admin_refunds`, `retry_refund`, `claim_refunds`, `refund_result`; `my_bookings` v2 |
 
-- `tests/`: pgTAP, 375 tests (`people_search_test.sql` 16, `event_engagement_test.sql` 39, `comments_moments_test.sql` 33, `poster_check_test.sql` 8, `account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
+- `tests/`: pgTAP, 376 tests (`people_search_test.sql` 16, `event_engagement_test.sql` 39, `comments_moments_test.sql` 34, `poster_check_test.sql` 8, `account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
 - `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments and refunds; `functions/push/index.ts`: push notifications; `functions/account/index.ts`: deleting an account (all Deno Edge Functions).
 - `seed.sql`: fictional Bhubaneswar clubs, venues, events, tiers, posts and stories with fixed IDs. On every reset the sample week moves to the coming Saturday (IST), and the sample stories, plus the automatic ones the trigger makes for sample events, last 14 days.
 
@@ -567,7 +568,7 @@ Sends due pushes (T33). Runs with `verify_jwt = false`: the caller must send `x-
 | What | Tool | Where | Run |
 |---|---|---|---|
 | Unit tests | Vitest | `packages/utils`, `packages/validation` | `pnpm test` |
-| Database rules | pgTAP | `supabase/tests` (375 tests) | `pnpm db:test` (database running) |
+| Database rules | pgTAP | `supabase/tests` (376 tests) | `pnpm db:test` (database running) |
 | Overselling | pgbench | `scripts/oversell-test.mjs` | `pnpm db:loadtest` (database running) |
 | Release check by hand | 6+ Android phones | [QA_CHECKLIST.md](QA_CHECKLIST.md) | Before the beta and each release |
 | Types and lint | tsc, ESLint | every workspace | `pnpm typecheck`, `pnpm lint` |

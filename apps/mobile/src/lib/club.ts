@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { NiklClient } from '@nikl/supabase';
 import { useAuth } from './auth';
 import { useFocusData } from './focus-data';
+import type { MyMoment } from './profile';
 import { supabase } from './supabase';
 
 const CLUB_SELECT = 'id, name, handle, kind, category, area, bio, verified, logo_url, rating_avg, rating_count, review_status';
@@ -72,4 +73,12 @@ export function useClubProfile(handle: string | undefined) {
 export function firstPhotoPath(post: ClubPost): string | null {
   const [first] = [...post.post_media].sort((a, b) => a.position - b.position);
   return first?.url ?? null;
+}
+
+/** A club's ready Moments, for its page (newest first, up to 60). Throws on failure. */
+export async function fetchClubMoments(handle: string): Promise<MyMoment[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('club_moments', { p_handle: handle });
+  if (error) throw error;
+  return (data ?? []) as MyMoment[];
 }

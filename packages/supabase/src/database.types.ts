@@ -1131,6 +1131,11 @@ isOneToOne: false
 "club_is_live":
 { Args: { "club": string }; Returns: boolean
                            },
+"club_moments":
+{ Args: { "p_handle": string }; Returns: {
+              "author_id": string,"author_type": string,"caption": string,"created_at": string,"moderation_status": string,"moment_id": string,"playback_url": string,"status": string,"thumbnail_url": string
+            }[]
+                           },
 "club_money":
 { Args: { "p_club_id": string }; Returns: {
               "bookings": number,"checked_in": number,"ends_at": string,"event_id": string,"event_title": string,"fees_paise": number,"occurrence_id": string,"occurrence_status": string,"payout_after": string,"payout_state": string,"refunded_paise": number,"sales_paise": number,"starts_at": string,"tickets": number

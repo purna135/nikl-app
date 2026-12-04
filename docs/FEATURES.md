@@ -134,7 +134,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 ### 6. Club pages and club profiles
 
 - **Website (`/c/<club>`):** The club's emoji avatar, name, a verified tick if Nikl has verified it, its @handle, what kind of group it is ("Run club"), area and rating. Then a **Follow** button with the follower count, the bio, upcoming events, and a grid of the club's posts. Tapping a post about an event opens the event.
-- **App:** The club's logo (or its initials on a soft colour), three numbers (upcoming events, followers, and rating or "New on Nikl"), **Follow**, and two tabs: **Posts** (a grid, three across) and **Upcoming events**.
+- **App** (D20, 4 Dec 2026): laid out like a profile: the logo with the name, tick, @handle · area and three numbers beside it (upcoming events, followers, rating or "New on Nikl"); the bio and its category (tap for Explore); **Follow** and **Share** (organizers of the club see **Manage club**, which switches to the club); a **Next up** card for its soonest event with **Book**; then **Upcoming events**, **Posts** and **Moments** tabs. ⋯ → **Report club**.
 - **Good to know:** "Verified" is different from "approved". Every public club was approved by Nikl. The verified tick will need a business check (KYC) when payments arrive. Ratings shown today come from the sample data; Nikl doesn't collect reviews yet. A club's stories show in the Home stories row, not on its profile.
 - **Who:** Anyone. Follow needs a login.
 - **Today:** Website: tried in the browser. App: built, not yet tested on a phone.
