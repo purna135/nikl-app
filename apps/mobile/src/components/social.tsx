@@ -56,7 +56,8 @@ export function ClubAvatar({
   size: number;
   ring?: StoryRing;
 }) {
-  return <AvatarFrame size={size} ring={ring} photoUrl={logoUrl} initialsText={initials(name)} tint={categoryLook(category).tint} />;
+  // Only logos in Nikl's own storage (a path or its public link), like people's photos (S13).
+  return <AvatarFrame size={size} ring={ring} photoUrl={personPhotoUrl(logoUrl)} initialsText={initials(name)} tint={categoryLook(category).tint} />;
 }
 
 const PERSON_TINTS: TintName[] = ['pink', 'sun', 'mint', 'sky', 'tang', 'grape'];

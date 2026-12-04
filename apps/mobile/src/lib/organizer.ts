@@ -118,6 +118,111 @@ export async function createClub(input: NewClub): Promise<string> {
 }
 
 // -----------------------------------------------------------------------------
+// The club's own page (D21): name, kind, bio, category, area and logo. The handle stays.
+// -----------------------------------------------------------------------------
+
+export type ClubDetails = { id: string; name: string; handle: string; category: string; kind: string | null; area: string | null; bio: string | null; logo_url: string | null };
+
+export async function fetchClubDetails(clubId: string): Promise<ClubDetails | null> {
+  const { data, error } = await client().from('clubs').select('id, name, handle, category, kind, area, bio, logo_url').eq('id', clubId).maybeSingle();
+  if (error) fail(error);
+  return data;
+}
+
+/** Saves the club's details (organizers only; the database checks). The logo is a photo path in Nikl's storage. */
+export async function updateClub(clubId: string, patch: { name: string; category: string; kind: string | null; area: string | null; bio: string | null; logo_url: string | null }): Promise<void> {
+  const { data, error } = await client().from('clubs').update(patch).eq('id', clubId).select('id');
+  if (error) fail(error);
+  if (!data?.length) throw new OrganizerError('Only the club’s organizers can change this.');
+  changed('club:');
+}
+
+// -----------------------------------------------------------------------------
+// The club's posts and stories (D21): see them with their status, delete them.
+// -----------------------------------------------------------------------------
+
+export type ClubContentPost = {
+  id: string;
+  caption: string | null;
+  created_at: string;
+  moderation_status: string;
+  moderation_note: string | null;
+  events: { title: string; poster_url: string | null; category: string } | null;
+  post_media: { url: string; position: number }[];
+  likes: number;
+};
+export type ClubContentStory = { id: string; created_at: string; expires_at: string; moderation_status: string; media_url: string | null; events: { title: string; poster_url: string | null; category: string } | null };
+
+export async function fetchClubContent(clubId: string): Promise<{ posts: ClubContentPost[]; stories: ClubContentStory[] }> {
+  const db = client();
+  const [posts, stories] = await Promise.all([
+    db
+      .from('posts')
+      .select('id, caption, created_at, moderation_status, moderation_note, events(title, poster_url, category), post_media(url, position)')
+      .eq('author_type', 'club')
+      .eq('author_id', clubId)
+      .order('created_at', { ascending: false })
+      .limit(60),
+    db
+      .from('stories')
+      .select('id, created_at, expires_at, moderation_status, media_url, events(title, poster_url, category)')
+      .eq('author_type', 'club')
+      .eq('author_id', clubId)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false }),
+  ]);
+  if (posts.error) fail(posts.error);
+  if (stories.error) fail(stories.error);
+  const likes = await Promise.all((posts.data ?? []).map((p) => db.rpc('like_count', { p_post_id: p.id }).then(({ data }) => data ?? 0)));
+  return {
+    posts: (posts.data ?? []).map((p, i) => ({ ...p, likes: likes[i] ?? 0 }) as ClubContentPost),
+    stories: (stories.data ?? []) as ClubContentStory[],
+  };
+}
+
+/** Removes photo files from Nikl's storage; storage only lets each person remove their own uploads. */
+async function removeFiles(paths: (string | null | undefined)[]) {
+  const own = paths.filter((p): p is string => typeof p === 'string' && /^[0-9a-f-]{36}\//i.test(p));
+  if (own.length > 0) await client().storage.from('post-media').remove(own).catch(() => undefined);
+}
+
+export async function deleteClubPost(post: ClubContentPost): Promise<void> {
+  const { data, error } = await client().from('posts').delete().eq('id', post.id).eq('author_type', 'club').select('id');
+  if (error) fail(error);
+  if (!data?.length) throw new OrganizerError('Only the club’s organizers can delete its posts.');
+  await removeFiles(post.post_media.map((m) => m.url));
+  changed('club:', 'moments');
+}
+
+export async function deleteClubStory(story: ClubContentStory): Promise<void> {
+  const { data, error } = await client().from('stories').delete().eq('id', story.id).eq('author_type', 'club').select('id');
+  if (error) fail(error);
+  if (!data?.length) throw new OrganizerError('Only the club’s organizers can delete its stories.');
+  await removeFiles([story.media_url]);
+  changed('stories');
+}
+
+// -----------------------------------------------------------------------------
+// Check-in from the guest list (D21): any ticket, any time; undo any check-in.
+// -----------------------------------------------------------------------------
+
+export async function checkInTicket(occurrenceId: string, code: string): Promise<string | null> {
+  const { data, error } = await client().rpc('check_in', { p_occurrence_id: occurrenceId, p_code: code });
+  if (error) return organizerMessage(error);
+  const result = (data?.[0] as { result?: string } | undefined)?.result;
+  if (result === 'ok') return null;
+  if (result === 'already') return 'This ticket is already checked in.';
+  if (result === 'wrong_date') return 'This ticket is for another date.';
+  if (result === 'void') return 'This ticket isn’t valid any more.';
+  return 'Couldn’t check in this ticket.';
+}
+
+export async function undoCheckIn(ticketId: string): Promise<string | null> {
+  const { error } = await client().rpc('undo_check_in', { p_ticket_id: ticketId });
+  return error ? organizerMessage(error) : null;
+}
+
+// -----------------------------------------------------------------------------
 // Events
 // -----------------------------------------------------------------------------
 
@@ -260,7 +365,7 @@ export async function updateEvent(eventId: string, edit: EventEdit): Promise<voi
  * Publish a draft, or cancel a published event (which cancels its dates still to come and refunds
  * everyone, like the website). Mirrors the website's setEventStatusAction.
  */
-export async function setEventStatus(eventId: string, status: 'published' | 'cancelled'): Promise<void> {
+export async function setEventStatus(eventId: string, status: 'published' | 'cancelled' | 'draft'): Promise<void> {
   const db = client();
   const { data: current, error: readError } = await db.from('events').select('status').eq('id', eventId).maybeSingle();
   if (readError) fail(readError);

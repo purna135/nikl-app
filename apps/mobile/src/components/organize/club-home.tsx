@@ -93,8 +93,15 @@ export function ClubHome({ club, header, onRefreshClubs }: { club: MyClub; heade
         {header}
         <View style={styles.body}>
           <View style={styles.head}>
-            <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={82} />
-            <View style={styles.stats}>
+            <ClubAvatar name={club.name} logoUrl={club.logo_url} category={club.category} size={84} />
+            <View style={styles.side}>
+              <View>
+                <Text style={[styles.name, { color: t.ink }]} numberOfLines={1} accessibilityRole="header">
+                  {club.name}
+                </Text>
+                <Text style={[styles.handle, { color: t.muted }]} numberOfLines={1}>{`@${club.handle}`}</Text>
+              </View>
+              <View style={styles.stats}>
               <Stat
                 value={followers != null ? formatCount(followers) : '–'}
                 label={followers === 1 ? 'follower' : 'followers'}
@@ -103,13 +110,8 @@ export function ClubHome({ club, header, onRefreshClubs }: { club: MyClub; heade
               />
               <Stat value={groups ? formatCount(groups.upcoming.length) : '–'} label="upcoming" />
               <Stat value={groups ? formatCount(groups.drafts.length) : '–'} label={groups?.drafts.length === 1 ? 'draft' : 'drafts'} />
+              </View>
             </View>
-          </View>
-          <View style={styles.headText}>
-            <T style={styles.name} accessibilityRole="header">
-              {club.name}
-            </T>
-            <T variant="muted">@{club.handle}</T>
           </View>
           {review && <Notice tone={club.review_status === 'pending' ? 'warn' : 'bad'} title={review.label}>{review.body}</Notice>}
 
@@ -117,9 +119,12 @@ export function ClubHome({ club, header, onRefreshClubs }: { club: MyClub; heade
           <View style={styles.tiles}>
             <Tile icon={ICONS.image} label="Post" hint="Write a post as your club" onPress={() => router.push('/create/post')} />
             <Tile icon={ICONS.addBox} label="Story" hint="Share a 24-hour story as your club" onPress={() => router.push('/create/plan')} />
+            <Tile icon={ICONS.video} label="Moment" hint="Share a short video as your club" onPress={() => router.push('/create/moment')} />
             <Tile icon={ICONS.scan} label="Door check-in" hint="Scan tickets at the door" onPress={() => router.push('/checkin')} />
             <Tile icon={ICONS.money} label="Money" hint="Sales, refunds and payouts" onPress={() => openOrganize(`/organize/${club.id}/money`)} />
             <Tile icon={ICONS.people} label="Organizers" hint="Who runs this club with you" onPress={() => openOrganize(`/organize/${club.id}/organizers`)} />
+            <Tile icon={ICONS.grid} label="Posts and stories" hint="See and delete your club's posts and stories" onPress={() => openOrganize(`/organize/${club.id}/content`)} />
+            <Tile icon={ICONS.edit} label="Edit club" hint="Logo, name, category, area and bio" onPress={() => openOrganize(`/organize/${club.id}/edit`)} />
             <Tile
               icon="eye-outline"
               label="Public page"
@@ -210,9 +215,10 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingBottom: space.xxl },
   body: { paddingHorizontal: space.lg, paddingTop: space.xs, gap: space.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  stats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
-  headText: { gap: 2, marginTop: -space.sm },
-  name: { fontWeight: '700' },
+  side: { flex: 1, minWidth: 0, gap: space.xs },
+  stats: { flexDirection: 'row' },
+  name: { fontSize: fontSize.lg + 2, fontWeight: '800', letterSpacing: -0.3 },
+  handle: { fontSize: fontSize.sm + 0.5 },
   skeleton: { gap: space.md },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   skeletonText: { flex: 1, gap: space.xs },

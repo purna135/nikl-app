@@ -23,7 +23,8 @@ export function leaveComposer() {
  * bottom. ✕ asks before throwing away a draft.
  */
 /** What ✕ (and Android's back button) asks before throwing away unsaved work. */
-export type DiscardCopy = { title: string; body: string; confirm: string };
+/** What leaving with unsaved changes asks; `onConfirm` tidies up (e.g. photos uploaded but not saved). */
+export type DiscardCopy = { title: string; body: string; confirm: string; onConfirm?: () => void };
 
 const DRAFT: DiscardCopy = { title: 'Throw away this draft?', body: 'What you’ve added so far won’t be saved.', confirm: 'Throw away' };
 
@@ -43,13 +44,17 @@ export function ComposerFrame({
   discard?: DiscardCopy;
 }) {
   const t = useNiklTheme();
-  const { title: askTitle, body: askBody, confirm } = discard;
+  const { title: askTitle, body: askBody, confirm, onConfirm } = discard;
+  const discardAndLeave = () => {
+    onConfirm?.();
+    leaveComposer();
+  };
   const cancel = () => {
     if (busy) return;
     if (!dirty) return leaveComposer();
     showDialog(askTitle, askBody, [
       { text: 'Keep editing', style: 'cancel' },
-      { text: confirm, style: 'destructive', onPress: leaveComposer },
+      { text: confirm, style: 'destructive', onPress: discardAndLeave },
     ]);
   };
   // Android's back button asks too, instead of silently throwing the draft away.
@@ -59,12 +64,15 @@ export function ComposerFrame({
       if (!dirty) return false;
       showDialog(askTitle, askBody, [
         { text: 'Keep editing', style: 'cancel' },
-        { text: confirm, style: 'destructive', onPress: leaveComposer },
+        { text: confirm, style: 'destructive', onPress: () => {
+            onConfirm?.();
+            leaveComposer();
+          } },
       ]);
       return true;
     });
     return () => sub.remove();
-  }, [dirty, busy, askTitle, askBody, confirm]);
+  }, [dirty, busy, askTitle, askBody, confirm, onConfirm]);
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, { backgroundColor: t.app }]}>
       <View style={[styles.topBar, { borderBottomColor: t.hair }]}>

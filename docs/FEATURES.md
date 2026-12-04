@@ -508,9 +508,9 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 - **What it does** (P47): everything an organizer does works in the app, with an **Instagram-style switch**. On **You**, tap your name (or **Switch**) to choose yourself or one of your clubs, or **+ Create a club**. As a club, You becomes the club's home:
   - **New event**: poster, title, category, date and time (and end time), repeats weekly (up to 12), venue, area and address, a **map pin** (in the test build; in Expo Go people see the area), **Free RSVP** (optional spots) or **Paid** ticket types, women-only, description, then **Save as draft** or **Publish**.
-  - **Each event**: views, saves, bookings and check-ins; publish, edit, share, cancel (everyone is refunded) or delete a draft; its dates (cancel or bring back one date); **promo codes** (add, switch on or off).
-  - **Each date**: the **guest list** with what people paid, search, **Refund** (paid) or **Cancel RSVP** (free) before it starts, and **Open door scanner**.
-  - **Money** (sales, fees, refunds, payouts per date), **Organizers** (add by username, remove, leave), **Post** and **Story** as the club, and the club's public page.
+  - **Each event**: views, saves, bookings and check-ins; publish, edit, share, **move back to draft**, cancel (everyone is refunded) or delete a draft; its dates (cancel or bring back one date); **promo codes** (add, switch on or off).
+  - **Each date**: the **guest list** with what people paid, search, **Check in** any guest from the list (and **Undo** any check-in), **Refund** (paid) or **Cancel RSVP** (free) before it starts, and **Open door scanner**.
+  - **Money** (sales, fees, refunds, payouts per date), **Organizers** (add by username, remove, leave), **Post**, **Story** and **Moment** as the club, **Posts and stories** (each with its status, "Live", "Hidden after reports" or "Removed by Nikl" with the reason, likes, and **Delete**), **Edit club** (logo, name, category, area, kind and bio; the @handle stays), and the club's public page. The club's home has the same header as profiles (D21).
 - **Sign-up:** "Host events too" goes straight to creating your club in the app.
 - **Today:** Built, not yet tested on a phone. The website keeps the same organizer dashboard; Nikl admin tools are on the website only. Changes made in the app show on the website within a minute or so.
 

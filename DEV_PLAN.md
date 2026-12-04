@@ -359,6 +359,7 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
 | Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
 | Three kinds of account (P45): user, organizer, Nikl admin; one organizer role; sign-up choice | ✅ Migration `20261205000000`; tried on the website |
+| Founder feedback, round 17b (D21): Edit club, Posts and stories (status, delete), Move back to draft, Check in / Undo from the guest list; club dashboard header like profiles, Moment tile | ✅ Typecheck, lint, Android bundle; permissions checked in the database. **Not yet tried on a phone.** |
 | Founder feedback, round 17 (D20): club page like a profile, Next up with Book, Moments tab (`club_moments`), Manage club, Share, Report | ✅ Migration `20261208000700`; 376 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 16 (D19): Follows you beside Follow; Moments tab on other people's profiles (`person_moments`); Moments open by id (`moments_feed` `p_item_id`), the look-back search removed; one `MomentGrid` | ✅ Migration `20261208000600`; 375 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 15 (D19): other people's profiles match yours (shared header, interests, Follow button like Edit profile, Follows you chip, City Passport card, tabs) | ✅ Migration `20261208000500`; 372 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |

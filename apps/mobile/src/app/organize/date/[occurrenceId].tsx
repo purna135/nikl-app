@@ -21,7 +21,7 @@ import {
 } from '@/lib/event-form';
 import { showFlash } from '@/lib/flash';
 import { useFocusData } from '@/lib/focus-data';
-import { fetchGuests, OrganizerError, refundBooking, type GuestRow } from '@/lib/organizer';
+import { checkInTicket, fetchGuests, OrganizerError, refundBooking, undoCheckIn, type GuestRow } from '@/lib/organizer';
 import { supabase } from '@/lib/supabase';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
 import { showDialog } from '@/lib/dialog';
@@ -163,7 +163,14 @@ function Guests({ loaded, fetchedAt, refresh }: { loaded: Loaded; fetchedAt: num
       ) : (
         <View style={styles.list}>
           {groups.map((g) => (
-            <BookingCard key={g.first.booking_id} group={g} canRefund={!started && !cancelled} onRefund={() => askRefund(g.first)} />
+            <BookingCard
+              key={g.first.booking_id}
+              group={g}
+              canRefund={!started && !cancelled}
+              onRefund={() => askRefund(g.first)}
+              occurrenceId={info.id}
+              onChanged={() => void refresh()}
+            />
           ))}
         </View>
       )}
@@ -190,8 +197,47 @@ function Guests({ loaded, fetchedAt, refresh }: { loaded: Loaded; fetchedAt: num
   );
 }
 
-function BookingCard({ group, canRefund, onRefund }: { group: BookingGroup; canRefund: boolean; onRefund: () => void }) {
+function BookingCard({
+  group,
+  canRefund,
+  onRefund,
+  occurrenceId,
+  onChanged,
+}: {
+  group: BookingGroup;
+  canRefund: boolean;
+  onRefund: () => void;
+  occurrenceId: string;
+  onChanged: () => void;
+}) {
   const t = useNiklTheme();
+  const [busyTicket, setBusyTicket] = useState<string | null>(null);
+  // Check in from the list (a guest without their phone), or undo one made by mistake (D21).
+  const checkIn = async (ticketId: string, code: string) => {
+    setBusyTicket(ticketId);
+    const problem = await checkInTicket(occurrenceId, code);
+    setBusyTicket(null);
+    if (problem) showDialog('Couldn’t check in', problem);
+    else {
+      showFlash('Checked in');
+      onChanged();
+    }
+  };
+  const undo = (ticketId: string, code: string) =>
+    showDialog(`Undo the check-in for ${code}?`, 'The ticket can be scanned again.', [
+      { text: 'Keep it', style: 'cancel' },
+      {
+        text: 'Undo check-in',
+        style: 'destructive',
+        onPress: async () => {
+          setBusyTicket(ticketId);
+          const problem = await undoCheckIn(ticketId);
+          setBusyTicket(null);
+          if (problem) showDialog('Couldn’t undo', problem);
+          else onChanged();
+        },
+      },
+    ]);
   const { first, tickets } = group;
   const active = first.booking_status === 'confirmed' || first.booking_status === 'checked_in';
   const paid = (first.total_paise ?? 0) > 0;
@@ -229,7 +275,17 @@ function BookingCard({ group, canRefund, onRefund }: { group: BookingGroup; canR
           {x.ticket_status === 'void' ? (
             <Pill tone="muted">Not valid</Pill>
           ) : x.ticket_status === 'used' ? (
-            <Pill tone="good">{`In${x.checked_in_at ? ` ${formatEventTime(x.checked_in_at)}` : ''}${x.checked_in_by_name ? ` · ${x.checked_in_by_name}` : ''}`}</Pill>
+            <View style={styles.ticketSide}>
+              <Pill tone="good">{`In${x.checked_in_at ? ` ${formatEventTime(x.checked_in_at)}` : ''}${x.checked_in_by_name ? ` · ${x.checked_in_by_name}` : ''}`}</Pill>
+              <TextButton label="Undo" a11y={`Undo the check-in for ${x.ticket_code}`} onPress={() => undo(x.ticket_id, x.ticket_code)} disabled={busyTicket !== null} />
+            </View>
+          ) : active ? (
+            <TextButton
+              label={busyTicket === x.ticket_id ? 'Checking in…' : 'Check in'}
+              a11y={`Check in ${name}, ticket ${x.ticket_code}`}
+              onPress={() => void checkIn(x.ticket_id, x.ticket_code)}
+              disabled={busyTicket !== null}
+            />
           ) : (
             <Pill tone="muted">Not in yet</Pill>
           )}
@@ -290,6 +346,7 @@ const styles = StyleSheet.create({
   list: { gap: space.sm },
   name: { fontSize: fontSize.md + 1, fontWeight: '700' },
   ticket: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm },
+  ticketSide: { alignItems: 'flex-end', gap: 2 },
   code: { fontSize: fontSize.md, fontWeight: '600', fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), letterSpacing: 1 },
   sheetBody: { gap: space.sm, paddingBottom: space.sm, borderRadius: radius.md },
 });

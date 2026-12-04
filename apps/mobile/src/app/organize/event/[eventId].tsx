@@ -142,6 +142,18 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       { text: 'Restore event', onPress: () => void run('restore', () => setEventStatus(event.id, 'published'), 'Event restored.') },
     ]);
 
+  const toDraft = () =>
+    showDialog(
+      'Move back to draft?',
+      bookedDates > 0
+        ? 'It disappears from Explore and its page until you publish it again. People who booked keep their tickets.'
+        : 'It disappears from Explore and its page until you publish it again.',
+      [
+        { text: 'Keep it live', style: 'cancel' },
+        { text: 'Move to draft', onPress: () => void run('draft', () => setEventStatus(event.id, 'draft'), 'Moved back to draft.') },
+      ],
+    );
+
   const cancelEvent = () =>
     showDialog(
       'Cancel this event?',
@@ -235,6 +247,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
         {event.status === 'published' && clubLive && (
           <Button label="See public page" kind="secondary" onPress={() => router.push(publicEventHref(event.slug))} />
         )}
+        {event.status === 'published' && <TextButton label="Move back to draft" onPress={toDraft} disabled={busy !== null} />}
         {event.status !== 'draft' && event.status !== 'cancelled' && (
           <TextButton label="Cancel event" danger onPress={cancelEvent} disabled={busy !== null} />
         )}
