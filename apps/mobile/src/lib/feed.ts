@@ -84,7 +84,7 @@ export type HomeFilter = 'all' | 'today' | 'weekend' | 'free';
 export const HOME_FILTERS: { id: HomeFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'today', label: 'Today' },
-  { id: 'weekend', label: 'This weekend' },
+  { id: 'weekend', label: 'Weekend' },
   { id: 'free', label: 'Free' },
 ];
 

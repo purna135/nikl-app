@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { formatEventWhen } from '@nikl/utils';
-import { Icon, ICONS } from '@/components/icon';
+import { Icon, ICONS, type IconName } from '@/components/icon';
 import { VerifiedTick } from '@/components/social';
 import { categoryLook, placeLabel, priceLabel, type ExploreEvent } from '@/lib/explore';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
@@ -98,30 +98,29 @@ function ClubLine({ e }: { e: ExploreEvent }) {
 }
 
 /**
- * An event in a list. `row` (Explore) puts a small poster beside the details; `compact` (Home's
- * sideways strips) is a narrow card with the poster on top; `feed` (Home's events) is a full-width
- * card with a big poster and a Book / RSVP button. Pass `save` to show the bookmark.
+ * An event in a list. `row` (Explore) puts a small poster beside the details; `feed` (Home's events) is a full-width
+ * card with a big poster, like / comment / share / save and a Book / RSVP button (pass `actions`).
  */
 export function EventCard({
   event: e,
   variant = 'row',
-  save,
+  actions,
 }: {
   event: ExploreEvent;
-  variant?: 'row' | 'compact' | 'feed';
-  save?: { on: boolean; toggle: () => void };
+  variant?: 'row' | 'feed';
+  actions?: FeedActions;
 }) {
-  if (variant === 'feed') return <FeedEventCard event={e} save={save} />;
-  return <ListEventCard event={e} variant={variant} />;
+  if (variant === 'feed') return <FeedEventCard event={e} actions={actions} />;
+  return <ListEventCard event={e} />;
 }
 
-function ListEventCard({ event: e, variant }: { event: ExploreEvent; variant: 'row' | 'compact' }) {
+function ListEventCard({ event: e }: { event: ExploreEvent }) {
   const t = useNiklTheme();
   const place = placeLabel(e.venue_name, e.area);
   const more = moreDates(e.more_dates);
 
   const details = (
-    <View style={[styles.details, variant === 'compact' && styles.compactDetails]}>
+    <View style={styles.details}>
       <Text style={[styles.when, { color: t.muted }]} numberOfLines={1}>
         {formatEventWhen(e.starts_at)}
       </Text>
@@ -133,12 +132,11 @@ function ListEventCard({ event: e, variant }: { event: ExploreEvent; variant: 'r
           {place}
         </Text>
       ) : null}
-      {variant === 'row' && <ClubLine e={e} />}
+      <ClubLine e={e} />
       <View style={styles.priceRow}>
         <Text style={[styles.price, { color: t.ink }]}>{priceLabel(e)}</Text>
         {more && <Text style={[styles.meta, { color: t.muted }]}>· {more}</Text>}
       </View>
-      {variant === 'compact' && <ClubLine e={e} />}
     </View>
   );
 
@@ -148,23 +146,62 @@ function ListEventCard({ event: e, variant }: { event: ExploreEvent; variant: 'r
       accessibilityRole="button"
       accessibilityLabel={cardLabel(e)}
       accessibilityHint="Opens the event"
-      style={({ pressed }) => [
-        variant === 'row' ? styles.row : styles.compact,
-        { backgroundColor: t.surface, borderColor: t.hair, opacity: pressed ? 0.85 : 1 },
-      ]}>
-      <PosterTile
-        posterUrl={e.poster_url}
-        category={e.category}
-        recyclingKey={e.event_id}
-        style={variant === 'row' ? styles.rowPoster : styles.compactPoster}
-      />
+      style={({ pressed }) => [styles.row, { backgroundColor: t.surface, borderColor: t.hair, opacity: pressed ? 0.85 : 1 }]}>
+      <PosterTile posterUrl={e.poster_url} category={e.category} recyclingKey={e.event_id} style={styles.rowPoster} />
       {details}
     </Pressable>
   );
 }
 
-/** Home's event card: poster, title, when, where, price and Book / RSVP, Instagram-calm. */
-function FeedEventCard({ event: e, save }: { event: ExploreEvent; save?: { on: boolean; toggle: () => void } }) {
+/** What people can do with an event on Home (P51): events are posts too. */
+export type FeedActions = {
+  liked: boolean;
+  likes: number;
+  onLike: () => void;
+  comments: number;
+  onComment: () => void;
+  saved: boolean;
+  onSave: () => void;
+  onShare: () => void;
+};
+
+const countText = (n: number) => (n >= 10_000 ? `${Math.floor(n / 1000)}k` : n.toLocaleString('en-IN'));
+
+/** An icon button in the card's action row, with its count beside it. */
+function ActionButton({
+  icon,
+  color,
+  count,
+  label,
+  on,
+  onPress,
+}: {
+  icon: IconName;
+  color: string;
+  count?: number;
+  label: string;
+  on?: boolean;
+  onPress: () => void;
+}) {
+  const t = useNiklTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={on === undefined ? 'button' : 'togglebutton'}
+      accessibilityLabel={label}
+      accessibilityState={on === undefined ? undefined : { checked: on }}
+      style={({ pressed }) => [styles.action, { opacity: pressed ? 0.55 : 1 }]}>
+      <Icon name={icon} size={24} color={color} />
+      {count !== undefined && count > 0 ? <Text style={[styles.actionCount, { color: t.ink }]}>{countText(count)}</Text> : null}
+    </Pressable>
+  );
+}
+
+/**
+ * Home's event card, Instagram-calm: poster, when, title, where, club and price, then like, comment,
+ * share and save on the left and Book / RSVP on the right.
+ */
+function FeedEventCard({ event: e, actions }: { event: ExploreEvent; actions?: FeedActions }) {
   const t = useNiklTheme();
   const place = placeLabel(e.venue_name, e.area);
   const more = moreDates(e.more_dates);
@@ -198,25 +235,42 @@ function FeedEventCard({ event: e, save }: { event: ExploreEvent; save?: { on: b
             </View>
           ) : null}
           <ClubLine e={e} />
+          <Text style={[styles.price, styles.feedPrice, { color: t.ink }]} numberOfLines={1}>
+            {priceLabel(e)}
+            {going ? <Text style={[styles.meta, styles.light, { color: t.muted }]}>{`  ·  ${going}`}</Text> : null}
+            {spots ? <Text style={[styles.meta, styles.light, { color: t.warn }]}>{`  ·  ${spots}`}</Text> : null}
+          </Text>
         </View>
       </Pressable>
       <View style={[styles.feedFooter, { borderTopColor: t.hair }]}>
-        <View style={styles.footerText}>
-          <Text style={[styles.price, { color: t.ink }]} numberOfLines={1}>
-            {priceLabel(e)}
-            {going ? <Text style={[styles.meta, styles.light, { color: t.muted }]}>{`  ·  ${going}`}</Text> : null}
-          </Text>
-          {spots ? <Text style={[styles.meta, { color: t.warn }]}>{spots}</Text> : null}
-        </View>
-        {save && (
-          <Pressable
-            onPress={save.toggle}
-            accessibilityRole="togglebutton"
-            accessibilityLabel="Save event"
-            accessibilityState={{ checked: save.on }}
-            style={({ pressed }) => [styles.saveButton, { opacity: pressed ? 0.6 : 1 }]}>
-            <Icon name={save.on ? ICONS.saved : ICONS.save} size={24} color={save.on ? t.accent : t.ink} />
-          </Pressable>
+        {actions ? (
+          <View style={styles.actions}>
+            <ActionButton
+              icon={actions.liked ? ICONS.liked : ICONS.like}
+              color={actions.liked ? t.like : t.ink}
+              count={actions.likes}
+              label={`Like${actions.likes > 0 ? `, ${actions.likes} ${actions.likes === 1 ? 'like' : 'likes'}` : ''}`}
+              on={actions.liked}
+              onPress={actions.onLike}
+            />
+            <ActionButton
+              icon={ICONS.comment}
+              color={t.ink}
+              count={actions.comments}
+              label={actions.comments > 0 ? `Comments, ${actions.comments}` : 'Comment'}
+              onPress={actions.onComment}
+            />
+            <ActionButton icon={ICONS.share} color={t.ink} label="Share" onPress={actions.onShare} />
+            <ActionButton
+              icon={actions.saved ? ICONS.saved : ICONS.save}
+              color={actions.saved ? t.accent : t.ink}
+              label="Save event"
+              on={actions.saved}
+              onPress={actions.onSave}
+            />
+          </View>
+        ) : (
+          <View style={styles.actions} />
         )}
         <Pressable
           onPress={() => openBooking(e.slug)}
@@ -231,16 +285,11 @@ function FeedEventCard({ event: e, save }: { event: ExploreEvent; save?: { on: b
   );
 }
 
-export const COMPACT_CARD_WIDTH = 236;
-
 const styles = StyleSheet.create({
   poster: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   row: { flexDirection: 'row', gap: space.md, padding: space.sm, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   rowPoster: { width: 92, height: 116, borderRadius: radius.md },
-  compact: { width: COMPACT_CARD_WIDTH, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  compactPoster: { width: '100%', height: 140 },
   details: { flex: 1, gap: 3, paddingVertical: space.xs, paddingHorizontal: space.xs },
-  compactDetails: { padding: space.md },
   when: { fontSize: fontSize.sm, fontWeight: '600' },
   light: { fontWeight: '400' },
   title: { fontSize: fontSize.lg, fontWeight: '700', letterSpacing: -0.2 },
@@ -258,13 +307,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    paddingLeft: space.md,
+    paddingLeft: space.xs,
     paddingRight: space.sm,
     paddingVertical: space.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  footerText: { flex: 1, minWidth: 0 },
-  saveButton: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  feedPrice: { marginTop: 2 },
+  actions: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 },
+  action: { minWidth: touchTarget - 4, height: touchTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },
+  actionCount: { fontSize: fontSize.sm, fontWeight: '600' },
   book: {
     minHeight: touchTarget - 4,
     minWidth: 84,

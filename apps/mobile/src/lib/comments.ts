@@ -6,7 +6,7 @@ import { friendlyMessage, OFFLINE } from './social';
 import { supabase } from './supabase';
 
 /**
- * Comments on posts and Moments (DECISIONS.md P48). They go live straight away; three reports hide
+ * Comments on posts, Moments and events (DECISIONS.md P48, P51). They go live straight away; three reports hide
  * one until a Nikl admin looks. The database writes its problems for people ("Log in to comment.",
  * "Keep comments under 1,000 characters.", "You’re doing that a lot…"), so those are shown as they are.
  */
@@ -17,22 +17,23 @@ type CommentRow = Database['public']['Functions']['comments_for']['Returns'][num
 export type Comment = Nullable<CommentRow, 'avatar_url' | 'name' | 'username'>;
 
 /** What the comments are on. */
-export type CommentTarget = { kind: 'post' | 'moment'; id: string };
+export type CommentTarget = { kind: 'post' | 'moment' | 'event'; id: string };
 
 /** The database allows 1,000 characters. */
 export const COMMENT_MAX = 1000;
 
 /**
- * The generated types call both ids required strings, but exactly one of them is sent and the
- * other is SQL null.
+ * The generated types call the post and Moment ids required strings, but exactly one id is sent
+ * and the others are SQL null.
  */
 const NONE = null as unknown as string;
 
 function ids(target: CommentTarget) {
+  if (target.kind === 'event') return { p_post_id: NONE, p_moment_id: NONE, p_event_id: target.id };
   return target.kind === 'post' ? { p_post_id: target.id, p_moment_id: NONE } : { p_post_id: NONE, p_moment_id: target.id };
 }
 
-/** The comments on a post or Moment (up to 200, oldest first). Throws when they can't load. */
+/** The comments on a post, Moment or event (up to 200, oldest first). Throws when they can't load. */
 export async function fetchComments(target: CommentTarget): Promise<Comment[]> {
   if (!supabase) return [];
   const { data, error } = await supabase.rpc('comments_for', ids(target));
@@ -51,7 +52,7 @@ export async function addComment(target: CommentTarget, body: string): Promise<s
   }
 }
 
-/** Deletes a comment (your own, or any on your post, Moment or club). Null when it worked. */
+/** Deletes a comment (your own, or any on your post, Moment or club's event). Null when it worked. */
 export async function deleteComment(commentId: string): Promise<string | null> {
   if (!supabase) return OFFLINE;
   try {

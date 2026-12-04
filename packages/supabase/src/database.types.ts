@@ -229,17 +229,23 @@ isOneToOne: false
                   ]
                 },"comments": {
                   Row: {
-                    "body": string,"created_at": string,"id": string,"moderation_status": Database["public"]['Enums']["moderation_status"],"moment_id": string | null,"post_id": string | null,"user_id": string
+                    "body": string,"created_at": string,"event_id": string | null,"id": string,"moderation_status": Database["public"]['Enums']["moderation_status"],"moment_id": string | null,"post_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id": string
+                    "body": string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "comments_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "comments_moment_id_fkey"
       columns: ["moment_id"]
 isOneToOne: false
@@ -253,6 +259,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_likes": {
+                  Row: {
+                    "created_at": string,"event_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_likes_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_likes_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -1003,7 +1035,7 @@ isOneToOne: false
 { Args: { "p_club_id": string,"p_username": string }; Returns: string
                            },
 "add_comment":
-{ Args: { "p_body": string,"p_moment_id": string,"p_post_id": string }; Returns: string
+{ Args: { "p_body": string,"p_event_id"?: string,"p_moment_id": string,"p_post_id": string }; Returns: string
                            },
 "admin_featured":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1104,7 +1136,7 @@ isOneToOne: false
             }[]
                            },
 "comments_for":
-{ Args: { "p_moment_id": string,"p_post_id": string }; Returns: {
+{ Args: { "p_event_id"?: string,"p_moment_id": string,"p_post_id": string }; Returns: {
               "avatar_url": string,"body": string,"can_delete": boolean,"comment_id": string,"created_at": string,"hidden": boolean,"mine": boolean,"name": string,"user_id": string,"username": string
             }[]
                            },
@@ -1140,6 +1172,14 @@ isOneToOne: false
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"event_engagement":
+{ Args: { "p_event_ids": (string)[] }; Returns: {
+              "comments": number,"event_id": string,"liked": boolean,"likes": number
+            }[]
+                           },
+"event_open_for_comments":
+{ Args: { "p_event_id": string }; Returns: boolean
                            },
 "event_stats":
 { Args: { "p_event_id": string }; Returns: {
@@ -1427,6 +1467,9 @@ isOneToOne: false
                            },
 "set_block":
 { Args: { "p_on": boolean,"p_user_id": string }; Returns: undefined
+                           },
+"set_event_like":
+{ Args: { "p_event_id": string,"p_on": boolean }; Returns: undefined
                            },
 "set_event_pin":
 { Args: { "p_event_id": string,"p_lat"?: number,"p_lng"?: number }; Returns: undefined

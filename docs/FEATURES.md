@@ -514,7 +514,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ### 52. Home: events and workshops
 
-- **What it does** (P49): Home shows stories at the top, the Featured row, quick filters (**All, Today, This weekend, Free**), then upcoming events: from clubs you follow first, then more coming up, each with its poster, when, where, price, how many are going and a **Book** or **RSVP** button. "Clubs you might like" sits among them. The **+** at the top opens Post, Moment or Your plans.
+- **What it does** (P49, P51, D11): Home shows stories at the top, **Featured** (one featured event is a full-width banner; several are a swipeable row of banners with dots), quick filters across the full width (**All · Today · Weekend · Free**), then **every** upcoming event: from clubs you follow first, then everything else coming up. Each card has its poster, when, where, club, price and how many are going, then **like, comment, share and save** and a **Book** or **RSVP** button. "Clubs you might like" sits among them. The **+** at the top opens Post, Moment or Your plans.
 - **Today:** Built, not yet tested on a phone.
 
 ### 53. Moments
@@ -525,7 +525,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ### 54. Comments
 
-- **What it does** (P48): comment on any post or Moment you can see (up to 1,000 characters). Delete your own; the person (or club) whose post it is can delete any comment on it; report the rest (three reports hide a comment). The author is told in Activity, and by push with the **Likes and comments** setting.
+- **What it does** (P48, P51): comment on any post, Moment or event you can see (up to 1,000 characters). Delete your own; the person (or club) whose post it is can delete any comment on it; report the rest (three reports hide a comment). The author is told in Activity, and by push with the **Likes and comments** setting.
 - **Today:** Built, not yet tested on a phone; the rules are covered by the automatic tests.
 
 ### 55. All clubs
@@ -541,6 +541,16 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 ### 57. Activity and settings
 
 - **What it does** (D10): Activity groups items by **Today, This week, Earlier**, with avatars, an icon for each kind, unread dots, **Follow back**, and the new comment notices. Settings is one calm screen behind the gear (Account, Notifications, Privacy, Your clubs, Your data, About, Log out). Every control icon now uses one simple outline style.
+- **Today:** Built, not yet tested on a phone.
+
+### 58. Likes and comments on events
+
+- **What it does** (P51): events are posts too. Like an event (the heart), comment on it, share it with friends and save it, from its card on Home or from the event screen ("12 likes · View 3 comments"). The club's organizers can delete any comment on their events; you can delete your own and report the rest (three reports hide a comment). Only published events you can see can be liked or commented on.
+- **Today:** Built, not yet tested on a phone; the rules are covered by the automatic tests. Locally, `pnpm db:accounts` adds a few likes and a comment thread on Rooftop Indie Night.
+
+### 59. Icon-only tabs
+
+- **What it does** (D11): the bottom tabs show only their icons (Home, Explore, Moments, Tickets, You); screen readers still read their names.
 - **Today:** Built, not yet tested on a phone.
 
 ## Try it yourself

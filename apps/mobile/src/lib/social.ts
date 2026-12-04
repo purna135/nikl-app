@@ -8,7 +8,7 @@ import { useFocusData } from './focus-data';
 import { supabase } from './supabase';
 
 /**
- * Follow (clubs and people), like (posts and Moments) and save. Taps show straight away (optimistic), then the database function is
+ * Follow (clubs and people), like (posts, Moments and events) and save. Taps show straight away (optimistic), then the database function is
  * called with the state the person wants; on failure the tap is undone and a short message shown.
  *
  * Every screen loads its own data (follows, likes, saves as they were at `fetchedAt`). This module
@@ -16,7 +16,7 @@ import { supabase } from './supabase';
  * a load that started after the database confirmed it has come back (which already includes it).
  */
 
-type Kind = 'follow' | 'followUser' | 'like' | 'momentLike' | 'save';
+type Kind = 'follow' | 'followUser' | 'like' | 'momentLike' | 'eventLike' | 'save';
 type Entry = {
   /** The latest tap, still being sent. */
   pending?: { on: boolean; seq: number };
@@ -25,7 +25,7 @@ type Entry = {
 };
 type Taps = Record<Kind, ReadonlyMap<string, Entry>>;
 
-const NO_TAPS: Taps = { follow: new Map(), followUser: new Map(), like: new Map(), momentLike: new Map(), save: new Map() };
+const NO_TAPS: Taps = { follow: new Map(), followUser: new Map(), like: new Map(), momentLike: new Map(), eventLike: new Map(), save: new Map() };
 let taps = NO_TAPS;
 let seq = 0;
 /** Goes up when another person logs in (or out), so late answers for the last person are ignored. */
@@ -75,6 +75,7 @@ function send(client: NiklClient, kind: Kind, id: string, on: boolean) {
   if (kind === 'followUser') return client.rpc('set_follow_user', { p_user_id: id, p_on: on });
   if (kind === 'like') return client.rpc('set_like', { p_post_id: id, p_on: on });
   if (kind === 'momentLike') return client.rpc('set_moment_like', { p_moment_id: id, p_on: on });
+  if (kind === 'eventLike') return client.rpc('set_event_like', { p_event_id: id, p_on: on });
   return client.rpc('set_save', { p_event_id: id, p_on: on });
 }
 
@@ -83,6 +84,7 @@ const FAILED_TITLE: Record<Kind, { on: string; off: string }> = {
   followUser: { on: 'Couldn’t follow this person', off: 'Couldn’t unfollow this person' },
   like: { on: 'Couldn’t like this post', off: 'Couldn’t remove your like' },
   momentLike: { on: 'Couldn’t like this Moment', off: 'Couldn’t remove your like' },
+  eventLike: { on: 'Couldn’t like this event', off: 'Couldn’t remove your like' },
   save: { on: 'Couldn’t save this event', off: 'Couldn’t remove this from Saved' },
 };
 export const OFFLINE = 'Check your internet connection and try again.';
@@ -164,11 +166,13 @@ export function useSocial() {
     isFollowingUser: (userId: string, loaded: boolean, fetchedAt: number | null) => resolve(current.followUser.get(userId), loaded, fetchedAt),
     isLiked: (postId: string, loaded: boolean, fetchedAt: number | null) => resolve(current.like.get(postId), loaded, fetchedAt),
     isMomentLiked: (momentId: string, loaded: boolean, fetchedAt: number | null) => resolve(current.momentLike.get(momentId), loaded, fetchedAt),
+    isEventLiked: (eventId: string, loaded: boolean, fetchedAt: number | null) => resolve(current.eventLike.get(eventId), loaded, fetchedAt),
     isSaved: (eventId: string, loaded: boolean, fetchedAt: number | null) => resolve(current.save.get(eventId), loaded, fetchedAt),
     setFollow: (clubId: string, on: boolean) => act('follow', clubId, on),
     setFollowUser: (userId: string, on: boolean) => act('followUser', userId, on),
     setLike: (postId: string, on: boolean) => act('like', postId, on),
     setMomentLike: (momentId: string, on: boolean) => act('momentLike', momentId, on),
+    setEventLike: (eventId: string, on: boolean) => act('eventLike', eventId, on),
     setSave: (eventId: string, on: boolean) => act('save', eventId, on),
   };
 }

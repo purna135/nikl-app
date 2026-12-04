@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityButton } from '@/components/activity';
-import { FilterChip } from '@/components/chip';
+import { SegmentedFilter } from '@/components/chip';
+import { CommentsSheet } from '@/components/comments/comments-sheet';
 import { ICONS } from '@/components/icon';
 import { CreateSheet, type CreatePath } from '@/components/composer';
 import { EventCard } from '@/components/event-card';
@@ -13,10 +14,12 @@ import { EmptyState, IconAction, Wordmark } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
 import { useUnreadActivity } from '@/lib/activity';
 import { useAuth } from '@/lib/auth';
+import type { CommentTarget } from '@/lib/comments';
+import { useEventEngagement } from '@/lib/event-engagement';
 import { useExploreEvents, useFeaturedEventIds, type ExploreEvent } from '@/lib/explore';
 import { followedHandles, HOME_FILTERS, matchesFilter, splitByFollowing, useHomeFeed, type HomeFilter } from '@/lib/feed';
 import { useHidden } from '@/lib/safety';
-import { useSavedEventIds, useSocial } from '@/lib/social';
+import { shareEvent, useSavedEventIds, useSocial } from '@/lib/social';
 import { useStoryState, visibleStoryGroups } from '@/lib/stories';
 import { fontSize, space, useNiklTheme } from '@/theme';
 
@@ -76,6 +79,9 @@ export default function HomeScreen() {
   const unread = useUnreadActivity();
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<HomeFilter>('all');
+  const [commentsOn, setCommentsOn] = useState<CommentTarget | null>(null);
+  // Events are posts too (P51): likes and comments for every event in the list.
+  const engagement = useEventEngagement(explore.rows.map((e) => e.event_id));
   // While you're using Nikl as one of your clubs, "+" posts as the club (DECISIONS.md P47).
   const { club } = useActingAs();
 
@@ -84,6 +90,7 @@ export default function HomeScreen() {
     void explore.refresh();
     void featured.refresh();
     void saves.refresh();
+    void engagement.refresh();
   };
 
   const openCreate = () => {
@@ -131,11 +138,9 @@ export default function HomeScreen() {
     <>
       <StoriesRow groups={groups} seen={seen} me={home.data?.me ?? null} signedIn={home.signedIn} />
       <FeaturedRow ids={featured.data ?? []} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Quick filters">
-        {HOME_FILTERS.map((f) => (
-          <FilterChip key={f.id} label={f.label} selected={filter === f.id} onPress={() => setFilter(f.id)} />
-        ))}
-      </ScrollView>
+      <View style={styles.filters}>
+        <SegmentedFilter options={HOME_FILTERS} value={filter} onChange={setFilter} accessibilityLabel="Quick filters" />
+      </View>
       {explore.error && explore.rows.length > 0 && (
         <Text style={[styles.note, { color: t.warn }]} accessibilityLiveRegion="polite">
           Couldn’t refresh. Showing the events you already had.
@@ -176,9 +181,23 @@ export default function HomeScreen() {
     }
     const e = item.event;
     const saved = social.isSaved(e.event_id, savedLoaded(e.event_id), saves.fetchedAt);
+    const counts = engagement.view(e.event_id);
     return (
       <View style={styles.card}>
-        <EventCard event={e} variant="feed" save={{ on: saved, toggle: () => social.setSave(e.event_id, !saved) }} />
+        <EventCard
+          event={e}
+          variant="feed"
+          actions={{
+            liked: counts.liked,
+            likes: counts.likes,
+            onLike: counts.toggleLike,
+            comments: counts.comments,
+            onComment: () => setCommentsOn({ kind: 'event', id: e.event_id }),
+            saved,
+            onSave: () => social.setSave(e.event_id, !saved),
+            onShare: () => shareEvent(e.title, e.slug, e.event_id),
+          }}
+        />
       </View>
     );
   };
@@ -199,6 +218,7 @@ export default function HomeScreen() {
         windowSize={7}
         removeClippedSubviews={Platform.OS === 'android'}
       />
+      <CommentsSheet target={commentsOn} onClose={() => setCommentsOn(null)} onCount={engagement.setCommentCount} />
       <CreateSheet visible={creating} clubName={club?.name ?? null} onClose={() => setCreating(false)} onPick={create} />
     </SafeAreaView>
   );
@@ -210,7 +230,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   pad: { padding: space.lg },
   spinner: { marginTop: space.xxl },
-  filters: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
+  filters: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   note: { paddingHorizontal: space.lg, paddingTop: space.sm, fontSize: 13 },
   heading: { fontSize: fontSize.lg + 1, fontWeight: '700', letterSpacing: -0.2, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
   card: { paddingHorizontal: space.lg, paddingBottom: space.lg },

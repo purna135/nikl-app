@@ -359,6 +359,7 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
 | Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
 | Three kinds of account (P45): user, organizer, Nikl admin; one organizer role; sign-up choice | ✅ Migration `20261205000000`; tried on the website |
+| Founder feedback, round 2 (P51, D11): like, comment on and share events; Featured banners; full-width Home filters; icon-only tabs | ✅ Migration `20261208000000`; 341 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback (P48–P50, D10, T39): posts go live (only clubs reviewed), comments, Moments (photos + short videos via Cloudflare Stream), Home for events, all-clubs directory, map in Expo Go, profile with settings behind a gear, Activity, one icon style | ✅ Migrations `20261207000000`–`000100`; 317 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** Posting videos waits for Cloudflare Stream (NEXT_STEPS 1.10) |
 | Organizers do everything in the app with an account switch (P47): club home, create club, events, guests and refunds, promo codes, money, organizers, posting as the club; the database checks posters (S11) | ✅ Migration `20261206000000`; 287 database tests; typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 

@@ -1,0 +1,100 @@
+-- Events are posts too (P51): likes and comments on events.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(24);
+
+insert into auth.users (id, phone, aud, role) values
+  ('fa000000-0000-0000-0000-000000000001', '919000000131', 'authenticated', 'authenticated'),  -- organizer
+  ('fa000000-0000-0000-0000-000000000002', '919000000132', 'authenticated', 'authenticated'),  -- asha
+  ('fa000000-0000-0000-0000-000000000003', '919000000133', 'authenticated', 'authenticated'),  -- ravi
+  ('fa000000-0000-0000-0000-000000000004', '919000000134', 'authenticated', 'authenticated'),  -- meena
+  ('fa000000-0000-0000-0000-000000000009', '919000000139', 'authenticated', 'authenticated');  -- Nikl admin
+update public.profiles set username = 'org12', name = 'Org' where id = 'fa000000-0000-0000-0000-000000000001';
+update public.profiles set username = 'asha12', name = 'Asha' where id = 'fa000000-0000-0000-0000-000000000002';
+update public.profiles set username = 'ravi12', name = 'Ravi' where id = 'fa000000-0000-0000-0000-000000000003';
+update public.profiles set username = 'meena12', name = 'Meena' where id = 'fa000000-0000-0000-0000-000000000004';
+update public.profiles set username = 'admin12', name = 'Admin' where id = 'fa000000-0000-0000-0000-000000000009';
+insert into public.platform_admins (user_id) values ('fa000000-0000-0000-0000-000000000009');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select public.create_club('Like Club', 'like.club', 'music', 'Live music', 'Patia', null);
+reset role;
+update public.clubs set review_status = 'approved' where handle = 'like.club';
+set local role authenticated;
+select public.create_event((select id from public.clubs where handle = 'like.club'), 'Like Gig', 'music',
+  now() + interval '3 days', p_venue_name => 'Rooftop', p_publish => true);
+select public.create_event((select id from public.clubs where handle = 'like.club'), 'Draft Gig', 'music',
+  now() + interval '5 days', p_venue_name => 'Rooftop');
+reset role;
+create temp table ids as
+select (select id from public.events where title = 'Like Gig') as ev,
+       (select id from public.events where title = 'Draft Gig') as draft;
+grant select on ids to authenticated, anon;
+
+-- Likes
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select lives_ok($$ select public.set_event_like((select ev from ids), true) $$, 'people like an event');
+select lives_ok($$ select public.set_event_like((select ev from ids), true) $$, 'liking twice is fine');
+select is((select likes from public.event_engagement(array[(select ev from ids)])), 1, 'it counts once');
+select is((select liked from public.event_engagement(array[(select ev from ids)])), true, 'and shows it''s liked by you');
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select is((select liked from public.event_engagement(array[(select ev from ids)])), false, 'but not by someone else');
+select throws_ok($$ select public.set_event_like((select draft from ids), true) $$, '22023', null,
+  'a draft can''t be liked');
+select is((select count(*)::int from public.event_engagement(array[(select draft from ids)])), 0,
+  'and isn''t counted for people outside the club');
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select public.set_event_like((select ev from ids), false);
+select is((select likes from public.event_engagement(array[(select ev from ids)])), 0, 'unliking takes it back');
+select public.set_event_like((select ev from ids), true);
+reset role;
+set local role anon;
+select throws_ok($$ select public.set_event_like((select ev from ids), true) $$, '42501', null, 'logged-out visitors can''t like');
+select is((select likes from public.event_engagement(array[(select ev from ids)])), 1, 'but see the count');
+
+-- Comments
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select lives_ok($$ select public.add_comment(null, null, 'Count me in!', (select ev from ids)) $$, 'people comment on an event');
+select throws_ok($$ select public.add_comment(null, null, 'Secret?', (select draft from ids)) $$, '22023', null,
+  'not on a draft');
+select throws_ok($$ select public.add_comment((select ev from ids), null, 'Both', (select ev from ids)) $$, '22023', null,
+  'a comment is on one thing only');
+select is((select count(*)::int from public.comments_for(null, null, (select ev from ids))), 1, 'event comments are listed');
+select is((select comments from public.event_engagement(array[(select ev from ids)])), 1, 'and counted');
+reset role;
+create temp table cmt as select id from public.comments where body = 'Count me in!';
+grant select on cmt to authenticated;
+select is((select count(*)::int from public.notifications where type = 'comment' and actor_id = 'fa000000-0000-0000-0000-000000000003'), 0,
+  'clubs see event comments in the app, nobody is notified');
+set local role authenticated;
+
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
+select is((select can_delete from public.comments_for(null, null, (select ev from ids))), false, 'others aren''t offered to delete');
+select throws_ok($$ select public.delete_comment((select id from cmt)) $$, '42501', null, 'and can''t');
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select is((select can_delete from public.comments_for(null, null, (select ev from ids))), true, 'the club''s organizers can delete');
+
+-- Reports reach the admin queue with the event's name
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
+select public.report_content('comment', (select id from cmt), 'spam');
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000009", "role": "authenticated"}';
+select is((select event_title from public.moderation_queue() where target_id = (select id from cmt)), 'Like Gig',
+  'a reported event comment shows its event in the admin queue');
+
+-- Your data and deleting your account
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select is(jsonb_array_length(public.my_data() -> 'event_likes'), 1, 'your data lists the events you liked');
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select is(public.my_data() -> 'comments' -> 0 ->> 'on', 'event', 'and says a comment was on an event');
+select public.delete_my_account();
+reset role;
+select is((select count(*)::int from public.comments where user_id = 'fa000000-0000-0000-0000-000000000003'), 0,
+  'deleting your account removes your event comments');
+
+select is((select max_count from public.rate_limit('event_like')), 600, 'event likes have a rate limit');
+
+select * from finish();
+rollback;

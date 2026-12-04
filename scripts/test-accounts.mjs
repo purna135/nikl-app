@@ -259,6 +259,21 @@ async function main() {
     if (post) psql(asUser(organizer, `select public.add_comment('${post}', null, 'Thanks Riya! Doors at 7.');`));
   }
 
+  // Likes and comments on events (events are posts too, P51)
+  if (!psql(`select 1 from public.comments where user_id = '${user}' and event_id is not null limit 1;`)) {
+    const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);
+    const other = psql(`select e.id from public.events e join public.clubs c on c.id = e.club_id
+                        where e.status = 'published' and e.visibility = 'public' and c.review_status = 'approved'
+                          and e.club_id <> '${club}' order by e.created_at limit 1;`);
+    if (gigEvent) {
+      psql(asUser(user, `select public.set_event_like('${gigEvent}', true);
+                         select public.add_comment(null, null, 'Is there parking nearby?', '${gigEvent}');`));
+      psql(asUser(organizer, `select public.set_event_like('${gigEvent}', true);
+                              select public.add_comment(null, null, 'Yes, free parking behind the building 🚗', '${gigEvent}');`));
+    }
+    if (other) psql(asUser(user, `select public.set_event_like('${other}', true);`));
+  }
+
   // The user's "Your plans" story for the gig
   if (!psql(`select 1 from public.stories where author_type = 'user' and author_id = '${user}' and expires_at > now();`)) {
     const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);

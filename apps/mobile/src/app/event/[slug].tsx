@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen, formatPaise } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
+import { CommentsSheet } from '@/components/comments/comments-sheet';
 import { openClub } from '@/components/feed';
 import { Icon, ICONS } from '@/components/icon';
 import { VerifiedTick } from '@/components/social';
@@ -11,13 +12,15 @@ import { Button, EmptyState, goBack, IconAction, T } from '@/components/ui';
 import { SpotOpenedNote, WaitlistBox } from '@/components/waitlist';
 import { recordEventView, track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
+import { commentsLabel, type CommentTarget } from '@/lib/comments';
+import { useEventEngagement } from '@/lib/event-engagement';
 import { spotsLabel, upcomingDates, useEventDetail, type EventDate, type EventDetail } from '@/lib/event-detail';
 import { categoryLook } from '@/lib/explore';
 import { shareEvent, useSavedEventIds, useSocial } from '@/lib/social';
 import { isFull, spotOffered, useWaitlistStatuses, waitingLabel, type WaitlistStatus } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
-/** One event: poster, dates and tickets, venue, save, share, and Book / RSVP. */
+/** One event: poster, like / comment / share, dates and tickets, venue, save, and Book / RSVP. */
 export default function EventScreen() {
   const t = useNiklTheme();
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -86,6 +89,11 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
   const venue = event.venues;
   const club = event.clubs;
   const hasPin = venue?.lat != null && venue?.lng != null;
+  // Events are posts too (P51).
+  const engagement = useEventEngagement([event.id]);
+  const counts = engagement.view(event.id);
+  const [commentsOn, setCommentsOn] = useState<CommentTarget | null>(null);
+  const openComments = () => setCommentsOn({ kind: 'event', id: event.id });
 
   // "Your plans": share this event as a 24-hour story (needs a login, and an upcoming date).
   const shareToPlans = () => {
@@ -156,6 +164,33 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
           )}
         </View>
 
+        <View style={styles.actions}>
+          <IconAction
+            icon={counts.liked ? ICONS.liked : ICONS.like}
+            size={26}
+            color={counts.liked ? t.like : t.ink}
+            label="Like"
+            on={counts.liked}
+            onPress={counts.toggleLike}
+          />
+          <IconAction icon={ICONS.comment} size={25} label="Comments" onPress={openComments} />
+          <IconAction icon={ICONS.share} size={25} label="Share" onPress={() => shareEvent(event.title, event.slug, event.id)} />
+        </View>
+        {(counts.likes > 0 || counts.comments > 0) && (
+          <View style={styles.countsRow}>
+            {counts.likes > 0 && (
+              <T style={styles.countText}>
+                {counts.likes.toLocaleString('en-IN')} {counts.likes === 1 ? 'like' : 'likes'}
+              </T>
+            )}
+            {counts.comments > 0 && (
+              <Pressable onPress={openComments} accessibilityRole="button" hitSlop={8}>
+                <T variant="muted">View {commentsLabel(counts.comments)}</T>
+              </Pressable>
+            )}
+          </View>
+        )}
+
         {event.description ? <T style={styles.description}>{event.description}</T> : null}
 
         <View style={styles.section}>
@@ -185,10 +220,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
           {hasPin && <Button label="Open in Maps" kind="secondary" onPress={openMaps} />}
         </View>
 
-        <View style={styles.shareRow}>
-          {dates.length > 0 && <Button label="Share to your plans" kind="secondary" onPress={shareToPlans} />}
-          <Button label="Share" kind="secondary" onPress={() => shareEvent(event.title, event.slug, event.id)} />
-        </View>
+        {dates.length > 0 && <Button label="Share to your plans" kind="secondary" onPress={shareToPlans} />}
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={[styles.footer, { backgroundColor: t.app, borderTopColor: t.hair }]}>
@@ -209,6 +241,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
           </View>
         )}
       </SafeAreaView>
+      <CommentsSheet target={commentsOn} onClose={() => setCommentsOn(null)} onCount={engagement.setCommentCount} />
     </>
   );
 }
@@ -266,7 +299,9 @@ const styles = StyleSheet.create({
   clubRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget, alignSelf: 'flex-start' },
   description: { lineHeight: 22 },
   section: { gap: space.md },
-  shareRow: { gap: space.sm },
+  actions: { flexDirection: 'row', alignItems: 'center', marginLeft: -space.sm, marginVertical: -space.sm },
+  countsRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
+  countText: { fontWeight: '700' },
   dateCard: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm },
   dateHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   tierRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
