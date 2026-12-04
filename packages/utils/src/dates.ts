@@ -20,6 +20,13 @@ export function formatEventTime(date: Date | string): string {
   return timeFmt.format(new Date(date)).replace(/\s?(am|pm)$/i, (m) => ` ${m.trim().toUpperCase()}`);
 }
 
+/** The pieces of an event's date for a calendar tile, in IST: { weekday: "Sat", day: "21", month: "Nov" }. */
+export function eventDateParts(date: Date | string): { weekday: string; day: string; month: string } {
+  const parts = dayFmt.formatToParts(new Date(date));
+  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
+  return { weekday: get('weekday'), day: get('day'), month: get('month') };
+}
+
 /** "Sat, 21 Nov · 7:30 PM" */
 export function formatEventWhen(date: Date | string): string {
   return `${formatEventDay(date)} · ${formatEventTime(date)}`;

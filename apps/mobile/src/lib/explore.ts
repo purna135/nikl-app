@@ -15,7 +15,7 @@ export type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | nul
  */
 export type ExploreEvent = Nullable<
   ExploreRow,
-  'poster_url' | 'ends_at' | 'venue_name' | 'area' | 'lat' | 'lng' | 'min_price_paise' | 'spots_left' | 'tags'
+  'poster_url' | 'ends_at' | 'venue_name' | 'area' | 'lat' | 'lng' | 'min_price_paise' | 'spots_left' | 'tags' | 'club_logo_url'
 >;
 
 const DAY_MS = 24 * 60 * 60 * 1000;

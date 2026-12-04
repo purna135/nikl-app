@@ -514,7 +514,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ### 52. Home: events and workshops
 
-- **What it does** (P49, P51, D11): Home shows stories at the top, **Featured** (one featured event is a full-width banner; several are a swipeable row of banners with dots), quick filters across the full width (**All · Today · Weekend · Free**), then **every** upcoming event: from clubs you follow first, then everything else coming up. Each card has its poster, when, where, club, price and how many are going, then **like, comment, share and save** and a **Book** or **RSVP** button. "Clubs you might like" sits among them. The **+** at the top opens Post, Moment or Your plans.
+- **What it does** (P49, P51, D11): Home shows stories at the top, **Featured** (one featured event is a full-width banner; several are a swipeable row of banners with dots), quick filters across the full width (**All · Today · Weekend · Free**), then **every** upcoming event: from clubs you follow first, then everything else coming up. Each card is laid out like an Instagram post (D12): the club's logo, name and area with **Follow**, a square poster (double tap to like; "Only 3 left" on it when it matters), **like, comment, share and save**, then a calendar tile with the title, time, venue and how many are going, and the price with **Book** or **RSVP** on the right. "Clubs you might like" sits among them. The **+** at the top opens Post, Moment or Your plans.
 - **Today:** Built, not yet tested on a phone.
 
 ### 53. Moments
@@ -545,7 +545,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ### 58. Likes and comments on events
 
-- **What it does** (P51): events are posts too. Like an event (the heart), comment on it, share it with friends and save it, from its card on Home or from the event screen ("12 likes · View 3 comments"). The club's organizers can delete any comment on their events; you can delete your own and report the rest (three reports hide a comment). Only published events you can see can be liked or commented on.
+- **What it does** (P51): events are posts too. Like an event (the heart), comment on it, share it with friends and save it, from its card on Home or from the event screen ("12 likes · View 3 comments"). The club's **organizers are told about every comment** in Activity (and by push with the likes-and-comments setting); tapping the notice opens the event with its comments. They can delete any comment on their events; you can delete your own and report the rest (three reports hide a comment). Only published events you can see can be liked or commented on.
 - **Today:** Built, not yet tested on a phone; the rules are covered by the automatic tests. Locally, `pnpm db:accounts` adds a few likes and a comment thread on Rooftop Indie Night.
 
 ### 59. Icon-only tabs

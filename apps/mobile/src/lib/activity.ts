@@ -87,6 +87,8 @@ export function openAppPath(path: string | null | undefined) {
   const moment = path ? /^\/moments\?id=([^&#]+)/.exec(path) : null;
   if (moment && MOMENT_ID.test(moment[1])) return openMoment(moment[1]);
   const href = appPathForLink(path);
+  // A comment on your club's event: "/event/<slug>?comments=1" opens the event with its comments showing.
+  if (href.startsWith('/event/') && path && /[?&]comments=1(&|#|$)/.test(path)) return router.push(`${href}?comments=1` as Href);
   // Tabs are switched to, not stacked.
   if (href === '/' || href === '/tickets' || href === '/profile' || href === '/explore') router.navigate(href);
   else router.push(href as Href);

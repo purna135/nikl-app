@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bookingFeePaise,
   cartTotals,
+  eventDateParts,
   formatEventWhen,
   formatIndianPhone,
   formatTimeAgo,
@@ -72,6 +73,8 @@ describe('dates', () => {
     expect(formatEventWhen('2026-11-21T14:00:00Z')).toBe('Sat, 21 Nov · 7:30 PM');
     // 00:30 UTC = 6:00 AM IST
     expect(formatEventWhen('2026-11-22T00:30:00Z')).toBe('Sun, 22 Nov · 6:00 AM');
+    // 21 Nov 20:00 UTC is already 1:30 AM on the 22nd in India
+    expect(eventDateParts('2026-11-21T20:00:00Z')).toEqual({ weekday: 'Sun', day: '22', month: 'Nov' });
   });
 
   it('says how long ago a post was made', () => {

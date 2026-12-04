@@ -92,7 +92,9 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
   // Events are posts too (P51).
   const engagement = useEventEngagement([event.id]);
   const counts = engagement.view(event.id);
-  const [commentsOn, setCommentsOn] = useState<CommentTarget | null>(null);
+  // A comment notice opens the event with its comments showing ("?comments=1").
+  const { comments: openWithComments } = useLocalSearchParams<{ comments?: string }>();
+  const [commentsOn, setCommentsOn] = useState<CommentTarget | null>(openWithComments === '1' ? { kind: 'event', id: event.id } : null);
   const openComments = () => setCommentsOn({ kind: 'event', id: event.id });
 
   // "Your plans": share this event as a 24-hour story (needs a login, and an upcoming date).

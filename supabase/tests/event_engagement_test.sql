@@ -1,7 +1,7 @@
 -- Events are posts too (P51): likes and comments on events.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(29);
 
 insert into auth.users (id, phone, aud, role) values
   ('fa000000-0000-0000-0000-000000000001', '919000000131', 'authenticated', 'authenticated'),  -- organizer
@@ -67,15 +67,40 @@ select is((select comments from public.event_engagement(array[(select ev from id
 reset role;
 create temp table cmt as select id from public.comments where body = 'Count me in!';
 grant select on cmt to authenticated;
-select is((select count(*)::int from public.notifications where type = 'comment' and actor_id = 'fa000000-0000-0000-0000-000000000003'), 0,
-  'clubs see event comments in the app, nobody is notified');
+select is((select count(*)::int from public.notifications where type = 'comment' and target_type = 'event'
+  and user_id = 'fa000000-0000-0000-0000-000000000001' and actor_id = 'fa000000-0000-0000-0000-000000000003'), 1,
+  'the event''s organizers are told about a comment');
+select is((select body from public.notification_text('comment', '{"text": "Count me in!", "event": "Like Gig", "slug": "like-gig"}', 'user',
+  'fa000000-0000-0000-0000-000000000003', 'event', (select ev from ids))), 'Ravi commented on Like Gig: Count me in!',
+  'the notice names the event');
+select is((select path from public.notification_text('comment', '{"text": "x", "slug": "like-gig"}', 'user',
+  'fa000000-0000-0000-0000-000000000003', 'event', (select ev from ids))), '/event/like-gig?comments=1',
+  'and opens the event''s comments');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select public.add_comment(null, null, 'See you there!', (select ev from ids));
+reset role;
+select is((select count(*)::int from public.notifications where type = 'comment' and actor_id = 'fa000000-0000-0000-0000-000000000001'), 0,
+  'organizers aren''t told about their own comments');
 set local role authenticated;
 
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
-select is((select can_delete from public.comments_for(null, null, (select ev from ids))), false, 'others aren''t offered to delete');
+select is((select can_delete from public.comments_for(null, null, (select ev from ids)) where body = 'Count me in!'), false, 'others aren''t offered to delete');
 select throws_ok($$ select public.delete_comment((select id from cmt)) $$, '42501', null, 'and can''t');
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
-select is((select can_delete from public.comments_for(null, null, (select ev from ids))), true, 'the club''s organizers can delete');
+select is((select can_delete from public.comments_for(null, null, (select ev from ids)) where body = 'Count me in!'), true, 'the club''s organizers can delete');
+
+-- Someone an organizer blocked doesn't reach them
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select public.set_block('fa000000-0000-0000-0000-000000000004', true);
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
+select public.add_comment(null, null, 'Hello?', (select ev from ids));
+reset role;
+select is((select count(*)::int from public.notifications where type = 'comment' and actor_id = 'fa000000-0000-0000-0000-000000000004'), 0,
+  'organizers aren''t told about comments from people they blocked');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
+select public.set_block('fa000000-0000-0000-0000-000000000004', false);
 
 -- Reports reach the admin queue with the event's name
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
@@ -89,6 +114,11 @@ set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002",
 select is(jsonb_array_length(public.my_data() -> 'event_likes'), 1, 'your data lists the events you liked');
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000003", "role": "authenticated"}';
 select is(public.my_data() -> 'comments' -> 0 ->> 'on', 'event', 'and says a comment was on an event');
+reset role;
+select ok((select club_logo_url is null and club_id is not null from public.explore_events() where event_id = (select ev from ids)),
+  'the event list carries the club''s id and logo');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000003", "role": "authenticated"}';
 select public.delete_my_account();
 reset role;
 select is((select count(*)::int from public.comments where user_id = 'fa000000-0000-0000-0000-000000000003'), 0,

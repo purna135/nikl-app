@@ -7,7 +7,7 @@ import { SegmentedFilter } from '@/components/chip';
 import { CommentsSheet } from '@/components/comments/comments-sheet';
 import { ICONS } from '@/components/icon';
 import { CreateSheet, type CreatePath } from '@/components/composer';
-import { EventCard } from '@/components/event-card';
+import { EventFeedCard } from '@/components/event-feed-card';
 import { FeaturedRow } from '@/components/featured';
 import { CaughtUp, StoriesRow, SuggestedClubs } from '@/components/feed';
 import { EmptyState, IconAction, Wordmark } from '@/components/ui';
@@ -184,9 +184,8 @@ export default function HomeScreen() {
     const counts = engagement.view(e.event_id);
     return (
       <View style={styles.card}>
-        <EventCard
+        <EventFeedCard
           event={e}
-          variant="feed"
           actions={{
             liked: counts.liked,
             likes: counts.likes,
@@ -196,6 +195,10 @@ export default function HomeScreen() {
             saved,
             onSave: () => social.setSave(e.event_id, !saved),
             onShare: () => shareEvent(e.title, e.slug, e.event_id),
+            // A follow tapped here hides the button straight away (the card stays where it is).
+            following: followed.has(e.club_handle) || (e.club_id ? social.isFollowing(e.club_id, false, home.fetchedAt) : false),
+            // Older saved lists (from before the club's id was sent) can't follow from here.
+            onFollow: e.club_id ? () => social.setFollow(e.club_id, true) : undefined,
           }}
         />
       </View>
