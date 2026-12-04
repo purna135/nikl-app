@@ -446,10 +446,14 @@ function HeaderSkeleton() {
         <View style={styles.skeletonSide}>
           <Skeleton width="60%" height={18} />
           <Skeleton width="40%" height={13} />
+          <View style={styles.skeletonStats}>
+            <Skeleton width={44} height={30} />
+            <Skeleton width={56} height={30} />
+            <Skeleton width={56} height={30} />
+          </View>
         </View>
       </View>
       <Skeleton width="70%" height={14} />
-      <Skeleton width="100%" height={48} />
     </View>
   );
 }
@@ -496,4 +500,5 @@ const styles = StyleSheet.create({
   skeleton: { gap: space.sm },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.xs },
   skeletonSide: { flex: 1, gap: space.sm },
+  skeletonStats: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: space.lg },
 });

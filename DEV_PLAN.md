@@ -359,6 +359,7 @@ The schedule is tight, but realistic with the stack above if scope stays at P0. 
 | Live payments with small real amounts | ⏳ Waits for Razorpay (NEXT_STEPS 2.4, 2.4b) |
 | Real push notifications | ⏳ Waits for Firebase (NEXT_STEPS 1.8) |
 | Three kinds of account (P45): user, organizer, Nikl admin; one organizer role; sign-up choice | ✅ Migration `20261205000000`; tried on the website |
+| Founder feedback, round 13 (D19): counts beside the photo, under the name | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 12 (D19): full-width counts and buttons, bio and interests above the counts, City Passport card with round stamps (one `Stamp` component shared with the passport) | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 11 (D19): name beside the photo, small Edit profile / Your tickets, City Passport card (`PassportSummary`) instead of Your next plan; skeleton matches | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |
 | Founder feedback, round 10 (D19): profile interests, Add a bio, Your next plan, + tiles, short counts; club pages use `formatCount`; one `GRID_GAP` | ✅ Typecheck, lint, Android bundle. **Not yet tried on a phone.** |
