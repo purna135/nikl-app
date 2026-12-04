@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Animated, Linking, Pressable, type ScrollViewInstance, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Pressable, type ScrollViewInstance, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { eventDateParts, formatEventDay, formatEventTime, formatEventWhen, formatPaise } from '@nikl/utils';
 import { CommentsSheet } from '@/components/comments/comments-sheet';
@@ -23,6 +23,7 @@ import { categoryLook } from '@/lib/explore';
 import { adjustCount, shareEvent, useSavedEventIds, useSocial } from '@/lib/social';
 import { isFull, spotOffered, useWaitlistStatuses, waitingLabel, type WaitlistStatus } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '';
 const BAR_HEIGHT = 52;
@@ -243,7 +244,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
   const openMaps = () => {
     if (!venue || venue.lat == null || venue.lng == null) return;
     Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`).catch(() =>
-      Alert.alert('Couldn’t open Maps', 'Try searching for the venue in your maps app.'),
+      showDialog('Couldn’t open Maps', 'Try searching for the venue in your maps app.'),
     );
   };
 

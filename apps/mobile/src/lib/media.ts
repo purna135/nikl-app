@@ -1,9 +1,10 @@
 import { randomUUID } from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import type { NiklClient } from '@nikl/supabase';
 import { shrinkWidth } from '@nikl/utils';
+import { showDialog } from './dialog';
 
 /** A photo picked from the phone's gallery (not uploaded yet). */
 export type PickedPhoto = { uri: string; width: number; height: number };
@@ -62,12 +63,12 @@ export function pickSquarePhoto(): Promise<PickResult> {
 /** Explains a failed pick. Cancelling says nothing. */
 export function explainPickProblem(result: PickResult) {
   if (result.status === 'denied') {
-    Alert.alert('Nikl can’t see your photos', 'Allow photo access for Nikl in your phone’s Settings, then try again.', [
+    showDialog('Nikl can’t see your photos', 'Allow photo access for Nikl in your phone’s Settings, then try again.', [
       { text: 'Not now', style: 'cancel' },
       { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
     ]);
   } else if (result.status === 'failed') {
-    Alert.alert('Couldn’t open your photos', 'Try again in a moment.');
+    showDialog('Couldn’t open your photos', 'Try again in a moment.');
   }
 }
 

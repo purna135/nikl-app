@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router, type Href } from 'expo-router';
-import { ActivityIndicator, Alert, AppState, Linking } from 'react-native';
+import { ActivityIndicator, AppState, Linking } from 'react-native';
 import type { IconName } from '@/components/icon';
 import { EmptyState, goBack, ListGroup, ListRow, Page, SwitchRow } from '@/components/ui';
 import { showFlash } from '@/lib/flash';
@@ -8,6 +8,7 @@ import { useNotificationSettings, type PushSwitch } from '@/lib/notification-set
 import { getPushPermission, inExpoGo, pushAvailable, registerPushIfAllowed, turnOnPush, type PushPermission } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { space, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const SWITCHES: { key: PushSwitch; icon: IconName; label: string; sub?: string }[] = [
   { key: 'reminders', icon: 'alarm-outline', label: 'Reminders before your events', sub: 'The day before, and 2 hours before it starts' },
@@ -111,7 +112,7 @@ function PushStatus() {
     if (next === 'granted') showFlash('Notifications are on');
   };
   const openSettings = () =>
-    Linking.openSettings().catch(() => Alert.alert('Couldn’t open settings', 'Open your phone’s Settings, then Nikl, then Notifications.'));
+    Linking.openSettings().catch(() => showDialog('Couldn’t open settings', 'Open your phone’s Settings, then Nikl, then Notifications.'));
 
   if (permission === 'granted') {
     return <ListRow icon="checkmark-circle-outline" title="Notifications are on" sub="You can turn them off any time in your phone’s settings." />;

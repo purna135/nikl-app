@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DialogHost } from '@/components/dialog';
 import { Icon, type IconName } from '@/components/icon';
+import { closeOpenDialog } from '@/lib/dialog';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 /**
@@ -34,7 +36,9 @@ export function Sheet({ visible, onClose, label, children }: { visible: boolean;
   const translateY = rise.interpolate({ inputRange: [0, 1], outputRange: [80, 0] });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {
+        if (!closeOpenDialog()) onClose();
+      }} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={styles.wrap}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <Animated.View
@@ -47,6 +51,8 @@ export function Sheet({ visible, onClose, label, children }: { visible: boolean;
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
+      {/* Dialogs opened from this sheet show above it. */}
+      {visible && <DialogHost />}
     </Modal>
   );
 }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -25,6 +24,8 @@ import { useAuth } from '@/lib/auth';
 import { addComment, COMMENT_MAX, deleteComment, fetchComments, shortAgo, threaded, type Comment, type CommentTarget } from '@/lib/comments';
 import { useHidden } from '@/lib/safety';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { closeOpenDialog, showDialog } from '@/lib/dialog';
+import { DialogHost } from '@/components/dialog';
 
 /**
  * The comments on a post, Moment or event, in a sheet (replies under the comment they answer): the list (oldest first) with the box to write one
@@ -45,8 +46,12 @@ export function CommentsSheet({
   if (target !== null && target !== last) setLast(target);
   const shown = target ?? last;
   return (
-    <Modal visible={target !== null} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={target !== null} transparent animationType="slide" onRequestClose={() => {
+        if (!closeOpenDialog()) onClose();
+      }} statusBarTranslucent navigationBarTranslucent>
       {shown && <CommentsBody key={`${shown.kind}:${shown.id}`} target={shown} onClose={onClose} onCount={onCount} />}
+      {/* The ⋯ menu and confirmations show above the comments. */}
+      {target !== null && <DialogHost />}
     </Modal>
   );
 }
@@ -122,14 +127,14 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
   }
 
   function confirmDelete(c: Comment) {
-    Alert.alert('Delete this comment?', 'It’s removed for everyone. This can’t be undone.', [
+    showDialog('Delete this comment?', 'It’s removed for everyone. This can’t be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           const failure = await deleteComment(c.comment_id);
-          if (failure) Alert.alert('Couldn’t delete the comment', failure);
+          if (failure) showDialog('Couldn’t delete the comment', failure);
           else await load();
         },
       },
@@ -141,7 +146,7 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
     if (c.can_delete) buttons.push({ text: 'Delete', style: 'destructive', onPress: () => confirmDelete(c) });
     if (!c.mine) buttons.push({ text: 'Report', onPress: () => setReporting(c) });
     buttons.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert(c.mine ? 'Your comment' : `Comment by @${c.username ?? 'someone'}`, undefined, buttons);
+    showDialog(c.mine ? 'Your comment' : `Comment by @${c.username ?? 'someone'}`, undefined, buttons);
   }
 
   const visible = threaded((comments ?? []).filter((c) => !hidden.users.has(c.user_id)));

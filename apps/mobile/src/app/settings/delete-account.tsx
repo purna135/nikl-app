@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router, type Href } from 'expo-router';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
 import { deleteMyAccount, shareMyData } from '@/lib/account';
@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { showFlash } from '@/lib/flash';
 import { logOut } from '@/lib/push';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const SETTINGS = '/settings' as Href;
 
@@ -62,7 +63,7 @@ export default function DeleteAccountScreen() {
 
   const confirm = () => {
     if (!ready || busy) return;
-    Alert.alert('Delete your account?', 'This can’t be undone.', [
+    showDialog('Delete your account?', 'This can’t be undone.', [
       { text: 'Keep my account', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => void run() },
     ]);
@@ -72,7 +73,7 @@ export default function DeleteAccountScreen() {
     setCopying(true);
     const trouble = await shareMyData();
     setCopying(false);
-    if (trouble) Alert.alert('Couldn’t get your data', trouble);
+    if (trouble) showDialog('Couldn’t get your data', trouble);
   };
 
   let body;

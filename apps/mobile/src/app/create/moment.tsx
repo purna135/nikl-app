@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEvent } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ComposerFrame, ComposerGate, composerStyles, EventChoice, leaveComposer, Section } from '@/components/composer';
 import { Icon, ICONS, type IconName } from '@/components/icon';
 import { ActingGate } from '@/components/organize/acting-gate';
@@ -19,6 +19,7 @@ import { showFlash } from '@/lib/flash';
 import { deleteMoment, markMomentsStale, startMoment, uploadVideo, watchMoment } from '@/lib/moments';
 import { useSavedEventIds, useSocial } from '@/lib/social';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 /** Moments are short: up to a minute (a little slack for how phones round the length). */
 const MAX_SECONDS = 60;
@@ -89,11 +90,11 @@ function MomentComposer({ userId }: { userId: string }) {
 
   function takeVideo(asset: ImagePicker.ImagePickerAsset) {
     if (asset.duration !== null && asset.duration !== undefined && asset.duration > MAX_MS) {
-      Alert.alert('That video is longer than a minute', 'Moments can be up to 60 seconds. Trim it in your gallery, or record a shorter one.');
+      showDialog('That video is longer than a minute', 'Moments can be up to 60 seconds. Trim it in your gallery, or record a shorter one.');
       return;
     }
     if (asset.fileSize && asset.fileSize > MAX_BYTES) {
-      Alert.alert('That video is too big', 'Pick a shorter clip, or record one in a lower quality.');
+      showDialog('That video is too big', 'Pick a shorter clip, or record one in a lower quality.');
       return;
     }
     const type = asset.mimeType || (asset.uri.toLowerCase().endsWith('.mov') ? 'video/quicktime' : 'video/mp4');
@@ -121,7 +122,7 @@ function MomentComposer({ userId }: { userId: string }) {
         if (!permission.granted) return explainDenied('videos');
         result = await open();
       } catch {
-        return Alert.alert('Couldn’t open your videos', 'Try again in a moment.');
+        return showDialog('Couldn’t open your videos', 'Try again in a moment.');
       }
     }
     if (!result.canceled && result.assets[0]) takeVideo(result.assets[0]);
@@ -138,7 +139,7 @@ function MomentComposer({ userId }: { userId: string }) {
       });
       if (!result.canceled && result.assets[0]) takeVideo(result.assets[0]);
     } catch {
-      Alert.alert('Couldn’t open the camera', 'Try again in a moment.');
+      showDialog('Couldn’t open the camera', 'Try again in a moment.');
     }
   }
 
@@ -285,7 +286,7 @@ function MomentComposer({ userId }: { userId: string }) {
 }
 
 function explainDenied(what: 'camera' | 'videos') {
-  Alert.alert(
+  showDialog(
     what === 'camera' ? 'Nikl can’t use your camera' : 'Nikl can’t see your videos',
     what === 'camera' ? 'Allow camera access for Nikl in your phone’s Settings, then try again.' : 'Allow photo and video access for Nikl in your phone’s Settings, then try again.',
     [

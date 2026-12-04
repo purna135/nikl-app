@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import {  } from 'react-native';
 import { useAuth } from './auth';
 import { useFocusData } from './focus-data';
 import { friendlyMessage, OFFLINE } from './social';
 import { supabase } from './supabase';
+import { showDialog } from './dialog';
 
 /** The push switches. A switch the person never touched is on. */
 const PUSH_SWITCHES = ['reminders', 'friends_going', 'new_events', 'follows', 'likes'] as const;
@@ -62,7 +63,7 @@ export function useNotificationSettings() {
         delete next[key];
         return next;
       });
-      Alert.alert('Couldn’t save that', problem);
+      showDialog('Couldn’t save that', problem);
     }
   };
 

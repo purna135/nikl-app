@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { isRunningInExpoGo } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import type * as ExpoNotifications from 'expo-notifications';
 import { palette } from '@nikl/tokens';
 import { notifyActivityChanged, openAppPath } from './activity';
 import { invalidate } from './focus-data';
 import { readSaved, removeSaved, writeSaved } from './offline';
 import { supabase } from './supabase';
+import { showDialog } from './dialog';
 
 /**
  * Push notifications (reminders, a spot opening up, refunds…), through Expo's push service.
@@ -150,7 +151,7 @@ export async function askForPushAfterBooking(): Promise<void> {
   }
   if (state !== 'ask') return;
   writeSaved(ASKED_KEY, new Date().toISOString());
-  Alert.alert('Get a reminder before you go?', 'Nikl can remind you the day before and 2 hours before it starts, and tell you if anything changes.', [
+  showDialog('Get a reminder before you go?', 'Nikl can remind you the day before and 2 hours before it starts, and tell you if anything changes.', [
     { text: 'Not now', style: 'cancel' },
     { text: 'Turn on', onPress: () => void turnOnPush() },
   ]);

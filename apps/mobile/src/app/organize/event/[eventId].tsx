@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen, formatPaise } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
@@ -35,6 +35,7 @@ import {
 import { shareEvent } from '@/lib/social';
 import { supabase } from '@/lib/supabase';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const OFFLINE = 'Couldn’t reach Nikl. Check your internet connection and try again.';
 const problemText = (e: unknown) => (e instanceof OrganizerError ? e.message : OFFLINE);
@@ -119,7 +120,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       await change();
     } catch (e) {
       setBusy(null);
-      Alert.alert('That didn’t work', problemText(e));
+      showDialog('That didn’t work', problemText(e));
       return;
     }
     setBusy(null);
@@ -136,13 +137,13 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
     );
 
   const restore = () =>
-    Alert.alert('Bring this event back?', 'Its upcoming dates are back on and people can book again. Earlier bookings stay refunded.', [
+    showDialog('Bring this event back?', 'Its upcoming dates are back on and people can book again. Earlier bookings stay refunded.', [
       { text: 'Not now', style: 'cancel' },
       { text: 'Restore event', onPress: () => void run('restore', () => setEventStatus(event.id, 'published'), 'Event restored.') },
     ]);
 
   const cancelEvent = () =>
-    Alert.alert(
+    showDialog(
       'Cancel this event?',
       bookedDates > 0
         ? 'Everyone who booked an upcoming date gets a full refund and a message. Their bookings can’t be brought back.'
@@ -159,7 +160,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
     );
 
   const removeDraft = () =>
-    Alert.alert('Delete this draft?', 'It’s gone for good. This can’t be undone.', [
+    showDialog('Delete this draft?', 'It’s gone for good. This can’t be undone.', [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Delete draft',
@@ -170,7 +171,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
 
   const cancelDate = (o: ClubEventDate) => {
     const when = formatEventWhen(o.starts_at);
-    Alert.alert(
+    showDialog(
       `Cancel ${when}?`,
       o.seats_taken > 0
         ? `All ${o.seats_taken} people who booked get a full refund and a message. Their bookings can’t be brought back.`
@@ -187,7 +188,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
   };
 
   const restoreDate = (o: ClubEventDate) =>
-    Alert.alert(`Bring back ${formatEventWhen(o.starts_at)}?`, 'People can book it again. Earlier bookings stay refunded.', [
+    showDialog(`Bring back ${formatEventWhen(o.starts_at)}?`, 'People can book it again. Earlier bookings stay refunded.', [
       { text: 'Not now', style: 'cancel' },
       { text: 'Restore', onPress: () => void run(`date:${o.id}`, () => setDateStatus(o.id, 'scheduled'), 'Date restored.') },
     ]);
@@ -199,7 +200,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       showFlash(pin ? 'Pin saved. It shows on the map now.' : 'Pin removed.');
       void refresh();
     } catch (e) {
-      Alert.alert('The pin didn’t save', problemText(e));
+      showDialog('The pin didn’t save', problemText(e));
     } finally {
       setPinBusy(false);
     }

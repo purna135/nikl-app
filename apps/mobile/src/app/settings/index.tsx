@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { router, type Href } from 'expo-router';
-import { Alert } from 'react-native';
+import {  } from 'react-native';
 import { formatEventWhen, formatIndianPhone } from '@nikl/utils';
 import { ICONS } from '@/components/icon';
 import { clubStatusShort } from '@/components/organize/account-switcher';
@@ -14,6 +14,7 @@ import { useFocusData } from '@/lib/focus-data';
 import { logOut } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { openWebPage } from '@/lib/web';
+import { showDialog } from '@/lib/dialog';
 
 /**
  * Settings, opened from the gear on the You tab: your account, notifications, privacy, your clubs,
@@ -62,11 +63,11 @@ function SignedInSettings({ userId, phone }: { userId: string; phone?: string })
     setDownloading(true);
     const problem = await shareMyData();
     setDownloading(false);
-    if (problem) Alert.alert('Couldn’t get your data', problem);
+    if (problem) showDialog('Couldn’t get your data', problem);
   };
 
   const logOutNow = () => {
-    Alert.alert('Log out of Nikl?', 'You can log in again any time with your phone number.', [
+    showDialog('Log out of Nikl?', 'You can log in again any time with your phone number.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log out',

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventTime, formatEventWhen, formatPaise } from '@nikl/utils';
 import { FieldError, Input, Pill, TextButton, formStyles } from '@/components/event-form/form-bits';
@@ -24,6 +24,7 @@ import { useFocusData } from '@/lib/focus-data';
 import { fetchGuests, OrganizerError, refundBooking, type GuestRow } from '@/lib/organizer';
 import { supabase } from '@/lib/supabase';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const OFFLINE = 'Couldn’t reach Nikl. Check your internet connection and try again.';
 
@@ -110,7 +111,7 @@ function Guests({ loaded, fetchedAt, refresh }: { loaded: Loaded; fetchedAt: num
 
   const askRefund = (g: GuestRow) => {
     if (isPast(info.starts_at)) {
-      Alert.alert('This date has started', 'Refunds close once a date starts.');
+      showDialog('This date has started', 'Refunds close once a date starts.');
       void refresh();
       return;
     }

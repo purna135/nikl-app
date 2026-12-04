@@ -1,18 +1,12 @@
 import { memo } from 'react';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatCount } from '@nikl/utils';
 import { Icon, ICONS } from '@/components/icon';
 import { ClubAvatar, FollowButton, VerifiedTick } from '@/components/social';
 import type { DirectoryClub } from '@/lib/clubs';
 import { categoryLook } from '@/lib/explore';
 import { fontSize, space, touchTarget, useNiklTheme } from '@/theme';
-
-/** "950", "1.2k", "12k": short, like Instagram. */
-export function shortCount(n: number): string {
-  if (n < 1000) return n.toLocaleString('en-IN');
-  const k = n / 1000;
-  return `${k < 10 ? Math.floor(k * 10) / 10 : Math.floor(k)}k`;
-}
 
 /**
  * One club in Explore's Clubs list (founder, 4 Dec 2026): logo, name and tick, what and where,
@@ -67,7 +61,7 @@ export const ClubRow = memo(function ClubRow({
           ) : null}
           <View style={styles.line}>
             <Icon name={ICONS.people} size={13} color={t.muted} />
-            <Text style={[styles.small, { color: t.muted }]}>{shortCount(followers)}</Text>
+            <Text style={[styles.small, { color: t.muted }]}>{formatCount(followers)}</Text>
             {club.upcoming_events > 0 && (
               <>
                 <Icon name={ICONS.calendar} size={13} color={t.accent} />

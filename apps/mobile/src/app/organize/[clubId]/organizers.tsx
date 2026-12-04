@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { OrganizeScreen, organizeStyles } from '@/components/organize/frame';
 import { PersonAvatar } from '@/components/social';
 import { Button, EmptyState, T } from '@/components/ui';
@@ -9,6 +9,7 @@ import { showFlash } from '@/lib/flash';
 import { useFocusData } from '@/lib/focus-data';
 import { addOrganizer, fetchOrganizers, OrganizerError, removeOrganizer, type Organizer } from '@/lib/organizer';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const problemText = (e: unknown) => (e instanceof OrganizerError ? e.message : 'Couldn’t reach Nikl. Check your internet connection and try again.');
 
@@ -54,7 +55,7 @@ export default function OrganizersScreen() {
     if (!clubId) return;
     const me = person.user_id === userId;
     const who = person.name ?? (person.username ? `@${person.username}` : 'them');
-    Alert.alert(
+    showDialog(
       me ? 'Stop being an organizer of this club?' : `Remove ${who} as an organizer?`,
       me ? 'You won’t be able to run its events, money or check-in any more.' : 'They won’t be able to run this club’s events, money or check-in any more.',
       [

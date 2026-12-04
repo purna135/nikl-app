@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BBSR_AREAS, CATEGORIES, type CategoryId } from '@nikl/utils';
 import { profileSetupSchema } from '@nikl/validation';
 import { ComposerFrame, type DiscardCopy } from '@/components/composer';
@@ -13,6 +13,7 @@ import { explainPickProblem, pickSquarePhoto, removePhotos, uploadPhoto } from '
 import { fetchEditableProfile, saveProfile, setProfilePhoto, type EditableProfile } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 const TITLE = 'Edit profile';
 const BIO_MAX = 300;
@@ -161,7 +162,7 @@ function ProfileForm({ userId, initial }: { userId: string; initial: EditablePro
 
   function removePhoto() {
     if (photoBusy) return;
-    Alert.alert('Remove your profile photo?', 'People will see your initials instead.', [
+    showDialog('Remove your profile photo?', 'People will see your initials instead.', [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Remove',

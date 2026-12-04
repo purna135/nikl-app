@@ -5,7 +5,6 @@ import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Alert,
   Keyboard,
   Linking,
   Platform,
@@ -41,6 +40,7 @@ import {
 import { showFlash } from '@/lib/flash';
 import { formatSavedAt } from '@/lib/offline';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 /** The same QR code read again within this long (it's still in view) is ignored. */
 const REPEAT_MS = 3000;
@@ -249,7 +249,7 @@ function Door({ userId, occurrenceId }: { userId: string; occurrenceId: string }
     const problem = await undoAtDoor(userId, occurrenceId, ticketId);
     setUndoing(false);
     if (problem) {
-      Alert.alert('Couldn’t undo', problem);
+      showDialog('Couldn’t undo', problem);
       return;
     }
     setCard(null);

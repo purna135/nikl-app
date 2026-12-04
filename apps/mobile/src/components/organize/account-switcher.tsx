@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, ICONS } from '@/components/icon';
 import { Sheet, SheetTitle } from '@/components/sheet';
 import { ClubAvatar, PersonAvatar } from '@/components/social';
@@ -8,6 +8,7 @@ import type { ActingAs } from '@/lib/acting';
 import { useMyProfile } from '@/lib/profile';
 import type { MyClub } from '@/lib/organizer';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 /** What the switcher needs from useActingAs(). */
 export type ActingState = {
@@ -185,7 +186,7 @@ export function PostingAs({ state, dirty, verb = 'Posting' }: { state: ActingSta
   const name = club ? club.name : 'you';
   const confirmSwitch = (go: () => void, stay: () => void) => {
     if (!dirty) return go();
-    Alert.alert('Switch and start again?', 'What you’ve added so far won’t be kept.', [
+    showDialog('Switch and start again?', 'What you’ve added so far won’t be kept.', [
       { text: 'Keep editing', style: 'cancel', onPress: stay },
       { text: 'Switch', style: 'destructive', onPress: go },
     ]);

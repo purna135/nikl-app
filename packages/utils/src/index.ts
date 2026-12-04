@@ -1,5 +1,6 @@
 export * from './money';
 export * from './phone';
+export * from './counts';
 export * from './dates';
 export * from './categories';
 export * from './windows';

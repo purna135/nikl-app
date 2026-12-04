@@ -3,6 +3,7 @@ import {
   bookingFeePaise,
   cartTotals,
   eventDateParts,
+  formatCount,
   formatEventWhen,
   formatIndianPhone,
   formatTimeAgo,
@@ -135,6 +136,17 @@ describe('time windows (IST)', () => {
     expect(inTimeWindow('2026-11-21T01:00:00Z', '2026-11-21T02:00:00Z', 'today', satMorning)).toBe(false);
     // Started an hour ago, still going: happening now
     expect(inTimeWindow('2026-11-21T03:30:00Z', '2026-11-21T06:00:00Z', 'now', satMorning)).toBe(true);
+  });
+});
+
+describe('formatCount', () => {
+  it('shortens big counts and never rounds up', () => {
+    expect(formatCount(0)).toBe('0');
+    expect(formatCount(950)).toBe('950');
+    expect(formatCount(1000)).toBe('1k');
+    expect(formatCount(1290)).toBe('1.2k');
+    expect(formatCount(12_999)).toBe('12k');
+    expect(formatCount(1_550_000)).toBe('1.5M');
   });
 });
 

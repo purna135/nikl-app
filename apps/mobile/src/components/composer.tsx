@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatEventWhen } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { placeLabel, type ExploreEvent } from '@/lib/explore';
 import { isProfileComplete, useMyProfile } from '@/lib/profile';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 export function leaveComposer() {
   if (router.canGoBack()) router.back();
@@ -46,7 +47,7 @@ export function ComposerFrame({
   const cancel = () => {
     if (busy) return;
     if (!dirty) return leaveComposer();
-    Alert.alert(askTitle, askBody, [
+    showDialog(askTitle, askBody, [
       { text: 'Keep editing', style: 'cancel' },
       { text: confirm, style: 'destructive', onPress: leaveComposer },
     ]);
@@ -56,7 +57,7 @@ export function ComposerFrame({
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (busy) return true;
       if (!dirty) return false;
-      Alert.alert(askTitle, askBody, [
+      showDialog(askTitle, askBody, [
         { text: 'Keep editing', style: 'cancel' },
         { text: confirm, style: 'destructive', onPress: leaveComposer },
       ]);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { Button } from '@/components/ui';
 import { addDays, checkPromo, digitsOnly, promoSummary, rupeesOnly, todayIST, type FieldErrors } from '@/lib/event-form';
 import { showFlash } from '@/lib/flash';
@@ -7,6 +7,7 @@ import { createPromo, OrganizerError, setPromoActive, type Promo } from '@/lib/o
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
 import { ChoiceChips, Field, FieldError, Input, SectionTitle, SwitchRow, TextButton, formStyles } from './form-bits';
 import { DateSheet, PickerButton, shownDay } from './when-pickers';
+import { showDialog } from '@/lib/dialog';
 
 const OFFLINE = 'Couldn’t reach Nikl. Check your internet connection and try again.';
 const KINDS = [
@@ -41,7 +42,7 @@ export function PromoSection({ clubId, eventId, promos, onChanged }: { clubId: s
         delete next[p.id];
         return next;
       });
-      Alert.alert('Couldn’t change that code', e instanceof OrganizerError ? e.message : OFFLINE);
+      showDialog('Couldn’t change that code', e instanceof OrganizerError ? e.message : OFFLINE);
     }
   }
 

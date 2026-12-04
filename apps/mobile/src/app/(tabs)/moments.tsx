@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, AppState, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +14,7 @@ import { showFlash } from '@/lib/flash';
 import type { CommentTarget } from '@/lib/comments';
 import { shareMomentText, useDeletedMoments, useMoments, type MomentItem } from '@/lib/moments';
 import { useHidden } from '@/lib/safety';
-import { shareEvent } from '@/lib/social';
+import { postPhotoUrl, shareEvent } from '@/lib/social';
 import { fontSize, space, touchTarget } from '@/theme';
 
 const BLACK = '#000000';
@@ -98,6 +99,15 @@ export default function MomentsScreen() {
     setTarget(null);
   }
   const activeIndex = Math.max(0, activeKey ? rows.findIndex((m) => itemKey(m) === activeKey) : 0);
+  // Fetch the next two Moments' photos and thumbnails ahead, so a swipe lands on a ready picture.
+  const ahead = rows
+    .slice(activeIndex + 1, activeIndex + 3)
+    .flatMap((m) => [...(m.media_paths ?? []).map(postPhotoUrl), m.thumbnail_url, m.poster_url])
+    .filter((u): u is string => Boolean(u));
+  const aheadKey = ahead.join('|');
+  useEffect(() => {
+    if (aheadKey) void Image.prefetch(aheadKey.split('|'), 'memory-disk').catch(() => false);
+  }, [aheadKey]);
   const { loadMore } = moments;
   const loadedCount = moments.rows.length;
   useEffect(() => {
@@ -182,7 +192,10 @@ export default function MomentsScreen() {
           />
         )}
         extraData={`${activeIndex}:${muted}:${focused}:${appActive}`}
-        pagingEnabled
+        // One Moment per swipe, however hard the flick (smoother than pagingEnabled on Android).
+        snapToInterval={height}
+        snapToAlignment="start"
+        disableIntervalMomentum
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
         getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
@@ -190,10 +203,10 @@ export default function MomentsScreen() {
         viewabilityConfig={VIEWABILITY}
         onEndReached={() => void moments.loadMore()}
         onEndReachedThreshold={2}
-        // One page at a time: keep very little in memory on 2–3 GB phones.
-        initialNumToRender={1}
+        // The page on screen and one ready on each side; videos only keep a player when near.
+        initialNumToRender={2}
         maxToRenderPerBatch={2}
-        windowSize={3}
+        windowSize={5}
         removeClippedSubviews={Platform.OS === 'android'}
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
@@ -220,6 +233,7 @@ export default function MomentsScreen() {
         if (!size || size.width !== width || size.height !== height) setSize({ width, height });
       }}>
       {body}
+      <View style={[styles.topShade, { height: insets.top + HEADER + space.xl }]} pointerEvents="none" />
       <View style={[styles.header, { paddingTop: insets.top }]} pointerEvents="box-none">
         <Text style={styles.title} accessibilityRole="header">
           Moments
@@ -267,6 +281,8 @@ const styles = StyleSheet.create({
   center: { flex: 1 },
   more: { padding: space.lg },
   retry: { padding: space.lg, gap: space.sm, alignItems: 'stretch' },
+  // A soft shade behind the title, so it reads on bright photos.
+  topShade: { position: 'absolute', top: 0, left: 0, right: 0, backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 100%)' },
   header: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', minHeight: HEADER, paddingLeft: space.lg, paddingRight: space.sm },
   title: {
     flex: 1,

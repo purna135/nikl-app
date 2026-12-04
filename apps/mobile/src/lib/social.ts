@@ -1,11 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { Alert, Platform, Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 import { router } from 'expo-router';
 import type { NiklClient } from '@nikl/supabase';
 import { track } from './analytics';
 import { useAuth } from './auth';
 import { useFocusData } from './focus-data';
 import { supabase } from './supabase';
+import { showDialog } from './dialog';
 
 /**
  * Follow (clubs and people), like (posts, Moments and events) and save. Taps show straight away (optimistic), then the database function is
@@ -130,7 +131,7 @@ async function run(client: NiklClient, kind: Kind, id: string, on: boolean) {
   } else if (latest) {
     // Undo the tap: show the last confirmed state, or what the screen loaded.
     update(kind, id, (entry) => ({ ...entry, pending: undefined }));
-    Alert.alert(on ? FAILED_TITLE[kind].on : FAILED_TITLE[kind].off, problem);
+    showDialog(on ? FAILED_TITLE[kind].on : FAILED_TITLE[kind].off, problem);
   }
 }
 

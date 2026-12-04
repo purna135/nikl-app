@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { bookingSection, formatCountdown, formatEventTime, formatEventWhen, formatPaise } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
 import { TicketQr } from '@/components/ticket-qr';
@@ -14,6 +14,7 @@ import { showFlash } from '@/lib/flash';
 import { formatSavedAt } from '@/lib/offline';
 import { fetchMyWaitlist, type MyWaitlistEntry } from '@/lib/waitlist';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 function openEvent(slug: string) {
   router.push({ pathname: '/event/[slug]', params: { slug } });
@@ -273,14 +274,14 @@ function HoldCard({ booking: b, now, onChange }: { booking: MyBooking; now: Date
     try {
       await openPayPage(b.pay_token);
     } catch (e) {
-      Alert.alert('Couldn’t open payment', e instanceof BookingError ? e.message : 'Try again.');
+      showDialog('Couldn’t open payment', e instanceof BookingError ? e.message : 'Try again.');
     }
     await onChange();
     setBusy(null);
   };
 
   const cancel = () =>
-    Alert.alert('Cancel this booking?', 'Your tickets go back on sale.', [
+    showDialog('Cancel this booking?', 'Your tickets go back on sale.', [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Cancel booking',
@@ -291,7 +292,7 @@ function HoldCard({ booking: b, now, onChange }: { booking: MyBooking; now: Date
             await cancelHold(b.booking_id);
             showFlash('Booking cancelled');
           } catch (e) {
-            Alert.alert('Couldn’t cancel', e instanceof BookingError ? e.message : 'Try again.');
+            showDialog('Couldn’t cancel', e instanceof BookingError ? e.message : 'Try again.');
           }
           await onChange();
           setBusy(null);
@@ -329,7 +330,7 @@ function TicketCard({ booking: b, now, onChange }: { booking: MyBooking; now: Da
   const canCancel = b.status === 'confirmed' && b.total_paise === 0 && new Date(b.starts_at).getTime() > now.getTime();
 
   const cancel = () =>
-    Alert.alert('Cancel your RSVP?', 'Your spot goes back to the club so someone else can come.', [
+    showDialog('Cancel your RSVP?', 'Your spot goes back to the club so someone else can come.', [
       { text: 'Keep my spot', style: 'cancel' },
       {
         text: 'Cancel RSVP',
@@ -341,7 +342,7 @@ function TicketCard({ booking: b, now, onChange }: { booking: MyBooking; now: Da
             invalidate('bookings:');
             showFlash('RSVP cancelled');
           } catch (e) {
-            Alert.alert('Couldn’t cancel', e instanceof BookingError ? e.message : 'Try again.');
+            showDialog('Couldn’t cancel', e instanceof BookingError ? e.message : 'Try again.');
           }
           await onChange();
           setBusy(false);

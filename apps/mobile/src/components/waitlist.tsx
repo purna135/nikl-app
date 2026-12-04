@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button, T } from '@/components/ui';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
@@ -8,11 +8,12 @@ import { BookingError } from '@/lib/booking';
 import { showFlash } from '@/lib/flash';
 import { joinWaitlist, leaveWaitlist, waitingLabel, type WaitlistStatus } from '@/lib/waitlist';
 import { radius, space, useNiklTheme } from '@/theme';
+import { showDialog } from '@/lib/dialog';
 
 /** Asks before leaving, since your place in line is lost. Resolves true when you left. */
 export function confirmLeaveWaitlist(occurrenceId: string): Promise<boolean> {
   return new Promise((resolve) => {
-    Alert.alert('Leave the waitlist?', 'You’ll lose your place in line.', [
+    showDialog('Leave the waitlist?', 'You’ll lose your place in line.', [
       { text: 'Stay', style: 'cancel', onPress: () => resolve(false) },
       {
         text: 'Leave',
@@ -23,12 +24,13 @@ export function confirmLeaveWaitlist(occurrenceId: string): Promise<boolean> {
             showFlash('You left the waitlist');
             resolve(true);
           } catch (e) {
-            Alert.alert('Couldn’t leave the waitlist', e instanceof BookingError ? e.message : 'Try again.');
+            showDialog('Couldn’t leave the waitlist', e instanceof BookingError ? e.message : 'Try again.');
             resolve(false);
           }
         },
       },
-    ], { cancelable: true, onDismiss: () => resolve(false) });
+      // Tapping outside or Back counts as "Stay".
+    ]);
   });
 }
 
@@ -64,7 +66,7 @@ export function WaitlistBox({
       track('waitlist_joined', { event_id: eventId });
       showFlash(place > 0 ? `You’re #${place} on the waitlist` : 'You’re on the waitlist');
     } catch (e) {
-      Alert.alert('Couldn’t join the waitlist', e instanceof BookingError ? e.message : 'Try again.');
+      showDialog('Couldn’t join the waitlist', e instanceof BookingError ? e.message : 'Try again.');
     }
     setBusy(false);
     onChanged();

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { formatTimeAgo } from '@nikl/utils';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { formatCount, formatTimeAgo } from '@nikl/utils';
 import { PosterTile } from '@/components/event-card';
 import { openClub, openPerson } from '@/components/feed';
 import { Icon, ICONS, type IconName } from '@/components/icon';
@@ -17,7 +17,8 @@ const SHADOW = { textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width:
 /** Captions longer than this start folded to two lines. */
 const LONG_CAPTION = 90;
 
-const compact = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n));
+/** Two taps this close together like the Moment; one tap (sound on/off) waits this long for a second. */
+const DOUBLE_TAP_MS = 260;
 
 export type MomentPageProps = {
   item: MomentItem;
@@ -42,6 +43,8 @@ export type MomentPageProps = {
 /**
  * One full-screen Moment: a video or photo post, with like / comment / share / ⋯ down the right,
  * who posted it and the caption at the bottom, and a Book bar when it's about an event to come.
+ * Like Reels (founder, 4 Dec 2026): tap a video for sound on/off (a speaker flashes), double tap
+ * anywhere to like (a heart pops), hold a video to pause it.
  */
 export function MomentPage({
   item,
@@ -78,15 +81,47 @@ export function MomentPage({
   const folded = caption.length > LONG_CAPTION && !expanded;
   const when = formatTimeAgo(item.created_at, new Date(fetchedAt));
 
+  // Taps: one toggles the sound (videos), two like it; holding pauses the video.
+  const [held, setHeld] = useState(false);
+  const [burst, setBurst] = useState<{ icon: IconName; n: number } | null>(null);
+  const lastTap = useRef(0);
+  const single = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (single.current) clearTimeout(single.current);
+    },
+    [],
+  );
+  const onTap = () => {
+    const now = Date.now();
+    if (now - lastTap.current < DOUBLE_TAP_MS) {
+      lastTap.current = 0;
+      if (single.current) clearTimeout(single.current);
+      single.current = null;
+      if (!liked) toggleLike();
+      setBurst({ icon: ICONS.liked, n: now });
+      return;
+    }
+    lastTap.current = now;
+    if (!isVideo) return;
+    single.current = setTimeout(() => {
+      single.current = null;
+      setBurst({ icon: muted ? ICONS.sound : ICONS.muted, n: Date.now() });
+      onToggleMute();
+    }, DOUBLE_TAP_MS);
+  };
+
   let media;
   if (isVideo && item.playback_url) {
     media = near ? (
-      <MomentVideo uri={item.playback_url} thumbnail={item.thumbnail_url} play={play} muted={muted} />
+      <MomentVideo uri={item.playback_url} thumbnail={item.thumbnail_url} play={play && !held} muted={muted} bottomInset={bottomInset} />
     ) : (
       <MomentPoster thumbnail={item.thumbnail_url} busy={false} />
     );
   } else if (photos.length > 0) {
-    media = <PhotoPager urls={photos} width={width} height={height} recyclingKey={item.item_id} topInset={topInset} label={`Photo by ${handle}`} />;
+    media = (
+      <PhotoPager urls={photos} width={width} height={height} recyclingKey={item.item_id} topInset={topInset} label={`Photo by ${handle}`} onTap={onTap} />
+    );
   } else if (item.poster_url) {
     media = (
       <View style={[StyleSheet.absoluteFill, styles.posterBox, { paddingTop: topInset + space.xl, paddingBottom: bottomInset + 170 }]}>
@@ -107,12 +142,22 @@ export function MomentPage({
     <View style={[styles.page, { width, height }]}>
       {media}
 
-      {isVideo && (
-        // Tap anywhere on the video to turn the sound on or off (the button below says which).
-        <Pressable style={StyleSheet.absoluteFill} onPress={onToggleMute} accessible={false} importantForAccessibility="no" />
+      {/* Tap for sound, double tap to like, hold to pause. Screen readers use the buttons instead.
+          Several photos handle taps themselves, so they can still be swiped sideways. */}
+      {photos.length > 1 && !isVideo ? null : (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onTap}
+          onLongPress={isVideo ? () => setHeld(true) : undefined}
+          onPressOut={() => setHeld(false)}
+          delayLongPress={250}
+          accessible={false}
+          importantForAccessibility="no"
+        />
       )}
+      {burst && <Burst key={burst.n} icon={burst.icon} size={burst.icon === ICONS.liked ? 104 : 54} />}
 
-      <Scrim height={Math.round(height * 0.45)} />
+      <View style={[styles.scrim, { height: Math.round(height * 0.45) }]} pointerEvents="none" />
 
       {isVideo && (
         <Pressable
@@ -211,13 +256,29 @@ function RailButton({
       <View style={styles.railIcon}>
         <Icon name={icon} size={29} color={color} />
       </View>
-      {count !== undefined && count > 0 ? <Text style={[styles.railCount, SHADOW]}>{compact(count)}</Text> : null}
+      {count !== undefined && count > 0 ? <Text style={[styles.railCount, SHADOW]}>{formatCount(count)}</Text> : null}
     </Pressable>
   );
 }
 
-/** Sideways photos, each fitted to the screen, with dots when there's more than one. */
-function PhotoPager({ urls, width, height, recyclingKey, topInset, label }: { urls: string[]; width: number; height: number; recyclingKey: string; topInset: number; label: string }) {
+/** Sideways photos, each fitted to the screen, with dots when there's more than one. Taps go to `onTap` (double tap to like). */
+function PhotoPager({
+  urls,
+  width,
+  height,
+  recyclingKey,
+  topInset,
+  label,
+  onTap,
+}: {
+  urls: string[];
+  width: number;
+  height: number;
+  recyclingKey: string;
+  topInset: number;
+  label: string;
+  onTap: () => void;
+}) {
   const [index, setIndex] = useState(0);
   return (
     <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel={urls.length > 1 ? `${label}, photo ${index + 1} of ${urls.length}` : label}>
@@ -228,15 +289,9 @@ function PhotoPager({ urls, width, height, recyclingKey, topInset, label }: { ur
         scrollEnabled={urls.length > 1}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
         {urls.map((uri, i) => (
-          <Image
-            key={`${i}-${uri}`}
-            source={{ uri }}
-            style={{ width, height }}
-            contentFit="contain"
-            transition={150}
-            recyclingKey={`${recyclingKey}-${i}`}
-            cachePolicy="memory-disk"
-          />
+          <Pressable key={`${i}-${uri}`} onPress={onTap} accessible={false}>
+            <Image source={{ uri }} style={{ width, height }} contentFit="contain" transition={150} recyclingKey={`${recyclingKey}-${i}`} cachePolicy="memory-disk" />
+          </Pressable>
         ))}
       </ScrollView>
       {urls.length > 1 && (
@@ -250,15 +305,23 @@ function PhotoPager({ urls, width, height, recyclingKey, topInset, label }: { ur
   );
 }
 
-/** A soft dark fade at the bottom so white text stays readable on bright photos. */
-function Scrim({ height }: { height: number }) {
-  const steps = [0.04, 0.1, 0.18, 0.28, 0.4, 0.5];
+/** A heart (double tap) or a speaker (sound on/off) that pops up in the middle, then fades. */
+function Burst({ icon, size }: { icon: IconName; size: number }) {
+  const [shown] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(shown, { toValue: 1, useNativeDriver: true, speed: 28, bounciness: 10 }),
+      Animated.timing(shown, { toValue: 0, delay: 380, duration: 220, useNativeDriver: true }),
+    ]).start();
+  }, [shown]);
   return (
-    <View style={[styles.scrim, { height }]} pointerEvents="none">
-      {steps.map((alpha) => (
-        <View key={alpha} style={{ flex: 1, backgroundColor: `rgba(0,0,0,${alpha})` }} />
-      ))}
-    </View>
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.burst, { opacity: shown, transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }]}>
+      <View style={size > 60 ? undefined : styles.burstDot}>
+        <Icon name={icon} size={size} color={WHITE} />
+      </View>
+    </Animated.View>
   );
 }
 
@@ -268,7 +331,10 @@ const styles = StyleSheet.create({
   posterTile: { width: '100%', height: '100%', borderRadius: radius.lg, backgroundColor: 'transparent' },
   textCard: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl + space.sm, backgroundColor: '#1A1420' },
   textCardBody: { color: WHITE, fontSize: 26, lineHeight: 34, fontWeight: '700', textAlign: 'center', letterSpacing: -0.3 },
-  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // A soft dark fade at the bottom so white text stays readable on bright photos.
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 100%)' },
+  burst: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  burstDot: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   mute: { position: 'absolute', right: space.sm, width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   muteDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md, gap: space.md },

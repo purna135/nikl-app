@@ -8,6 +8,7 @@ import { pinInIndia, type Pin } from '@/lib/event-form';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
 import { FieldError, TextButton } from './form-bits';
 import { PinMap } from './pin-map';
+import { DialogHost } from '@/components/dialog';
 
 /**
  * The venue's map pin: a row that says whether there is one, and a full-screen map to drop or move
@@ -113,6 +114,7 @@ function PinModal({
           <Button label="Use this spot" onPress={() => pin && onSave(pin)} disabled={!pin || outside || !changed} />
         </View>
       </View>
+      <DialogHost />
     </Modal>
   );
 }

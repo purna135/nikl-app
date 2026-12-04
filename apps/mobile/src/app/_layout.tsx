@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { palette } from '@nikl/tokens';
+import { DialogHost } from '@/components/dialog';
 import { FlashBanner } from '@/components/flash';
 import { Button } from '@/components/ui';
 import { trackAppOpened } from '@/lib/analytics';
@@ -67,6 +68,7 @@ export default function RootLayout() {
             <Stack.Screen name="organize/date/[occurrenceId]" />
           </Stack>
           <FlashBanner />
+          <DialogHost />
           <PushNotifications />
         </View>
       </ThemeProvider>

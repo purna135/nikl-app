@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { eventDateParts, formatEventTime } from '@nikl/utils';
+import { eventDateParts, formatCount, formatEventTime } from '@nikl/utils';
 import { bookLabel, openBooking, PosterTile } from '@/components/event-card';
 import { openClub } from '@/components/feed';
 import { Icon, ICONS, type IconName } from '@/components/icon';
@@ -26,8 +26,6 @@ export type FeedActions = {
 /** Two taps on the poster within this long like the event; one tap opens it after this long. */
 const DOUBLE_TAP_MS = 260;
 
-const countText = (n: number) => (n >= 10_000 ? `${Math.floor(n / 1000)}k` : n.toLocaleString('en-IN'));
-
 function openEvent(slug: string) {
   router.push({ pathname: '/event/[slug]', params: { slug } });
 }
@@ -51,7 +49,7 @@ function ActionButton({ icon, color, count, label, on, onPress }: { icon: IconNa
       accessibilityState={on === undefined ? undefined : { checked: on }}
       style={({ pressed }) => [styles.action, { opacity: pressed ? 0.55 : 1 }]}>
       <Icon name={icon} size={25} color={color} />
-      {count !== undefined && count > 0 ? <Text style={[styles.actionCount, { color: t.ink }]}>{countText(count)}</Text> : null}
+      {count !== undefined && count > 0 ? <Text style={[styles.actionCount, { color: t.ink }]}>{formatCount(count)}</Text> : null}
     </Pressable>
   );
 }

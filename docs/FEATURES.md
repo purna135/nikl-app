@@ -521,6 +521,7 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 ### 53. Moments
 
 - **What it does** (P49): the **Moments** tab shows everything people and clubs post: photos and **short videos** (up to a minute), full screen, swipe up for the next one, newest first. Videos play muted (tap to hear), only the one on screen plays. Each has like, comment, share and ⋯ (report, block, delete your own), and a **Book** bar when it's about an event.
+- **Like Reels** (D16, 4 Dec 2026): one Moment per swipe (it snaps, however hard you flick), and the next photos load ahead. Tap a video for sound on or off (a speaker flashes); **double tap to like** (a heart pops); **hold a video to pause** it; a thin line at the bottom shows how far the video has played.
 - **Posting a Moment:** + → **Moment**: pick or record a video, add a caption and (optionally) an event; people and clubs both can. Videos are processed by Cloudflare Stream and appear a minute or so later.
 - **Today:** Built, not yet tested on a phone. Posting Moments needs Nikl's Cloudflare Stream account (NEXT_STEPS 1.10); until then the app says it isn't switched on yet. Locally there are two sample videos.
 
@@ -553,6 +554,11 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 ### 59. Icon-only tabs
 
 - **What it does** (D11): the bottom tabs show only their icons (Home, Explore, Moments, Tickets, You); screen readers still read their names.
+- **Today:** Built, not yet tested on a phone.
+
+### 60. Nikl's own dialogs
+
+- **What it does** (D15): every question and message in the app ("Delete this comment?", "Cancel this booking?", the ⋯ menu on a comment…) is a Nikl card in the app's colours, in light and dark mode, instead of the phone's plain white box. One or two buttons: a card in the middle, the main button on the right (red when it deletes). Three or more: a sheet from the bottom with Cancel at the end. Tapping outside or Back counts as Cancel.
 - **Today:** Built, not yet tested on a phone.
 
 ## Try it yourself
