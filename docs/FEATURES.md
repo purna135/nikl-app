@@ -108,7 +108,7 @@ The website has no social feed, no stories and no posts by people. Those live in
 - **Search:** By event name, club, venue or area (try "patia").
 - **Where:**
   - Website (`/explore`): opens on the map, with a list beside it. Switch to Grid for a grid of cards. When nothing matches, "Clear filters" resets everything.
-  - App: opens on the map in Nikl's own test build, with a Map/List switch. In Expo Go it shows the list only. Pull down to refresh the list; the map has a refresh button.
+  - App (D14, 4 Dec 2026): the tabs **Events · Clubs** are the title. Events has a search box with a map/list button beside it, then a filter row: **When ▾** (Any time, Happening now, Today, Tonight, This weekend, Next 7 days, in a small menu), **Free** and the categories. The **map** (Expo Go too) has a count pill, a refresh button and a **swipeable row of event cards** at the bottom that follows the pins: swipe to move between events, tap a pin to jump to its card, tap a card to open the event. If the map can't load it says so, with **Try again** and **Show the list**. The **list** is grouped by day (**Today, Tomorrow, Sat, 14 Dec…**) with "Clear filters" when filtering. Pull down to refresh the list.
   - Links can pick a filter: `/explore?category=music` works on both. The app also understands `?when=weekend`.
 - **Who:** Anyone.
 - **Today:** Website: tried in the browser. App list: built, not yet tested on a phone. App map: built, waiting for the first test build to be installed on a phone.
@@ -526,12 +526,13 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 
 ### 54. Comments
 
+- **Replies** (P52): tap **Reply** under a comment to answer it (your reply starts with their @name and sits under the comment, one level deep like Instagram). The person you replied to is told ("New reply"). Deleting a comment deletes its replies.
 - **What it does** (P48, P51): comment on any post, Moment or event you can see (up to 1,000 characters). Delete your own; the person (or club) whose post it is can delete any comment on it; report the rest (three reports hide a comment). The author is told in Activity, and by push with the **Likes and comments** setting.
 - **Today:** Built, not yet tested on a phone; the rules are covered by the automatic tests.
 
 ### 55. All clubs
 
-- **What it does** (P50): Explore → **Clubs** lists every club on Nikl (most followed first) with search, categories, followers, upcoming events and a **Follow** button.
+- **What it does** (P50, D14): Explore → **Clubs** lists every club on Nikl (most followed first) with search and categories. Each row shows the logo, name and tick, what and where, followers ("1.2k") and upcoming events, and a **Follow** pill of one width (black; **Following ✓** once you follow).
 - **Today:** Built, not yet tested on a phone.
 
 ### 56. The map in Expo Go

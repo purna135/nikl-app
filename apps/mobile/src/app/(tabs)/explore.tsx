@@ -1,17 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CATEGORIES, TIME_FILTERS, categoryById, inTimeWindow, stackBySpot, type CategoryId, type TimeFilter } from '@nikl/utils';
+import { CATEGORIES, TIME_FILTERS, categoryById, formatEventDay, formatEventTime, inTimeWindow, stackBySpot, type CategoryId, type TimeFilter } from '@nikl/utils';
 import { FilterChip } from '@/components/chip';
-import { EventCard } from '@/components/event-card';
 import { ClubDirectory } from '@/components/clubs/club-directory';
 import { SearchBox } from '@/components/clubs/search-box';
+import { EventCard, PosterTile } from '@/components/event-card';
 import { EventsMap, mapTokenAvailable, type MapPoint } from '@/components/events-map';
 import { Icon, ICONS } from '@/components/icon';
+import { Sheet, SheetRow, SheetTitle } from '@/components/sheet';
 import { EmptyState, T } from '@/components/ui';
 import { searchLengthBucket, track } from '@/lib/analytics';
-import { matchesQuery, useExploreEvents } from '@/lib/explore';
+import { matchesQuery, placeLabel, priceLabel, useExploreEvents, type ExploreEvent } from '@/lib/explore';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const parseCategory = (raw?: string): CategoryId | null => (raw && categoryById(raw) ? (raw as CategoryId) : null);
@@ -23,9 +38,12 @@ const parseSection = (raw?: string): Section => (raw === 'clubs' ? 'clubs' : 'ev
 const SEARCH_SETTLE_MS = 1500;
 
 /**
- * Explore has two parts: Events (everything on in the next 60 days, on a map or in a list) and
- * Clubs (every approved club, to browse and follow). Links can open either one and preselect
- * filters: /explore?category=music, /explore?when=weekend, /explore?tab=clubs.
+ * Explore (founder, 4 Dec 2026; D14) has two parts, picked with the tabs at the top:
+ * - Events: everything on in the next 60 days, on a map (with a swipeable row of cards that follows
+ *   the pins) or in a list grouped by day; search, a When menu, Free and categories.
+ * - Clubs: every approved club, to browse and follow.
+ * Links can open either one and preselect filters: /explore?category=music, /explore?when=weekend,
+ * /explore?tab=clubs.
  */
 export default function ExploreScreen() {
   const t = useNiklTheme();
@@ -33,7 +51,6 @@ export default function ExploreScreen() {
   const [section, setSection] = useState<Section>(() => parseSection(params.tab));
   // Clubs loads the first time it's opened, then stays, so switching back and forth keeps its place.
   const [clubsOpened, setClubsOpened] = useState(section === 'clubs');
-  const [view, setView] = useState<'map' | 'list'>(EventsMap ? 'map' : 'list');
 
   // Follow new links even when this tab is already open.
   // A link with event filters (from Home) opens Events.
@@ -57,42 +74,26 @@ export default function ExploreScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: t.app }]}>
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <T variant="title">Explore</T>
-          {section === 'events' && EventsMap && (
-            <Pressable
-              onPress={() => setView(view === 'map' ? 'list' : 'map')}
-              accessibilityRole="button"
-              accessibilityLabel={view === 'map' ? 'Show events as a list' : 'Show events on the map'}
-              style={({ pressed }) => [styles.viewToggle, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
-              <Icon name={view === 'map' ? ICONS.list : ICONS.map} size={20} />
-              <Text style={[styles.viewToggleText, { color: t.ink }]}>{view === 'map' ? 'List' : 'Map'}</Text>
+      {/* The tabs are the title: Events · Clubs. */}
+      <View style={[styles.tabs, { borderBottomColor: t.hair }]} accessibilityRole="tablist">
+        {(
+          [
+            ['events', 'Events'],
+            ['clubs', 'Clubs'],
+          ] as const
+        ).map(([id, label]) => {
+          const on = section === id;
+          return (
+            <Pressable key={id} onPress={() => pickSection(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={styles.tab}>
+              <Text style={[styles.tabText, { color: on ? t.ink : t.muted }]}>{label}</Text>
+              <View style={[styles.tabLine, { backgroundColor: on ? t.ink : 'transparent' }]} />
             </Pressable>
-          )}
-        </View>
-        <View style={[styles.seg, { backgroundColor: t.surface2 }]} accessibilityRole="tablist">
-          {(
-            [
-              ['events', 'Events'],
-              ['clubs', 'Clubs'],
-            ] as const
-          ).map(([id, label]) => (
-            <Pressable
-              key={id}
-              onPress={() => pickSection(id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: section === id }}
-              hitSlop={{ top: 3, bottom: 3 }}
-              style={[styles.segBtn, section === id && { backgroundColor: t.app }]}>
-              <Text style={{ color: section === id ? t.ink : t.muted, fontWeight: '600', fontSize: fontSize.md }}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
+          );
+        })}
       </View>
 
       <View style={[styles.flex, section !== 'events' && styles.hidden]}>
-        <ExploreEvents view={view} setView={setView} category={params.category} when={params.when} />
+        <ExploreEvents category={params.category} when={params.when} />
       </View>
       {clubsOpened && (
         <View style={[styles.flex, section !== 'clubs' && styles.hidden]}>
@@ -103,27 +104,61 @@ export default function ExploreScreen() {
   );
 }
 
+/** The day heading for an event: "Today", "Tomorrow" or "Sat, 14 Dec" (India time). */
+function dayHeading(startsAt: string, now: number): string {
+  const day = formatEventDay(startsAt);
+  if (day === formatEventDay(new Date(now))) return 'Today';
+  if (day === formatEventDay(new Date(now + 24 * 60 * 60 * 1000))) return 'Tomorrow';
+  return day;
+}
+
+/** A card in the map's swipeable row: poster, when, title, place and price. */
+function MapCard({ event: e, width, selected }: { event: ExploreEvent; width: number; selected: boolean }) {
+  const t = useNiklTheme();
+  const place = placeLabel(e.venue_name, e.area);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/event/[slug]', params: { slug: e.slug } })}
+      accessibilityRole="button"
+      accessibilityLabel={[e.title, `${formatEventDay(e.starts_at)} ${formatEventTime(e.starts_at)}`, place, priceLabel(e)].filter(Boolean).join(', ')}
+      accessibilityHint="Opens the event"
+      style={({ pressed }) => [
+        styles.mapCard,
+        { width, backgroundColor: t.surface, borderColor: selected ? t.ink : t.hair, opacity: pressed ? 0.9 : 1 },
+      ]}>
+      <PosterTile posterUrl={e.poster_url} category={e.category} recyclingKey={`map-${e.event_id}`} style={styles.mapPoster} />
+      <View style={styles.mapCardText}>
+        <Text style={[styles.mapWhen, { color: t.accent }]} numberOfLines={1}>
+          {`${formatEventDay(e.starts_at)} · ${formatEventTime(e.starts_at)}`}
+        </Text>
+        <Text style={[styles.mapTitle, { color: t.ink }]} numberOfLines={2}>
+          {e.title}
+        </Text>
+        <Text style={[styles.small, { color: t.muted }]} numberOfLines={1}>
+          {[place, priceLabel(e)].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const CARD_GAP = space.sm;
+
 /**
  * Explore → Events. Opens on the map (DECISIONS.md D4): the native map in Nikl's own builds, the
  * lighter WebView map in Expo Go, and the list when there's no Mapbox token.
  */
-function ExploreEvents({
-  view,
-  setView,
-  ...params
-}: {
-  view: 'map' | 'list';
-  setView: (view: 'map' | 'list') => void;
-  category?: string;
-  when?: string;
-}) {
+function ExploreEvents(params: { category?: string; when?: string }) {
   const t = useNiklTheme();
+  const { width } = useWindowDimensions();
   const { connected, loading, refreshing, error, rows, fetchedAt, refresh } = useExploreEvents();
+  const [view, setView] = useState<'map' | 'list'>(EventsMap ? 'map' : 'list');
 
   const [query, setQuery] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
   const [category, setCategory] = useState(() => parseCategory(params.category));
   const [when, setWhen] = useState(() => parseWhen(params.when));
+  const [whenOpen, setWhenOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Follow new links from Home even when this tab is already open.
@@ -141,6 +176,7 @@ function ExploreEvents({
   };
   const pickWhen = (id: TimeFilter) => {
     setWhen(id);
+    setWhenOpen(false);
     router.setParams({ when: id === 'any' ? undefined : id });
   };
   const clearFilters = () => {
@@ -177,27 +213,58 @@ function ExploreEvents({
   }, [query]);
 
   // Pins for events with a venue pin; events at the same spot get fanned out.
+  const pinned = useMemo(() => filtered.filter((e) => e.lat != null && e.lng != null), [filtered]);
   const points: MapPoint[] = useMemo(
-    () =>
-      stackBySpot(
-        filtered.flatMap((e) =>
-          e.lat != null && e.lng != null ? [{ id: e.event_id, lat: e.lat, lng: e.lng, category: e.category, title: e.title }] : [],
-        ),
-      ),
-    [filtered],
+    () => stackBySpot(pinned.map((e) => ({ id: e.event_id, lat: e.lat!, lng: e.lng!, category: e.category, title: e.title }))),
+    [pinned],
   );
-  const selected = selectedId ? filtered.find((e) => e.event_id === selectedId) ?? null : null;
-  const noPin = filtered.length - points.length;
+  const noPin = filtered.length - pinned.length;
+
+  // The map's row of cards follows the pins: swiping picks a pin, tapping a pin scrolls to its card.
+  const cardWidth = Math.min(width - space.lg * 2 - 28, 420);
+  const step = cardWidth + CARD_GAP;
+  const cards = useRef<FlatList<ExploreEvent>>(null);
+  const shownIndex = useRef(0);
+  const selectedIndex = selectedId ? pinned.findIndex((e) => e.event_id === selectedId) : -1;
+  useEffect(() => {
+    if (selectedIndex < 0 || selectedIndex === shownIndex.current) return;
+    shownIndex.current = selectedIndex;
+    cards.current?.scrollToOffset({ offset: selectedIndex * step, animated: true });
+  }, [selectedIndex, step]);
+  const onCardsSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const index = Math.max(0, Math.min(pinned.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+    shownIndex.current = index;
+    const event = pinned[index];
+    if (event && event.event_id !== selectedId) setSelectedId(event.event_id);
+  };
+
+  // The list, by day.
+  const now = fetchedAt?.getTime() ?? 0;
+  const sections = useMemo(() => {
+    const out: { title: string; data: ExploreEvent[] }[] = [];
+    filtered.forEach((e) => {
+      const title = dayHeading(e.starts_at, now);
+      const last = out[out.length - 1];
+      if (last && last.title === title) last.data.push(e);
+      else out.push({ title, data: [e] });
+    });
+    return out;
+  }, [filtered, now]);
+
+  const whenLabel = TIME_FILTERS.find((f) => f.id === when)?.label ?? 'Any time';
+  const countLabel = error
+    ? 'Couldn’t refresh. Showing the last list.'
+    : rows.length === 0
+      ? 'Nothing on in the next 60 days'
+      : filtered.length === 0
+        ? 'No events match'
+        : `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'}${noPin > 0 && view === 'map' ? ` · ${noPin} only in the list` : ''}`;
 
   let body;
   if (!connected) {
     body = (
       <View style={styles.pad}>
-        <EmptyState
-          emoji="🔌"
-          title="Not connected yet"
-          body="This copy of the app isn’t linked to Nikl’s server yet, so there are no events to show."
-        />
+        <EmptyState emoji="🔌" title="Not connected yet" body="This copy of the app isn’t linked to Nikl’s server yet, so there are no events to show." />
       </View>
     );
   } else if (loading) {
@@ -215,18 +282,12 @@ function ExploreEvents({
   } else if (view === 'map' && EventsMap) {
     body = (
       <View style={styles.mapArea}>
-        <EventsMap points={points} selectedId={selected ? selected.event_id : null} onSelect={setSelectedId} onShowList={() => setView('list')} />
+        <EventsMap points={points} selectedId={selectedId} onSelect={setSelectedId} onShowList={() => setView('list')} />
         <View style={styles.mapTop} pointerEvents="box-none">
           <View style={[styles.mapPill, { backgroundColor: t.surface }]}>
-            <T variant="small" accessibilityLiveRegion="polite" style={error ? { color: t.warn } : undefined}>
-              {error
-                ? 'Couldn’t refresh. Showing the last list.'
-                : rows.length === 0
-                  ? 'Nothing on in the next 60 days'
-                  : filtered.length === 0
-                    ? 'No events match'
-                    : `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'}${noPin > 0 ? ` · ${noPin} only in the list` : ''}`}
-            </T>
+            <Text style={[styles.small, { color: error ? t.warn : t.ink, fontWeight: '600' }]} accessibilityLiveRegion="polite">
+              {countLabel}
+            </Text>
           </View>
           <Pressable
             onPress={refresh}
@@ -234,24 +295,33 @@ function ExploreEvents({
             accessibilityRole="button"
             accessibilityLabel="Refresh events"
             style={[styles.mapPill, styles.mapRefresh, { backgroundColor: t.surface }]}>
-            {refreshing ? <ActivityIndicator size="small" color={t.muted} /> : <Icon name="refresh-outline" size={20} />}
+            {refreshing ? <ActivityIndicator size="small" color={t.muted} /> : <Icon name={ICONS.refresh} size={20} />}
           </Pressable>
         </View>
-        {selected ? (
-          <View style={[styles.mapCard, styles.mapCardWithClose, { backgroundColor: t.surface, borderColor: t.line }]}>
-            <EventCard event={selected} />
-            <Pressable
-              onPress={() => setSelectedId(null)}
-              accessibilityRole="button"
-              accessibilityLabel="Close event card"
-              style={styles.mapCardClose}>
-              <Icon name={ICONS.close} size={22} color={t.muted} />
-            </Pressable>
-          </View>
+        {pinned.length > 0 ? (
+          <FlatList
+            ref={cards}
+            horizontal
+            data={pinned}
+            keyExtractor={(e) => e.event_id}
+            renderItem={({ item }) => <MapCard event={item} width={cardWidth} selected={item.event_id === selectedId} />}
+            style={styles.mapCards}
+            contentContainerStyle={styles.mapCardsContent}
+            ItemSeparatorComponent={CardGap}
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={step}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            onMomentumScrollEnd={onCardsSettled}
+            getItemLayout={(_, index) => ({ length: step, offset: index * step, index })}
+            initialNumToRender={3}
+            windowSize={5}
+          />
         ) : (
           filtered.length === 0 &&
           rows.length > 0 && (
-            <View style={[styles.mapCard, { backgroundColor: t.surface, borderColor: t.line }]}>
+            <View style={[styles.mapEmpty, { backgroundColor: t.surface, borderColor: t.line }]}>
               <EmptyState emoji="🔍" title="No matches" body="Try fewer filters or another word." action={{ label: 'Clear filters', onPress: clearFilters }} />
             </View>
           )
@@ -260,27 +330,43 @@ function ExploreEvents({
     );
   } else {
     body = (
-      <FlatList
-        data={filtered}
+      <SectionList
+        sections={sections}
         keyExtractor={(e) => e.event_id}
-        renderItem={({ item }) => <EventCard event={item} />}
-        ItemSeparatorComponent={Gap}
+        renderItem={({ item }) => (
+          <View style={styles.listItem}>
+            <EventCard event={item} />
+          </View>
+        )}
+        renderSectionHeader={({ section }) => (
+          <Text style={[styles.dayHeading, { color: t.ink, backgroundColor: t.app }]} accessibilityRole="header">
+            {section.title}
+          </Text>
+        )}
+        stickySectionHeadersEnabled
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        initialNumToRender={6}
-        maxToRenderPerBatch={6}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
         windowSize={9}
         removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.muted} colors={[t.accent]} />}
         ListHeaderComponent={
-          <View style={{ gap: space.xs, marginBottom: space.sm }}>
+          <View style={styles.listHead}>
             {!mapTokenAvailable && Platform.OS !== 'web' && <T variant="small">The map isn’t set up in this copy of the app, so here’s the list.</T>}
             {filtered.length > 0 && (
-              <T variant="small">
-                {filtered.length} {filtered.length === 1 ? 'event' : 'events'}
-                {filtering ? '' : ' in the next 60 days'}
-              </T>
+              <View style={styles.countRow}>
+                <Text style={[styles.small, { color: t.muted }]}>
+                  {filtered.length} {filtered.length === 1 ? 'event' : 'events'}
+                  {filtering ? '' : ' in the next 60 days'}
+                </Text>
+                {filtering && (
+                  <Pressable onPress={clearFilters} hitSlop={10} accessibilityRole="button">
+                    <Text style={[styles.small, { color: t.ink, fontWeight: '700' }]}>Clear filters</Text>
+                  </Pressable>
+                )}
+              </View>
             )}
             {error && (
               <T variant="small" style={{ color: t.warn }} accessibilityLiveRegion="polite">
@@ -307,15 +393,29 @@ function ExploreEvents({
 
   return (
     <>
-      <View style={styles.searchWrap}>
-        <SearchBox value={query} onChangeText={setQuery} placeholder="Search events, clubs, places" label="Search events, clubs and places" />
+      <View style={styles.searchRow}>
+        <View style={styles.flex}>
+          <SearchBox value={query} onChangeText={setQuery} placeholder="Search events, clubs, places" label="Search events, clubs and places" />
+        </View>
+        {EventsMap && (
+          <Pressable
+            onPress={() => setView(view === 'map' ? 'list' : 'map')}
+            accessibilityRole="button"
+            accessibilityLabel={view === 'map' ? 'Show events as a list' : 'Show events on the map'}
+            style={({ pressed }) => [styles.viewToggle, { backgroundColor: t.surface2, opacity: pressed ? 0.7 : 1 }]}>
+            <Icon name={view === 'map' ? ICONS.list : ICONS.map} size={22} />
+          </Pressable>
+        )}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-        {TIME_FILTERS.map((f) => (
-          <FilterChip key={f.id} label={f.label} selected={when === f.id} onPress={() => pickWhen(f.id)} />
-        ))}
-        <View style={[styles.divider, { backgroundColor: t.line }]} />
+        <FilterChip
+          label={whenLabel}
+          selected={when !== 'any'}
+          trailingIcon={ICONS.down}
+          onPress={() => setWhenOpen(true)}
+          accessibilityLabel={`When: ${whenLabel}. Change`}
+        />
         <FilterChip label="Free" selected={freeOnly} onPress={() => setFreeOnly((v) => !v)} accessibilityLabel="Free events only" />
         <View style={[styles.divider, { backgroundColor: t.line }]} />
         {CATEGORIES.map((c) => (
@@ -324,46 +424,59 @@ function ExploreEvents({
       </ScrollView>
 
       {body}
+
+      <Sheet visible={whenOpen} onClose={() => setWhenOpen(false)} label="When">
+        <SheetTitle>When?</SheetTitle>
+        {TIME_FILTERS.map((f) => (
+          <SheetRow key={f.id} icon={when === f.id ? 'radio-button-on' : 'radio-button-off'} label={f.label} onPress={() => pickWhen(f.id)} />
+        ))}
+      </Sheet>
     </>
   );
 }
 
-function Gap() {
-  return <View style={{ height: space.md }} />;
+function CardGap() {
+  return <View style={{ width: CARD_GAP }} />;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   hidden: { display: 'none' },
-  header: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md, gap: space.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touchTarget },
-  viewToggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: touchTarget, paddingHorizontal: space.md, borderRadius: radius.pill },
-  viewToggleText: { fontSize: fontSize.md, fontWeight: '600' },
-  seg: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 3 },
-  segBtn: { flex: 1, minHeight: touchTarget - 6, paddingHorizontal: space.lg, borderRadius: radius.md - 3, alignItems: 'center', justifyContent: 'center' },
-  searchWrap: { paddingHorizontal: space.lg },
-  mapArea: { flex: 1, overflow: 'hidden' },
-  mapTop: { position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm },
-  mapPill: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.xs, flexShrink: 1 },
-  mapRefresh: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  mapCard: {
-    position: 'absolute',
-    left: space.lg,
-    right: space.lg,
-    bottom: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: space.sm,
-    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.18)',
-  },
-  // Leaves room for the close button so the card's text never runs under it.
-  mapCardWithClose: { paddingRight: touchTarget },
-  mapCardClose: { position: 'absolute', top: 0, right: 0, width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', gap: space.xl, paddingHorizontal: space.lg, paddingTop: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  tab: { minHeight: touchTarget, justifyContent: 'flex-end' },
+  tabText: { fontSize: fontSize.xl, fontWeight: '800', letterSpacing: -0.4, paddingBottom: space.sm },
+  tabLine: { height: 3, borderRadius: 2 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md },
+  viewToggle: { width: touchTarget, height: touchTarget, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   chipsScroll: { flexGrow: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, alignItems: 'center' },
   divider: { width: 1, height: 22, marginHorizontal: space.xs },
+  mapArea: { flex: 1, overflow: 'hidden' },
+  mapTop: { position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm },
+  mapPill: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.sm - 2, flexShrink: 1, boxShadow: '0 2px 10px rgba(0, 0, 0, 0.14)' },
+  mapRefresh: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  mapCards: { position: 'absolute', left: 0, right: 0, bottom: space.lg, flexGrow: 0 },
+  mapCardsContent: { paddingHorizontal: space.lg },
+  mapCard: {
+    flexDirection: 'row',
+    gap: space.md,
+    padding: space.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.18)',
+  },
+  mapPoster: { width: 84, height: 84, borderRadius: radius.md },
+  mapCardText: { flex: 1, minWidth: 0, gap: 3, justifyContent: 'center', paddingRight: space.xs },
+  mapWhen: { fontSize: fontSize.sm, fontWeight: '700' },
+  mapTitle: { fontSize: fontSize.md + 1, fontWeight: '700', letterSpacing: -0.2 },
+  mapEmpty: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.sm },
+  small: { fontSize: fontSize.sm },
   list: { paddingHorizontal: space.lg, paddingBottom: space.xxl, flexGrow: 1 },
+  listHead: { gap: space.xs, marginBottom: space.xs },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dayHeading: { fontSize: fontSize.lg, fontWeight: '800', letterSpacing: -0.2, paddingTop: space.md, paddingBottom: space.sm },
+  listItem: { marginBottom: space.md },
   pad: { padding: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
 });

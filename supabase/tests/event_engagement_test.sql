@@ -1,7 +1,7 @@
 -- Events are posts too (P51): likes and comments on events.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(39);
 
 insert into auth.users (id, phone, aud, role) values
   ('fa000000-0000-0000-0000-000000000001', '919000000131', 'authenticated', 'authenticated'),  -- organizer
@@ -90,13 +90,35 @@ select throws_ok($$ select public.delete_comment((select id from cmt)) $$, '4250
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
 select is((select can_delete from public.comments_for(null, null, (select ev from ids)) where body = 'Count me in!'), true, 'the club''s organizers can delete');
 
+-- Replies (P52): one level deep; the person replied to is told, once
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000002", "role": "authenticated"}';
+select lives_ok($$ select public.add_comment(null, null, 'Doors at 7!', (select ev from ids), (select id from cmt)) $$, 'people reply to a comment');
+reset role;
+create temp table reply as select id from public.comments where body = 'Doors at 7!';
+grant select on reply to authenticated;
+select is((select parent_id from public.comments where id = (select id from reply)), (select id from cmt), 'the reply is under the comment');
+select is((select count(*)::int from public.notifications where type = 'comment' and data ->> 'reply' = 'true'
+  and user_id = 'fa000000-0000-0000-0000-000000000003'), 1, 'the person replied to is told');
+select is((select title from public.notification_text('comment', '{"text": "Doors at 7!", "reply": true}', 'user',
+  'fa000000-0000-0000-0000-000000000002', 'event', (select ev from ids))), 'New reply', 'as a reply');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
+select public.add_comment(null, null, 'Thanks both', (select ev from ids), (select id from reply));
+reset role;
+select is((select parent_id from public.comments where body = 'Thanks both'), (select id from cmt),
+  'replying to a reply joins the same thread');
+set local role authenticated;
+select throws_ok($$ select public.add_comment((select id from cmt), null, 'Wrong place', null, (select id from cmt)) $$, '22023', null,
+  'a reply must be on the same thing as its comment');
+
 -- Someone an organizer blocked doesn't reach them
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';
 select public.set_block('fa000000-0000-0000-0000-000000000004', true);
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000004", "role": "authenticated"}';
 select public.add_comment(null, null, 'Hello?', (select ev from ids));
 reset role;
-select is((select count(*)::int from public.notifications where type = 'comment' and actor_id = 'fa000000-0000-0000-0000-000000000004'), 0,
+select is((select count(*)::int from public.notifications where type = 'comment' and actor_id = 'fa000000-0000-0000-0000-000000000004'
+  and user_id = 'fa000000-0000-0000-0000-000000000001' and data ->> 'text' = 'Hello?'), 0,
   'organizers aren''t told about comments from people they blocked');
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "fa000000-0000-0000-0000-000000000001", "role": "authenticated"}';

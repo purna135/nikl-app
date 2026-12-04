@@ -493,9 +493,7 @@ function EventBody({ event, now }: { event: EventDetail; now: Date }) {
                     </Text>
                   </View>
                 </Pressable>
-                <View>
-                  <FollowButton following={following} name={club.name} size="sm" onPress={() => social.setFollow(club.id, !following)} />
-                </View>
+                <FollowButton following={following} name={club.name} size="sm" onPress={() => social.setFollow(club.id, !following)} />
               </View>
             </View>
           )}

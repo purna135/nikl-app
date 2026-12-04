@@ -103,8 +103,9 @@ const SMALL_HEIGHT = 34;
 const smallSlop = (touchTarget - SMALL_HEIGHT) / 2;
 
 /**
- * Follow / Following. Accent when you can follow, quiet once you do. `name` is the club or person.
- * `label` replaces "Follow" (e.g. "Follow back").
+ * Follow / Following. Solid ink when you can follow, quiet grey with a tick once you do (pink is
+ * kept for Book). `name` is the club or person. `label` replaces "Follow" (e.g. "Follow back").
+ * `sm` is a pill of one fixed width, so lists line up; `block` fills its card's width.
  */
 export function FollowButton({
   following,
@@ -112,12 +113,14 @@ export function FollowButton({
   name,
   size = 'md',
   label = 'Follow',
+  block = false,
 }: {
   following: boolean;
   onPress: () => void;
   name: string;
   size?: 'sm' | 'md';
   label?: string;
+  block?: boolean;
 }) {
   const t = useNiklTheme();
   return (
@@ -129,10 +132,12 @@ export function FollowButton({
       accessibilityState={{ checked: following }}
       style={({ pressed }) => [
         size === 'sm' ? styles.followSm : styles.followMd,
+        block && styles.followBlock,
         // Ink, not the accent: pink is kept for Book (founder, 4 Dec 2026; D13).
         { backgroundColor: following ? t.surface2 : t.ink, opacity: pressed ? 0.85 : 1 },
       ]}>
-      <Text style={[styles.followText, size === 'sm' && styles.followTextSm, { color: following ? t.ink : t.app }]}>
+      {following && <NiklIcon name={ICONS.check} size={size === 'sm' ? 14 : 16} color={t.ink} />}
+      <Text style={[styles.followText, size === 'sm' && styles.followTextSm, { color: following ? t.ink : t.app }]} numberOfLines={1}>
         {following ? 'Following' : label}
       </Text>
     </Pressable>
@@ -144,8 +149,9 @@ const styles = StyleSheet.create({
   initials: { fontWeight: '700' },
   ring: { padding: 2 },
   tick: { alignItems: 'center', justifyContent: 'center' },
-  followSm: { minHeight: SMALL_HEIGHT, paddingVertical: 4, borderRadius: radius.sm + 1, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
-  followMd: { minHeight: touchTarget, borderRadius: radius.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
+  followSm: { flexDirection: 'row', gap: 4, minHeight: SMALL_HEIGHT, minWidth: 104, paddingVertical: 4, borderRadius: radius.pill, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center' },
+  followMd: { flexDirection: 'row', gap: 6, minHeight: touchTarget, borderRadius: radius.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
+  followBlock: { alignSelf: 'stretch' },
   followText: { fontSize: fontSize.md + 1, fontWeight: '600' },
   followTextSm: { fontSize: fontSize.md - 1 },
   small: { minHeight: SMALL_HEIGHT, paddingVertical: 4, borderRadius: radius.sm + 1, paddingHorizontal: space.md + 2, alignItems: 'center', justifyContent: 'center' },

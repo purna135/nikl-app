@@ -219,7 +219,7 @@ export function SuggestedClubs({ clubs, fetchedAt }: { clubs: SuggestedClub[]; f
                   {kind}
                 </Text>
               </Pressable>
-              <FollowButton size="sm" following={following} name={c.name} onPress={() => social.setFollow(c.club_id, !following)} />
+              <FollowButton size="sm" block following={following} name={c.name} onPress={() => social.setFollow(c.club_id, !following)} />
             </View>
           );
         })}

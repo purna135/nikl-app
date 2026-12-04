@@ -229,14 +229,14 @@ isOneToOne: false
                   ]
                 },"comments": {
                   Row: {
-                    "body": string,"created_at": string,"event_id": string | null,"id": string,"moderation_status": Database["public"]['Enums']["moderation_status"],"moment_id": string | null,"post_id": string | null,"user_id": string
+                    "body": string,"created_at": string,"event_id": string | null,"id": string,"moderation_status": Database["public"]['Enums']["moderation_status"],"moment_id": string | null,"parent_id": string | null,"post_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id": string
+                    "body": string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"parent_id"?: string | null,"post_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"post_id"?: string | null,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"moderation_status"?: Database["public"]['Enums']["moderation_status"],"moment_id"?: string | null,"parent_id"?: string | null,"post_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -250,6 +250,12 @@ isOneToOne: false
       columns: ["moment_id"]
 isOneToOne: false
       referencedRelation: "moments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "comments"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "comments_post_id_fkey"
@@ -1035,7 +1041,7 @@ isOneToOne: false
 { Args: { "p_club_id": string,"p_username": string }; Returns: string
                            },
 "add_comment":
-{ Args: { "p_body": string,"p_event_id"?: string,"p_moment_id": string,"p_post_id": string }; Returns: string
+{ Args: { "p_body": string,"p_event_id"?: string,"p_moment_id": string,"p_parent_id"?: string,"p_post_id": string }; Returns: string
                            },
 "admin_featured":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1137,7 +1143,7 @@ isOneToOne: false
                            },
 "comments_for":
 { Args: { "p_event_id"?: string,"p_moment_id": string,"p_post_id": string }; Returns: {
-              "avatar_url": string,"body": string,"can_delete": boolean,"comment_id": string,"created_at": string,"hidden": boolean,"mine": boolean,"name": string,"user_id": string,"username": string
+              "avatar_url": string,"body": string,"can_delete": boolean,"comment_id": string,"created_at": string,"hidden": boolean,"mine": boolean,"name": string,"parent_id": string,"user_id": string,"username": string
             }[]
                            },
 "complete_profile":

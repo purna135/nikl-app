@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon, type IconName } from '@/components/icon';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 const CHIP_HEIGHT = 38;
@@ -11,12 +12,15 @@ export function FilterChip({
   selected,
   onPress,
   accessibilityLabel,
+  trailingIcon,
 }: {
   label: string;
   emoji?: string;
   selected: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
+  /** E.g. a small chevron when the chip opens a menu. */
+  trailingIcon?: IconName;
 }) {
   const t = useNiklTheme();
   return (
@@ -28,12 +32,13 @@ export function FilterChip({
       accessibilityState={{ selected }}
       style={({ pressed }) => [styles.chip, { backgroundColor: selected ? t.ink : t.surface2, opacity: pressed ? 0.8 : 1 }]}>
       <Text style={[styles.text, { color: selected ? t.app : t.ink }]}>{emoji ? `${emoji} ${label}` : label}</Text>
+      {trailingIcon && <Icon name={trailingIcon} size={15} color={selected ? t.app : t.ink} />}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { minHeight: CHIP_HEIGHT, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: CHIP_HEIGHT, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center' },
   text: { fontSize: fontSize.md, fontWeight: '600' },
 });
 

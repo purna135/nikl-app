@@ -134,10 +134,10 @@ export function ClubDirectory() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  searchWrap: { paddingHorizontal: space.lg },
+  searchWrap: { paddingHorizontal: space.lg, paddingTop: space.md },
   chipsScroll: { flexGrow: 0 },
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, alignItems: 'center' },
-  list: { paddingHorizontal: space.lg, paddingBottom: space.xxl, flexGrow: 1, gap: space.xs },
+  list: { paddingHorizontal: space.lg, paddingBottom: space.xxl, flexGrow: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
   footer: { marginVertical: space.lg },
   retry: { minHeight: touchTarget, alignItems: 'center', justifyContent: 'center', marginVertical: space.sm },

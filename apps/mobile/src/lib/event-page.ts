@@ -45,13 +45,13 @@ export function useFriendsGoing(eventId: string) {
   return useFocusData(supabase && userId ? `friends-going:${userId}:${eventId}` : null, load);
 }
 
-/** The newest two comments on an event, for a preview on its page. */
+/** The newest two comments (not replies) on an event, for a preview on its page. */
 export function useCommentPreview(eventId: string) {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const load = useCallback(async (): Promise<Comment[]> => {
     const all = await fetchComments({ kind: 'event', id: eventId });
-    return all.filter((c) => !c.hidden).slice(-2);
+    return all.filter((c) => !c.hidden && !c.parent_id).slice(-2);
   }, [eventId]);
   return useFocusData(supabase ? `event-comments:${userId ?? 'guest'}:${eventId}` : null, load);
 }

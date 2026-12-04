@@ -13,6 +13,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReportBody } from '@/components/comments/report';
@@ -21,12 +22,12 @@ import { Icon, ICONS } from '@/components/icon';
 import { PersonAvatar } from '@/components/social';
 import { Button, IconAction } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { addComment, COMMENT_MAX, deleteComment, fetchComments, shortAgo, type Comment, type CommentTarget } from '@/lib/comments';
+import { addComment, COMMENT_MAX, deleteComment, fetchComments, shortAgo, threaded, type Comment, type CommentTarget } from '@/lib/comments';
 import { useHidden } from '@/lib/safety';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
 /**
- * The comments on a post or Moment, in a sheet: the list (oldest first) with the box to write one
+ * The comments on a post, Moment or event, in a sheet (replies under the comment they answer): the list (oldest first) with the box to write one
  * at the bottom, above the keyboard. Delete your own (or any, on your own post or club's), report
  * other people's. `onCount` hears the new number of comments after each load.
  */
@@ -63,7 +64,10 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [reporting, setReporting] = useState<Comment | null>(null);
-  const list = useRef<FlatList<Comment>>(null);
+  // Replying (P52): the comment you're answering, shown above the box.
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
+  const input = useRef<TextInputInstance>(null);
+  const list = useRef<FlatList<{ comment: Comment; reply: boolean }>>(null);
   const reportCount = useRef(onCount);
   useEffect(() => {
     reportCount.current = onCount;
@@ -108,11 +112,13 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
     if (!body || sending) return;
     setSending(true);
     setProblem(null);
-    const failure = await addComment(target, body);
+    const failure = await addComment(target, body, replyTo?.comment_id ?? null);
     setSending(false);
     if (failure) return setProblem(failure);
     setDraft('');
-    await load(true);
+    const wasReply = replyTo !== null;
+    setReplyTo(null);
+    await load(!wasReply);
   }
 
   function confirmDelete(c: Comment) {
@@ -138,7 +144,17 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
     Alert.alert(c.mine ? 'Your comment' : `Comment by @${c.username ?? 'someone'}`, undefined, buttons);
   }
 
-  const visible = (comments ?? []).filter((c) => !hidden.users.has(c.user_id));
+  const visible = threaded((comments ?? []).filter((c) => !hidden.users.has(c.user_id)));
+  const startReply = (c: Comment) => {
+    setReplyTo(c);
+    // Like Instagram: the reply starts with their @name.
+    if (c.username && !draft.startsWith(`@${c.username}`)) setDraft(`@${c.username} ${draft}`);
+    setTimeout(() => input.current?.focus(), 50);
+  };
+  const stopReply = () => {
+    if (replyTo?.username && draft.startsWith(`@${replyTo.username} `)) setDraft(draft.slice(replyTo.username.length + 2));
+    setReplyTo(null);
+  };
   const goToPerson = (username: string | null) => {
     if (!username) return;
     onClose();
@@ -157,11 +173,19 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
       <FlatList
         ref={list}
         data={visible}
-        keyExtractor={(c) => c.comment_id}
+        keyExtractor={(row) => row.comment.comment_id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <CommentRow comment={item} now={loadedAt} signedIn={Boolean(session)} onPerson={goToPerson} onMore={openActions} />
+          <CommentRow
+            comment={item.comment}
+            reply={item.reply}
+            now={loadedAt}
+            signedIn={Boolean(session)}
+            onPerson={goToPerson}
+            onMore={openActions}
+            onReply={startReply}
+          />
         )}
         ListEmptyComponent={
           comments === null && !failed ? (
@@ -193,26 +217,37 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
             {problem}
           </Text>
         )}
+        {replyTo && (
+          <View style={styles.replying}>
+            <Text style={[styles.meta, styles.shrink, { color: t.muted }]} numberOfLines={1}>
+              Replying to <Text style={{ color: t.ink, fontWeight: '700' }}>@{replyTo.username ?? 'someone'}</Text>
+            </Text>
+            <Pressable onPress={stopReply} hitSlop={10} accessibilityRole="button" accessibilityLabel="Stop replying">
+              <Icon name={ICONS.close} size={18} color={t.muted} />
+            </Pressable>
+          </View>
+        )}
         <View style={styles.inputRow}>
           <TextInput
+            ref={input}
             value={draft}
             onChangeText={(text) => {
               setDraft(text);
               if (problem) setProblem(null);
             }}
-            placeholder="Add a comment…"
+            placeholder={replyTo ? `Reply to @${replyTo.username ?? 'someone'}…` : 'Add a comment…'}
             placeholderTextColor={t.muted}
             multiline
             maxLength={COMMENT_MAX}
             editable={!sending}
-            accessibilityLabel="Add a comment"
+            accessibilityLabel={replyTo ? 'Write a reply' : 'Add a comment'}
             style={[styles.input, { color: t.ink, backgroundColor: t.surface2 }]}
           />
           <Pressable
             onPress={send}
             disabled={!canSend}
             accessibilityRole="button"
-            accessibilityLabel="Post comment"
+            accessibilityLabel={replyTo ? 'Post reply' : 'Post comment'}
             accessibilityState={{ disabled: !canSend, busy: sending }}
             style={({ pressed }) => [styles.send, { opacity: !canSend ? 0.4 : pressed ? 0.7 : 1 }]}>
             {sending ? <ActivityIndicator color={t.accent} /> : <Icon name={ICONS.send} size={34} color={t.accent} />}
@@ -253,26 +288,31 @@ function CommentsBody({ target, onClose, onCount }: { target: CommentTarget; onC
   );
 }
 
+/** A comment, or a reply (indented, with a smaller photo). Signed-in people get "Reply" under it. */
 function CommentRow({
   comment: c,
+  reply,
   now,
   signedIn,
   onPerson,
   onMore,
+  onReply,
 }: {
   comment: Comment;
+  reply: boolean;
   now: number;
   signedIn: boolean;
   onPerson: (username: string | null) => void;
   onMore: (c: Comment) => void;
+  onReply: (c: Comment) => void;
 }) {
   const t = useNiklTheme();
   const name = c.username ?? c.name ?? 'someone';
   const when = shortAgo(c.created_at, now);
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, reply && styles.replyRow]}>
       <Pressable onPress={() => onPerson(c.username)} accessibilityRole="button" accessibilityLabel={`@${name}`} accessibilityHint="Opens their profile" style={styles.avatar}>
-        <PersonAvatar name={c.name ?? name} avatarUrl={c.avatar_url} seed={c.user_id} size={34} />
+        <PersonAvatar name={c.name ?? name} avatarUrl={c.avatar_url} seed={c.user_id} size={reply ? 26 : 34} />
       </Pressable>
       <View style={styles.rowText} accessible accessibilityLabel={`${name}, ${when === 'now' ? 'just now' : `${when} ago`}: ${c.body}`}>
         <Text style={[styles.meta, { color: t.muted }]}>
@@ -281,6 +321,11 @@ function CommentRow({
         </Text>
         <Text style={[styles.body, { color: t.ink }]}>{c.body}</Text>
         {c.hidden && <Text style={[styles.hiddenNote, { color: t.warn }]}>Only you can see this for now. Nikl is taking a look after a report.</Text>}
+        {signedIn && !c.hidden && (
+          <Pressable onPress={() => onReply(c)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Reply to @${name}`} style={styles.replyButton}>
+            <Text style={[styles.replyText, { color: t.muted }]}>Reply</Text>
+          </Pressable>
+        )}
       </View>
       {signedIn && (c.can_delete || !c.mine) ? (
         <IconAction icon={ICONS.more} size={18} color={t.muted} label="Comment options" hint={c.can_delete ? 'Delete or report' : 'Report this comment'} onPress={() => onMore(c)} />
@@ -313,6 +358,11 @@ const styles = StyleSheet.create({
   body: { fontSize: fontSize.md, lineHeight: 20 },
   hiddenNote: { fontSize: fontSize.sm, marginTop: 2 },
   moreSpace: { width: space.sm },
+  replyRow: { paddingLeft: space.md + 40 },
+  replyButton: { alignSelf: 'flex-start', paddingVertical: 4 },
+  replyText: { fontSize: fontSize.sm, fontWeight: '700' },
+  replying: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
+  shrink: { flex: 1, minWidth: 0 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, paddingTop: space.sm, gap: space.xs },
   problem: { fontSize: fontSize.sm },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },

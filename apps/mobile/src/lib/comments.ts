@@ -14,7 +14,7 @@ import { supabase } from './supabase';
 type CommentRow = Database['public']['Functions']['comments_for']['Returns'][number];
 
 /** One comment, oldest first. `hidden` is your own comment that reports have hidden for now. */
-export type Comment = Nullable<CommentRow, 'avatar_url' | 'name' | 'username'>;
+export type Comment = Nullable<CommentRow, 'avatar_url' | 'name' | 'username' | 'parent_id'>;
 
 /** What the comments are on. */
 export type CommentTarget = { kind: 'post' | 'moment' | 'event'; id: string };
@@ -41,11 +41,11 @@ export async function fetchComments(target: CommentTarget): Promise<Comment[]> {
   return (data ?? []) as Comment[];
 }
 
-/** Adds a comment. Returns null when it worked, or a message to show. */
-export async function addComment(target: CommentTarget, body: string): Promise<string | null> {
+/** Adds a comment, or a reply to one (`parentId`, P52). Returns null when it worked, or a message to show. */
+export async function addComment(target: CommentTarget, body: string, parentId?: string | null): Promise<string | null> {
   if (!supabase) return OFFLINE;
   try {
-    const { error } = await supabase.rpc('add_comment', { ...ids(target), p_body: body.trim() });
+    const { error } = await supabase.rpc('add_comment', { ...ids(target), p_body: body.trim(), ...(parentId ? { p_parent_id: parentId } : {}) });
     return error ? friendlyMessage(error) : null;
   } catch {
     return OFFLINE;
@@ -99,3 +99,22 @@ export function shortAgo(date: string, now: number): string {
 
 /** "1 comment", "12 comments". */
 export const commentsLabel = (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'comment' : 'comments'}`;
+
+/**
+ * Comments in reading order: each comment followed by its replies (oldest first). A reply whose
+ * comment isn't shown (hidden, or by someone blocked) is left out with it.
+ */
+export function threaded(comments: Comment[]): { comment: Comment; reply: boolean }[] {
+  const shown = new Set(comments.map((c) => c.comment_id));
+  const replies = new Map<string, Comment[]>();
+  comments.forEach((c) => {
+    if (c.parent_id && shown.has(c.parent_id)) replies.set(c.parent_id, [...(replies.get(c.parent_id) ?? []), c]);
+  });
+  const out: { comment: Comment; reply: boolean }[] = [];
+  comments.forEach((c) => {
+    if (c.parent_id) return;
+    out.push({ comment: c, reply: false });
+    (replies.get(c.comment_id) ?? []).forEach((r) => out.push({ comment: r, reply: true }));
+  });
+  return out;
+}

@@ -53,6 +53,7 @@ window.__NIKL__=${config};
 window.niklPost=function(m){try{window.ReactNativeWebView.postMessage(JSON.stringify(m))}catch(e){}};
 window.niklFailed=false;
 window.niklFail=function(){if(window.niklFailed)return;window.niklFailed=true;window.niklPost({type:'failed'})};
+window.addEventListener('error',function(e){window.niklPost({type:'log',message:String(e&&e.message||e)})});
 </script>
 <script src="${MAPBOX_GL}/mapbox-gl.js" onerror="window.niklFail()"></script>
 <script>
@@ -75,6 +76,7 @@ window.niklFail=function(){if(window.niklFailed)return;window.niklFailed=true;wi
   map.on('error',function(e){
     // A rejected token fails the style before it loads: show the fallback.
     var s=e&&e.error&&e.error.status;
+    post({type:'log',message:'map error '+(s||'')+' '+String(e&&e.error&&e.error.message||'')});
     if(!loaded&&(s===401||s===403))fail();
   });
   map.on('click',function(){if(Date.now()-lastPin>500)post({type:'select',id:null});});
@@ -121,16 +123,28 @@ window.niklFail=function(){if(window.niklFailed)return;window.niklFailed=true;wi
 </body></html>`;
 }
 
+/**
+ * The page's web address. Nothing is loaded from it: it only gives the page a real origin. Without
+ * one (plain HTML has the "null" origin) Android's WebView refuses the background workers Mapbox
+ * GL JS starts, and the map never draws. It's also the Referer Mapbox sees, so the public token can
+ * later be limited to Nikl's own addresses.
+ */
+const BASE_URL = 'https://nikl.app/';
+
 /** Links inside the map (Mapbox's attribution and feedback) open in the phone's browser; nothing else loads. */
 const OUTSIDE_LINK = /^https:\/\/([a-z0-9-]+\.)*(mapbox\.com|openstreetmap\.org)(\/|$)/i;
 function openOutside(url: string) {
   if (OUTSIDE_LINK.test(url)) Linking.openURL(url).catch(() => {});
 }
 function allowLoad(req: WebViewNavigation): boolean {
-  if (req.url.startsWith('about:')) return true;
+  // The page itself (iPhones report loading it at its base address).
+  if (req.url.startsWith('about:') || req.url === BASE_URL) return true;
   openOutside(req.url);
   return false;
 }
+
+/** If the map hasn't drawn by then, offer to try again instead of spinning forever. */
+const READY_TIMEOUT_MS = 20_000;
 
 /** After this many crashes of the WebView's page (Android frees it under memory pressure), stop retrying. */
 const MAX_RESTARTS = 2;
@@ -145,6 +159,13 @@ export function EventsMapWebView({ points, selectedId, onSelect, onShowList, tok
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [restarts, setRestarts] = useState(0);
+
+  // A map that never says it's ready (no internet, an old WebView) gets the fallback with Try again.
+  useEffect(() => {
+    if (ready || failed) return;
+    const timer = setTimeout(() => setFailed(true), READY_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, failed, restarts]);
 
   const state = useMemo(
     () =>
@@ -174,6 +195,8 @@ export function EventsMapWebView({ points, selectedId, onSelect, onShowList, tok
     const { type, id } = message as { type?: unknown; id?: unknown };
     if (type === 'ready') setReady(true);
     else if (type === 'failed') setFailed(true);
+    // In development, the page's errors show in the terminal that runs Expo.
+    else if (type === 'log' && __DEV__) console.warn('Explore map:', String((message as { message?: unknown }).message ?? ''));
     else if (type === 'select') {
       if (id === null) onSelect(null);
       else if (typeof id === 'string' && points.some((p) => p.id === id)) onSelect(id);
@@ -192,11 +215,17 @@ export function EventsMapWebView({ points, selectedId, onSelect, onShowList, tok
         <T variant="small" style={{ textAlign: 'center' }}>
           The map isn’t available right now. The list shows every event.
         </T>
-        {onShowList && (
-          <View style={styles.fallbackAction}>
-            <Button label="Show the list" kind="secondary" onPress={onShowList} />
-          </View>
-        )}
+        <View style={styles.fallbackAction}>
+          <Button
+            label="Try again"
+            onPress={() => {
+              setFailed(false);
+              setReady(false);
+              setRestarts((n) => n + 1);
+            }}
+          />
+          {onShowList && <Button label="Show the list" kind="secondary" onPress={onShowList} />}
+        </View>
       </View>
     );
   }
@@ -206,7 +235,7 @@ export function EventsMapWebView({ points, selectedId, onSelect, onShowList, tok
       <WebView
         key={restarts}
         ref={web}
-        source={{ html }}
+        source={{ html, baseUrl: BASE_URL }}
         // Static HTML needs "*" here; onShouldStartLoadWithRequest keeps the page from going anywhere else.
         originWhitelist={['*']}
         onShouldStartLoadWithRequest={allowLoad}
@@ -239,5 +268,5 @@ const styles = StyleSheet.create({
   web: { flex: 1 },
   loading: { alignItems: 'center', justifyContent: 'center' },
   fallback: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md },
-  fallbackAction: { alignSelf: 'stretch', maxWidth: 320, width: '100%' },
+  fallbackAction: { alignSelf: 'stretch', maxWidth: 320, width: '100%', gap: space.sm },
 });
