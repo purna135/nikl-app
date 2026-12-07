@@ -16,6 +16,7 @@ import { supabase } from './supabase';
 
 export const manageEventHref = (eventId: string) => `/organize/event/${eventId}` as Href;
 export const editEventHref = (eventId: string) => `/organize/event/${eventId}/edit` as Href;
+export const addDateHref = (eventId: string) => `/organize/event/${eventId}/add-date` as Href;
 export const dateHref = (occurrenceId: string) => `/organize/date/${occurrenceId}` as Href;
 export const doorHref = (occurrenceId: string) => `/checkin/${occurrenceId}` as Href;
 export const publicEventHref = (slug: string) => `/event/${slug}` as Href;
@@ -39,7 +40,7 @@ export function addDays(ymd: string, days: number): string {
 }
 
 /** The exact moment, with India's offset, the way the database and the website store it. */
-const istMoment = (ymd: string, hhmm: string) => `${ymd}T${hhmm}:00+05:30`;
+export const istMoment = (ymd: string, hhmm: string) => `${ymd}T${hhmm}:00+05:30`;
 
 /** "Sat, 21 Nov" */
 export const dayLabel = (ymd: string) => formatEventDay(istMoment(ymd, '12:00'));
@@ -131,7 +132,8 @@ export function rupeesOnly(v: string) {
 }
 
 /** When it ends: an end time before the start means it ends after midnight (like the website). */
-function endsAtFor(date: string, start: string, end: string): string {
+/** The end moment; an end time before the start means it ends after midnight. */
+export function endsAtFor(date: string, start: string, end: string): string {
   return istMoment(end <= start ? addDays(date, 1) : date, end);
 }
 

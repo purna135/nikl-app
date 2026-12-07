@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Icon, ICONS, type IconName } from '@/components/icon';
 import type { Tone } from '@/lib/event-form';
 import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
 
@@ -213,4 +214,45 @@ const styles = StyleSheet.create({
   textButtonLabel: { fontSize: fontSize.md + 1, fontWeight: '600' },
   sectionHead: { gap: space.xs },
   sectionTitle: { fontSize: fontSize.lg + 1, fontWeight: '700', letterSpacing: -0.2 },
+});
+
+/** − 3 weeks + : a small number picker (weekly repeats). */
+export function Stepper({ value, min, max, onChange, unit }: { value: number; min: number; max: number; onChange: (n: number) => void; unit: string }) {
+  const t = useNiklTheme();
+  const button = (icon: IconName, label: string, next: number, disabled: boolean) => (
+    <Pressable
+      onPress={() => onChange(next)}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [stepStyles.step, { backgroundColor: t.surface2, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={20} color={t.ink} />
+    </Pressable>
+  );
+  return (
+    <View
+      style={stepStyles.stepper}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="How many weeks"
+      accessibilityValue={{ text: `${value} ${unit}` }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'increment' && value < max) onChange(value + 1);
+        if (e.nativeEvent.actionName === 'decrement' && value > min) onChange(value - 1);
+      }}>
+      {button('remove', 'Fewer weeks', value - 1, value <= min)}
+      <Text style={[stepStyles.stepValue, { color: t.ink }]}>
+        {value} {unit}
+      </Text>
+      {button(ICONS.add, 'More weeks', value + 1, value >= max)}
+    </View>
+  );
+}
+
+const stepStyles = StyleSheet.create({
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  step: { minWidth: touchTarget, minHeight: touchTarget, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { fontSize: 16, fontWeight: '700', minWidth: 72, textAlign: 'center' },
 });

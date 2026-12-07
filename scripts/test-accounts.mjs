@@ -95,6 +95,197 @@ function refreshSampleWeek() {
 const DAY = (d, hhmm) => `date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '${d} days ${hhmm}'`;
 const IST = (d, hhmm) => `((${DAY(d, hhmm)}) at time zone 'Asia/Kolkata')`;
 
+// ---------------------------------------------------------------------------------------------
+// More to look at (founder, 8 Dec 2026): sample people (they can't log in), who follow each other
+// and test.user, RSVP, post, share plans, like and comment; posts and stories from the sample
+// clubs; more Moments; an extra date; more featured events. Safe to run again: fixed ids, and
+// stories and featured events are moved forward each time.
+// ---------------------------------------------------------------------------------------------
+
+/** id, phone (no login code, so these can't sign in), username, name, area, interests */
+const PEOPLE = [
+  ["d1000000-0000-4000-8000-000000000001", "918000000001", "sneha.p", "Sneha Patnaik", "Saheed Nagar", "{music,art,food}"],
+  ["d1000000-0000-4000-8000-000000000002", "918000000002", "rahul.m", "Rahul Mishra", "Patia", "{fitness,outdoors,music}"],
+  ["d1000000-0000-4000-8000-000000000003", "918000000003", "ananya.d", "Ananya Das", "Jaydev Vihar", "{art,books,food}"],
+  ["d1000000-0000-4000-8000-000000000004", "918000000004", "kabir.s", "Kabir Sahoo", "Nayapalli", "{games,comedy,music}"],
+  ["d1000000-0000-4000-8000-000000000005", "918000000005", "meera.j", "Meera Jena", "Patia", "{fitness,food,outdoors}"],
+  ["d1000000-0000-4000-8000-000000000006", "918000000006", "vikram.r", "Vikram Rout", "Old Town", "{comedy,music,books}"],
+];
+
+/** The next upcoming date (and its cheapest ticket) of an event, found by title, as "occurrence|tier". */
+const nextDate = (title, clubHandle) =>
+  psql(`select o.id || '|' || coalesce(t.id::text, '') from public.events e
+        join public.clubs c on c.id = e.club_id
+        join public.event_occurrences o on o.event_id = e.id and o.status = 'scheduled' and o.starts_at > now()
+        left join public.ticket_tiers t on t.occurrence_id = o.id
+        where e.title = '${title.replace(/'/g, "''")}' and e.status = 'published'${clubHandle ? ` and c.handle = '${clubHandle}'` : ""}
+        order by o.starts_at, t.price_paise nulls first limit 1;`);
+/** The event (id) that has the next upcoming date with this title. */
+const eventId = (title) =>
+  psql(`select e.id from public.events e join public.event_occurrences o on o.event_id = e.id
+        where e.title = '${title.replace(/'/g, "''")}' and e.status = 'published' and o.status = 'scheduled' and o.starts_at > now()
+        order by o.starts_at limit 1;`);
+
+function addMoreToSee({ user, organizer, club }) {
+  // 1. The people
+  for (const [id, phone, username, name, area, interests] of PEOPLE) {
+    psql(`insert into auth.users (id, phone, aud, role, created_at) values ('${id}', '${phone}', 'authenticated', 'authenticated', now() - interval '20 days')
+          on conflict (id) do nothing;
+          update public.profiles set username = '${username}', name = '${name}', area = '${area}', interests = '${interests}',
+            bio = case '${username}' when 'sneha.p' then 'Gigs, sketchbooks and street food.' when 'rahul.m' then 'Running Patia one sunrise at a time.'
+                                      when 'kabir.s' then 'Board games > everything.' else null end
+          where id = '${id}' and username is null;
+          update public.profiles_private set dob_year = 2000 where id = '${id}' and dob_year is null;`);
+  }
+  const P = Object.fromEntries(PEOPLE.map(([id, , username]) => [username, id]));
+
+  // 2. Who follows whom: test.user and Sneha, Rahul, Ananya are friends (follow each other);
+  //    Meera and Kabir follow test.user (Follow back); everyone follows a few clubs.
+  const pairs = [
+    [user, P["sneha.p"]], [P["sneha.p"], user], [user, P["rahul.m"]], [P["rahul.m"], user], [user, P["ananya.d"]], [P["ananya.d"], user],
+    [P["meera.j"], user], [P["kabir.s"], user], [P["sneha.p"], P["ananya.d"]], [P["ananya.d"], P["sneha.p"]], [P["rahul.m"], P["meera.j"]],
+    [P["vikram.r"], P["sneha.p"]], [P["kabir.s"], P["vikram.r"]], [P["vikram.r"], organizer],
+  ];
+  psql(`insert into public.follows (follower_id, target_type, target_id) values
+        ${pairs.map(([a, b]) => `('${a}', 'user', '${b}')`).join(", ")}
+        on conflict do nothing;
+        insert into public.follows (follower_id, target_type, target_id)
+        select p.id, 'club', c.id from (values ${PEOPLE.map(([id]) => `('${id}'::uuid)`).join(", ")}) p(id)
+        cross join public.clubs c
+        where c.handle in ('nikl.test.club', 'patia.pacers', 'old.town.mic', 'terrace.sessions', 'clay.and.chai.studio')
+          and (c.handle <> 'patia.pacers' or p.id in ('${P["rahul.m"]}', '${P["meera.j"]}'))
+        on conflict do nothing;`);
+
+  // 3. RSVPs (free events): friends going to the run and to board games, so "friends going" shows
+  const rsvp = (person, title, clubHandle) => {
+    const d = nextDate(title, clubHandle);
+    if (!d) return;
+    const [occ, tier] = d.split("|");
+    if (!tier) return;
+    if (psql(`select 1 from public.bookings where user_id = '${person}' and occurrence_id = '${occ}' and status in ('confirmed', 'checked_in');`)) return;
+    try {
+      psql(asUser(person, `select * from public.hold_booking('${occ}', '[{"tier_id": "${tier}", "qty": 1}]'::jsonb);`));
+    } catch {
+      // full, or a paid ticket: skip
+    }
+  };
+  for (const who of ["sneha.p", "rahul.m", "meera.j"]) rsvp(P[who], "Sunrise Run & Chai", "nikl.test.club");
+  for (const who of ["ananya.d", "kabir.s", "sneha.p"]) rsvp(P[who], "Board Games & Biryani", "nikl.test.club");
+
+  // 4. Posts by people (about events) and by the sample clubs
+  const gig = eventId("Rooftop Indie Night");
+  const run = eventId("Sunrise Run & Chai");
+  const games = eventId("Board Games & Biryani");
+  const posts = [
+    ["d2000000-0000-4000-8000-000000000001", "user", P["sneha.p"], gig, "Who else is coming to Rooftop Indie Night? 🎸", "3 hours"],
+    ["d2000000-0000-4000-8000-000000000002", "user", P["rahul.m"], run, "Easy 5K this weekend, then chai. Come run with us 🏃", "7 hours"],
+    ["d2000000-0000-4000-8000-000000000003", "user", P["kabir.s"], games, "Bringing Codenames. Biryani is on whoever loses 😄", "1 day"],
+    ["d2000000-0000-4000-8000-000000000004", "user", P["ananya.d"], null, "Sunday sketching at Ekamra Kanan was so calm. Highly recommend.", "2 days"],
+  ];
+  const clubPosts = [
+    ["d2000000-0000-4000-8000-000000000011", "old.town.mic", "Open Mic Night Vol. 14", "Sign-ups for Vol. 14 open at the door. Five minutes each, any language 🎤", "5 hours"],
+    ["d2000000-0000-4000-8000-000000000012", "terrace.sessions", "Indie Night on the Terrace", "Three bands, one terrace, fairy lights. See you there ✨", "9 hours"],
+    ["d2000000-0000-4000-8000-000000000013", "kalinga.trekkers", "Chilika Day Trip & Dolphin Spotting", "Bus leaves 6 AM sharp. Pack water, a cap and snacks 🐬", "1 day"],
+    ["d2000000-0000-4000-8000-000000000014", "clay.and.chai.studio", "Pottery & Chai: Wheel Basics", "New wheel batch starting. Beginners very welcome 🏺", "2 days"],
+    ["d2000000-0000-4000-8000-000000000015", "patia.pacers", "Full Moon 10K Night Run", "Full moon, cool air, 10K. Headlamps optional 🌕", "6 hours"],
+  ];
+  psql(`insert into public.posts (id, author_type, author_id, kind, caption, event_id, moderation_status, created_by, created_at)
+        values ${posts
+          .map(([id, type, author, ev, caption, ago]) => `('${id}', '${type}', '${author}', '${ev ? "event" : "photo"}', '${caption.replace(/'/g, "''")}', ${ev ? `'${ev}'` : "null"}, 'approved', '${author}', now() - interval '${ago}')`)
+          .join(",\n               ")}
+        on conflict (id) do nothing;`);
+  for (const [id, handle, title, caption, ago] of clubPosts) {
+    psql(`insert into public.posts (id, author_type, author_id, kind, caption, event_id, club_id, moderation_status, created_at)
+          select '${id}', 'club', c.id, 'event', '${caption.replace(/'/g, "''")}',
+                 (select e.id from public.events e where e.club_id = c.id and e.title = '${title.replace(/'/g, "''")}' order by e.created_at desc limit 1),
+                 c.id, 'approved', now() - interval '${ago}'
+          from public.clubs c where c.handle = '${handle}'
+          on conflict (id) do nothing;`);
+  }
+
+  // 5. Stories: the sample clubs' next events, and people's "Your plans" (moved forward each run)
+  const clubStories = [
+    ["d3000000-0000-4000-8000-000000000001", "old.town.mic", "This week"],
+    ["d3000000-0000-4000-8000-000000000002", "terrace.sessions", "Tonight"],
+    ["d3000000-0000-4000-8000-000000000003", "kalinga.trekkers", "This weekend"],
+    ["d3000000-0000-4000-8000-000000000004", "clay.and.chai.studio", "New batch"],
+    ["d3000000-0000-4000-8000-000000000005", "sunday.flea.bbsr", "Sunday"],
+  ];
+  for (const [id, handle, kicker] of clubStories) {
+    psql(`insert into public.stories (id, author_type, author_id, kind, event_id, template, moderation_status, expires_at, created_at)
+          select '${id}', 'club', c.id, 'event_auto', o.event_id,
+                 jsonb_build_object('kicker', '${kicker}', 'occurrence', o.id), 'approved', now() + interval '24 hours', now() - interval '2 hours'
+          from public.clubs c
+          join public.events e on e.club_id = c.id and e.status = 'published'
+          join public.event_occurrences o on o.event_id = e.id and o.status = 'scheduled' and o.starts_at > now()
+          where c.handle = '${handle}'
+          order by o.starts_at limit 1
+          on conflict (id) do update set expires_at = now() + interval '24 hours', created_at = now() - interval '2 hours',
+            event_id = excluded.event_id, template = excluded.template;`);
+  }
+  const plans = [
+    ["d3000000-0000-4000-8000-000000000011", P["sneha.p"], gig, "Front row, who's in? 🎶"],
+    ["d3000000-0000-4000-8000-000000000012", P["rahul.m"], run, "6 AM. No excuses 😅"],
+    ["d3000000-0000-4000-8000-000000000013", P["kabir.s"], games, "Game night!"],
+  ];
+  for (const [id, person, ev, note] of plans) {
+    if (!ev) continue;
+    psql(`insert into public.stories (id, author_type, author_id, kind, event_id, template, moderation_status, expires_at, created_by, created_at)
+          values ('${id}', 'user', '${person}', 'your_plan', '${ev}', jsonb_build_object('note', '${note.replace(/'/g, "''")}', 'kicker', 'Going'),
+                  'approved', now() + interval '24 hours', '${person}', now() - interval '1 hour')
+          on conflict (id) do update set expires_at = now() + interval '24 hours', created_at = now() - interval '1 hour', event_id = excluded.event_id;`);
+  }
+
+  // 6. More Moments (sample videos, local only)
+  psql(`insert into public.moments (id, author_type, author_id, event_id, caption, provider, video_id, status, playback_url, created_by, ready_at, created_at)
+        select 'd4000000-0000-4000-8000-000000000001', 'club', c.id, null, 'Sunday 10K in under a minute 🏃', 'sample', 'sample-3', 'ready',
+               'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', null, now() - interval '9 hours', now() - interval '9 hours'
+        from public.clubs c where c.handle = 'patia.pacers'
+        on conflict (id) do nothing;
+        insert into public.moments (id, author_type, author_id, event_id, caption, provider, video_id, status, playback_url, created_by, ready_at, created_at)
+        values ('d4000000-0000-4000-8000-000000000002', 'user', '${P["sneha.p"]}', null, 'Last night''s terrace gig was magic ✨', 'sample', 'sample-4', 'ready',
+                'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8', '${P["sneha.p"]}', now() - interval '14 hours', now() - interval '14 hours')
+        on conflict (id) do nothing;`);
+
+  // 7. Likes and comments from the people
+  if (gig) {
+    psql(`insert into public.event_likes (user_id, event_id)
+          select p.id, '${gig}' from (values ${PEOPLE.slice(0, 5).map(([id]) => `('${id}'::uuid)`).join(", ")}) p(id)
+          on conflict do nothing;
+          insert into public.likes (user_id, post_id)
+          select p.id, 'd2000000-0000-4000-8000-000000000001' from (values ('${P["ananya.d"]}'::uuid), ('${P["rahul.m"]}'::uuid), ('${user}'::uuid)) p(id)
+          on conflict do nothing;`);
+    if (!psql(`select 1 from public.comments where user_id = '${P["sneha.p"]}' limit 1;`)) {
+      psql(asUser(P["sneha.p"], `select public.add_comment(null, null, 'Is there a cover charge at the door too?', '${gig}');`));
+      psql(asUser(P["kabir.s"], `select public.add_comment('d2000000-0000-4000-8000-000000000001', null, 'Count me in 🙌');`));
+      psql(asUser(P["ananya.d"], `select public.add_comment('d2000000-0000-4000-8000-000000000001', null, 'Saving you a spot!');`));
+    }
+  }
+
+  // 8. Rooftop Indie Night gets a second date next week (to try dates and the guest list)
+  if (gig && Number(psql(`select count(*) from public.event_occurrences where event_id = '${gig}' and starts_at > now();`)) === 1) {
+    psql(asUser(organizer, `select public.add_event_dates('${gig}',
+      (select starts_at + interval '7 days' from public.event_occurrences where event_id = '${gig}' and starts_at > now() order by starts_at limit 1),
+      (select ends_at + interval '7 days' from public.event_occurrences where event_id = '${gig}' and starts_at > now() order by starts_at limit 1));`));
+  }
+
+  // 9. More featured events (one per club, each with a date coming up), for 14 days from now
+  const featured = [
+    ["Full Moon 10K Night Run", "Under the full moon"],
+    ["Open Mic: Poetry & Songs", null],
+    ["Indie Night on the Terrace", "Local bands, fairy lights"],
+    ["Chilika Day Trip & Dolphin Spotting", "A day by the lake"],
+    ["Sunday Flea Market", null],
+    ["Women's Pottery Hour", "Women only"],
+  ];
+  for (const [title, note] of featured) {
+    const ev = eventId(title);
+    if (!ev) continue;
+    psql(`insert into public.featured_events (event_id, until, note) values ('${ev}', now() + interval '14 days', ${note ? `'${note}'` : "null"})
+          on conflict (event_id) do update set until = now() + interval '14 days';`);
+  }
+}
+
 async function main() {
   const api = localKeys();
   removeOldAccounts();
@@ -233,7 +424,8 @@ async function main() {
   // Club posts and a story, so the feed and the club page have something
   const posts = Number(psql(`select count(*) from public.posts where author_type = 'club' and author_id = '${club}';`));
   if (posts === 0) {
-    const ev = (title) => psql(`select id from public.events where club_id = '${club}' and title = '${title}';`);
+    // The upcoming one when the club has made the event more than once.
+    const ev = (title) => eventId(title) || psql(`select id from public.events where club_id = '${club}' and title = '${title}' order by created_at desc limit 1;`);
     psql(asUser(organizer, `
       select public.create_club_post('${club}', 'Tickets are live for Rooftop Indie Night 🎸 Early bird ends soon.', '${ev("Rooftop Indie Night")}', '{}');
       select public.create_club_post('${club}', 'Thank you to everyone who came to the jam last week. Same rooftop, more music soon!', null, '{}');
@@ -242,7 +434,7 @@ async function main() {
   }
   // Sample Moments (videos) until the video service is set up: public test streams, local only
   if (!psql(`select 1 from public.moments where provider = 'sample' limit 1;`)) {
-    const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);
+    const gigEvent = eventId("Rooftop Indie Night");
     psql(`insert into public.moments (author_type, author_id, event_id, caption, provider, video_id, status, playback_url, created_by, ready_at, created_at)
           values
           ('club', '${club}', ${gigEvent ? `'${gigEvent}'` : "null"}, 'Soundcheck for Friday 🎸', 'sample', 'sample-1', 'ready',
@@ -261,7 +453,7 @@ async function main() {
 
   // Likes and comments on events (events are posts too, P51)
   if (!psql(`select 1 from public.comments where user_id = '${user}' and event_id is not null limit 1;`)) {
-    const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);
+    const gigEvent = eventId("Rooftop Indie Night");
     const other = psql(`select e.id from public.events e join public.clubs c on c.id = e.club_id
                         where e.status = 'published' and e.visibility = 'public' and c.review_status = 'approved'
                           and e.club_id <> '${club}' order by e.created_at limit 1;`);
@@ -274,9 +466,11 @@ async function main() {
     if (other) psql(asUser(user, `select public.set_event_like('${other}', true);`));
   }
 
+  addMoreToSee({ user, organizer, club });
+
   // The user's "Your plans" story for the gig
   if (!psql(`select 1 from public.stories where author_type = 'user' and author_id = '${user}' and expires_at > now();`)) {
-    const gigEvent = psql(`select id from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`);
+    const gigEvent = eventId("Rooftop Indie Night");
     if (gigEvent) psql(asUser(user, `select public.create_user_story('${gigEvent}', null, 'Who''s coming? 🎶');`));
   }
 

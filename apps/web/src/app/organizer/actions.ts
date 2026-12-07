@@ -356,6 +356,50 @@ export async function setOccurrenceStatusAction(fd: FormData): Promise<void> {
   refresh();
 }
 
+/** "2026-12-31" + 1 day, for an end time after midnight. */
+function nextDay(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Adds dates to an event (D22): one, or every week for up to 12 weeks, each with the latest date's
+ * ticket types and prices (the database copies them).
+ */
+export async function addDatesAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const eventId = text(fd, "eventId");
+  const date = text(fd, "date");
+  const startTime = text(fd, "startTime");
+  const endTime = text(fd, "endTime");
+  const capacity = int(fd, "capacity");
+  const weeks = int(fd, "weeks") ?? 1;
+  if (!eventId) return { ok: false, message: "Missing event." };
+  const fieldErrors: Record<string, string> = {};
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fieldErrors.date = "Pick a day.";
+  if (!startTime || !/^\d{2}:\d{2}$/.test(startTime)) fieldErrors.startTime = "Pick a start time.";
+  if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) fieldErrors.endTime = "Pick an end time, or leave it empty.";
+  if (capacity !== undefined && (!Number.isInteger(capacity) || capacity < 1)) fieldErrors.capacity = "Leave empty for no limit, or enter 1 or more.";
+  if (!Number.isInteger(weeks) || weeks < 1 || weeks > 12) fieldErrors.weeks = "Choose 1 to 12 weeks.";
+  if (Object.keys(fieldErrors).length > 0) return { ok: false, message: "Check the highlighted fields.", fieldErrors };
+
+  const startsAt = `${date}T${startTime}:00+05:30`;
+  const endsAt = endTime ? `${endTime <= startTime! ? nextDay(date!) : date}T${endTime}:00+05:30` : undefined;
+  const { supabase, user } = await signedIn();
+  if (!user) return { ok: false, message: "Your session expired. Log in again." };
+  const { data, error } = await supabase.rpc("add_event_dates", {
+    p_event_id: eventId,
+    p_starts_at: startsAt,
+    ...(endsAt ? { p_ends_at: endsAt } : {}),
+    ...(capacity !== undefined ? { p_capacity: capacity } : {}),
+    p_repeat_weeks: weeks,
+  });
+  if (error) return { ok: false, message: dbErrorMessage(error) };
+  refreshPublic();
+  refresh();
+  return { ok: true, message: data === 1 ? "Date added." : `${data} dates added.` };
+}
+
 /** Delete an event that was never published. */
 export async function deleteDraftAction(fd: FormData): Promise<void> {
   const id = text(fd, "eventId");

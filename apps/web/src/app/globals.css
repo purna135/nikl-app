@@ -413,3 +413,9 @@ a.post-tile:hover { filter: brightness(.95); }
 .your-data { border-top: 1px solid var(--hair); padding-top: 16px; gap: 10px; }
 .your-data h2 { margin: 0; font-size: 17px; }
 .hint a { color: var(--accent); }
+
+/* "Add a date" on the organizer's event page: a button that opens the form below it (D22). */
+.add-date { margin-top: 12px; }
+.add-date > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.add-date > summary::-webkit-details-marker { display: none; }
+.add-date[open] > summary { margin-bottom: 12px; }

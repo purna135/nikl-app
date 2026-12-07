@@ -68,6 +68,7 @@ export default function RootLayout() {
             <Stack.Screen name="organize/event/new" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/event/[eventId]" />
             <Stack.Screen name="organize/event/[eventId]/edit" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+            <Stack.Screen name="organize/event/[eventId]/add-date" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/date/[occurrenceId]" />
           </Stack>
           <FlashBanner />

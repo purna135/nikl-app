@@ -167,6 +167,8 @@ Key modules in `src/lib/` and `src/components/`:
 - **`lib/supabase.ts`**: the app's client (from `@nikl/supabase`). The session is stored with `expo-sqlite` localStorage under the fixed key `nikl-auth` (T11; the default key would follow the server address, which changes with the Wi-Fi while developing) and only auto-refreshes while the app is in the foreground. `null` when `.env` is missing.
 - **`lib/auth.tsx`**: `AuthProvider` / `useAuth()` keep the session in React state. On sign-out it calls `clearSavedOnLogout()`.
 - **`lib/push.ts`** (T33): never loads `expo-notifications` in Expo Go (`executionEnvironment === 'storeClient'`) or on the web. In app builds: the Android `default` channel, `getPushPermission`, `turnOnPush` (asks the phone), `askForPushAfterBooking` (once per phone, an in-app question first), `registerPushIfAllowed` (token with the EAS `projectId` → `register_push_token`; on start, login and token change), `logOut` (unregisters the token, gives up after 5 s and then stops pushes on the phone itself, then signs out), `usePushNotifications` (banners while open, taps open `data.path` and mark `data.id` read, also a tap that started the app). Keys `nikl:push:token` / `nikl:push:asked` are per phone.
+- **Add a date (D22):** app `organize/event/[eventId]/add-date.tsx` (`addEventDates`; `Stepper` now in `form-bits.tsx`; `istMoment` / `endsAtFor` exported from `lib/event-form.ts`), website `organizer/events/[id]/add-date-form.tsx` + `addDatesAction`.
+- **Test data:** `pnpm db:accounts` also adds six sample people (`d1000000-…`, they can't log in) who follow each other and test.user, RSVP, post, share plans, like and comment; posts and stories from the sample clubs; two more Moments; a second date for Rooftop Indie Night; and more featured events. Fixed ids, so it's safe to run again; stories and featured events move forward each run.
 - **Organizer tools (D21):** `organize/[clubId]/edit.tsx` (logo via `uploadPhoto`, `ClubFields` from `components/organize/club-fields.tsx`, shared with `new-club.tsx`; `updateClub`), `organize/[clubId]/content.tsx` (`fetchClubContent`, `deleteClubPost`, `deleteClubStory`), `setEventStatus(…, 'draft')`, and `checkInTicket` / `undoCheckIn` on the guest list. `ClubAvatar` shows logos through `personPhotoUrl` (Nikl storage only). `DiscardCopy.onConfirm` tidies up uploads on leaving.
 - **Profiles share their parts (D19):** `components/people.tsx` has `ProfileHeader`, `Interests`, `ProfileAction` / `ProfileActions` (the full-width buttons: Edit profile, Your tickets, Follow), `ProfileTabs`, `PersonPostGrid`, `MomentGrid` (your own and other people's Moments), `NewTile`; `/moments?id=` fetches that Moment with `fetchMomentItem` and shows it first; `u/[username]/index.tsx` uses them with `PassportSummary` and Posts / City Passport tabs.
 - **People (P53):** `components/people-directory.tsx` (Explore → People: search, suggestions, invite) and `lib/people-search.ts` (`usePeopleSearch` waits 300 ms, `usePeopleSuggestions`); "Let people find me" is the `discoverable` switch in `lib/notification-settings.ts`.
@@ -208,7 +210,7 @@ Key modules in `src/lib/` and `src/components/`:
 
 - `config.toml`: local settings (phone sign-up on, test OTP numbers, analytics off).
 - `config.toml` also sets `verify_jwt = false` for `payments` (the pay token and Razorpay signatures prove requests instead), `push` (a shared secret) and `account` (checks the login itself with `auth.getUser`).
-- `migrations/`: applied in filename order (27 files).
+- `migrations/`: applied in filename order (28 files).
 
 | Migration | What it adds |
 |---|---|
@@ -223,6 +225,7 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261128000000_bookings.sql` | `promo_codes`; booking columns (`subtotal_paise`, `discount_paise`, `promo_code_id`, `pay_token`, `confirmed_at`), `tickets.admits`, `payment_events`; pricing, hold, confirm, expiry and payment functions; `my_bookings`; the `nikl-expire-holds` pg_cron job |
 | `20261129000000_public_lists_women_only.sql` | Follow and like rows public again (P19 revised); `bookings.women_only_declared`; `hold_booking` gains `p_women_only_ok` (P28) |
 | `20261129000100_booking_cancelled_status.sql` | `booking_status` value `cancelled` (its own file: a new enum value can't be used in the transaction that adds it) |
+| `20261208000800_add_event_date.sql` | D22: `add_event_dates(event, starts_at, ends_at?, capacity?, repeat_weeks)`: organizers only; copies the latest date's ticket types (sold 0); refuses past, duplicate times and cancelled events |
 | `20261208000700_club_moments.sql` | D20: `club_moments(handle)`: a club's ready, visible videos for its page |
 | `20261208000600_person_moments.sql` | `moments_feed(…, p_item_id)` returns just that item (opening a Moment by link, however old); `person_moments(username)`: a person's ready, visible videos |
 | `20261208000500_profile_interests.sql` | D19: `user_profile` also returns `interests` (dropped and re-created, grants restored) |
@@ -240,7 +243,7 @@ Key modules in `src/lib/` and `src/components/`:
 | `20261202000000_activity_push_reminders_waitlist.sql` | `pg_net`; notification push columns and the push rules trigger; `profiles_private.notification_prefs` and `share_going`; booking reminder columns; `push_tokens`; Activity, settings, push queue, waitlist, reminder and auto-story functions; follow, like, new-event, booking-confirmed and seats-freed triggers; the `nikl-push`, `nikl-scheduled` and `nikl-cleanup` pg_cron jobs |
 | `20261129000200_checkin_refunds_money.sql` | `tickets.tier_id` (back-filled for single-type bookings) and `checked_in_device`; `bookings.cancelled_at` / `cancel_reason`; refund columns (`requested_by`, `sent_at`, `attempts`, `last_error`, `processed_at`) and one live refund per payment; `confirm_booking` v2; `void_booking`, `cancel_rsvp`, `refund_booking`; the `occurrence_cancelled` and `event_cancelled` triggers; `payment_captured` v2; `guest_list`, `check_in`, `undo_check_in`, `my_checkin_dates`; `add_club_member`, `remove_club_member`; `club_money`; `admin_refunds`, `retry_refund`, `claim_refunds`, `refund_result`; `my_bookings` v2 |
 
-- `tests/`: pgTAP, 376 tests (`people_search_test.sql` 16, `event_engagement_test.sql` 39, `comments_moments_test.sql` 34, `poster_check_test.sql` 8, `account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
+- `tests/`: pgTAP, 387 tests (`event_dates_test.sql` 11, `people_search_test.sql` 16, `event_engagement_test.sql` 39, `comments_moments_test.sql` 34, `poster_check_test.sql` 8, `account_data_limits_test.sql` 37, `profiles_passport_test.sql` 31, `activity_waitlist_test.sql` 39, `club_approval_test.sql` 19, `explore_test.sql` 12, `profile_setup_test.sql` 8, `social_test.sql` 16, `stories_moderation_test.sql` 40, `bookings_test.sql` 29, `checkin_refunds_test.sql` 48).
 - `functions/extract-event/index.ts`: poster reading; `functions/payments/index.ts`: payments and refunds; `functions/push/index.ts`: push notifications; `functions/account/index.ts`: deleting an account (all Deno Edge Functions).
 - `seed.sql`: fictional Bhubaneswar clubs, venues, events, tiers, posts and stories with fixed IDs. On every reset the sample week moves to the coming Saturday (IST), and the sample stories, plus the automatic ones the trigger makes for sample events, last 14 days.
 
@@ -569,7 +572,7 @@ Sends due pushes (T33). Runs with `verify_jwt = false`: the caller must send `x-
 | What | Tool | Where | Run |
 |---|---|---|---|
 | Unit tests | Vitest | `packages/utils`, `packages/validation` | `pnpm test` |
-| Database rules | pgTAP | `supabase/tests` (376 tests) | `pnpm db:test` (database running) |
+| Database rules | pgTAP | `supabase/tests` (387 tests) | `pnpm db:test` (database running) |
 | Overselling | pgbench | `scripts/oversell-test.mjs` | `pnpm db:loadtest` (database running) |
 | Release check by hand | 6+ Android phones | [QA_CHECKLIST.md](QA_CHECKLIST.md) | Before the beta and each release |
 | Types and lint | tsc, ESLint | every workspace | `pnpm typecheck`, `pnpm lint` |

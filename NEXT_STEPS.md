@@ -64,6 +64,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 22. **Your profile** (You tab, as test.user): your name beside your photo, your interests, the small Edit profile and Your tickets buttons, the City Passport card (tap it), and the + tiles in Posts and Moments.
 23. **Find people**: Explore → **People** (as test.user): test.organizer is suggested ("Follows you"); search "test"; tap Follow back. Settings → Privacy → **Let people find me**.
 24. **Run your club** (as test.organizer, switched to Nikl Test Club): **Edit club** (add a logo, change the bio), **Posts and stories** (delete one), open an event → **Move back to draft** and publish again, and a date's guest list → **Check in** a guest, then **Undo**. Then open the club's page from Explore → Clubs.
+25. **Add a date and the new test data**: run `pnpm db:accounts` again. As test.organizer (Nikl Test Club), open an event → **Add a date** (try "Every week"). As test.user: Home has more stories, featured events and posts; Rooftop Indie Night has two dates; Explore → People suggests Meera and Kabir ("Follows you"); Sneha, Rahul and Meera are going to the Sunrise Run ("friends going" on its page).
 
 The poster button is hidden while AI poster reading is on hold (your call, 21 Nov 2026).
 

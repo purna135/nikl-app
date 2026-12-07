@@ -10,6 +10,7 @@ import { deleteDraftAction, setEventStatusAction, setOccurrenceStatusAction, set
 import { PromoForm } from "./promo-form";
 import { EditEventForm } from "./edit-event-form";
 import { EventPinForm } from "./event-pin-form";
+import { AddDateForm } from "./add-date-form";
 
 export const metadata: Metadata = { title: "Manage event" };
 
@@ -66,6 +67,16 @@ async function ManageEvent({ params, searchParams }: Props) {
   const clubLive = event.clubs?.review_status === "approved";
   const status = eventStatusLabel(event.status, clubLive);
   const dates = [...event.event_occurrences].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  // "Add a date" starts from the latest date: its time, spots and tickets, a week later.
+  const latest = dates[dates.length - 1] ?? null;
+  const istDay = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  const istTime = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  const plusWeek = (ymd: string) => new Date(new Date(`${ymd}T00:00:00Z`).getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+  const todayIst = istDay(new Date().toISOString());
+  const latestDay = latest ? istDay(latest.starts_at) : todayIst;
+  const latestTickets = latest
+    ? [...latest.ticket_tiers].sort((a, b) => a.position - b.position).map((t) => `${t.name} ${formatPaise(t.price_paise)}${t.quantity ? ` × ${t.quantity}` : ""}`).join(" · ") || "none, people just turn up"
+    : "none, people just turn up";
 
   const statusButton = (value: "published" | "draft" | "cancelled", label: string, kind = "btn", confirm?: string) => (
     <form action={setEventStatusAction}>
@@ -274,7 +285,18 @@ async function ManageEvent({ params, searchParams }: Props) {
             );
           })}
         </ul>
-        <p className="hint">Changing the time or prices of a date that already has bookings comes later; for now, cancel the date and add a new event.</p>
+        <p className="hint">Each date has its own tickets and guest list. Changing the time or prices of a date with bookings comes later; for now, cancel it and add a new date.</p>
+        {canEdit && event.status !== "cancelled" && (
+          <AddDateForm
+            eventId={event.id}
+            today={todayIst}
+            suggestedDate={plusWeek(latestDay > todayIst ? latestDay : todayIst)}
+            startTime={latest ? istTime(latest.starts_at) : "19:00"}
+            endTime={latest?.ends_at ? istTime(latest.ends_at) : ""}
+            capacity={latest?.capacity ?? null}
+            tickets={latestTickets}
+          />
+        )}
       </section>
 
       {canEdit && (

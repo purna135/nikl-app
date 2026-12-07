@@ -1043,6 +1043,9 @@ isOneToOne: false
 "add_comment":
 { Args: { "p_body": string,"p_event_id"?: string,"p_moment_id": string,"p_parent_id"?: string,"p_post_id": string }; Returns: string
                            },
+"add_event_dates":
+{ Args: { "p_capacity"?: number,"p_ends_at"?: string,"p_event_id": string,"p_repeat_weeks"?: number,"p_starts_at": string }; Returns: number
+                           },
 "admin_featured":
 { Args: Record<PropertyKey, never>; Returns: {
               "club_name": string,"event_id": string,"live": boolean,"note": string,"slug": string,"title": string,"until": string

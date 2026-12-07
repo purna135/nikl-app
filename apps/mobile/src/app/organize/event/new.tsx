@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { CATEGORIES, BBSR_AREAS } from '@nikl/utils';
 import { ComposerFrame, Section, Segmented, type DiscardCopy } from '@/components/composer';
-import { ChoiceChips, Field, FieldError, Input, PrefixInput, SwitchRow, TextButton, formStyles } from '@/components/event-form/form-bits';
+import { ChoiceChips, Field, FieldError, Input, PrefixInput, Stepper, SwitchRow, TextButton, formStyles } from '@/components/event-form/form-bits';
 import { PinField } from '@/components/event-form/pin-field';
 import { PosterField } from '@/components/event-form/poster-field';
 import { DateSheet, PickerButton, shownDay, shownTime, TimeSheet } from '@/components/event-form/when-pickers';
-import { Icon, ICONS, type IconName } from '@/components/icon';
 import { Button, EmptyState } from '@/components/ui';
 import { useActingAs } from '@/lib/acting';
 import { useAuth } from '@/lib/auth';
@@ -32,7 +31,7 @@ import {
 import { showFlash } from '@/lib/flash';
 import { createEvent, OrganizerError, type MyClub } from '@/lib/organizer';
 import { supabase } from '@/lib/supabase';
-import { fontSize, radius, space, touchTarget, useNiklTheme } from '@/theme';
+import { fontSize, space, useNiklTheme } from '@/theme';
 
 const TITLE = 'New event';
 const DISCARD: DiscardCopy = { title: 'Throw away this event?', body: 'Nothing you’ve added so far is saved.', confirm: 'Throw away' };
@@ -405,39 +404,6 @@ function TierRow({
 }
 
 /** [-] 4 weeks [+] */
-function Stepper({ value, min, max, onChange, unit }: { value: number; min: number; max: number; onChange: (n: number) => void; unit: string }) {
-  const t = useNiklTheme();
-  const button = (icon: IconName, label: string, next: number, disabled: boolean) => (
-    <Pressable
-      onPress={() => onChange(next)}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.step, { backgroundColor: t.surface2, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}>
-      <Icon name={icon} size={20} color={t.ink} />
-    </Pressable>
-  );
-  return (
-    <View
-      style={styles.stepper}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel="How many weeks"
-      accessibilityValue={{ text: `${value} ${unit}` }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'increment' && value < max) onChange(value + 1);
-        if (e.nativeEvent.actionName === 'decrement' && value > min) onChange(value - 1);
-      }}>
-      {button('remove', 'Fewer weeks', value - 1, value <= min)}
-      <Text style={[styles.stepValue, { color: t.ink }]}>
-        {value} {unit}
-      </Text>
-      {button(ICONS.add, 'More weeks', value + 1, value >= max)}
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   forClub: { fontSize: fontSize.md, marginBottom: -space.md },
@@ -448,7 +414,4 @@ const styles = StyleSheet.create({
   narrow: { maxWidth: 180 },
   note: { fontSize: fontSize.md, lineHeight: 20 },
   buttons: { flexDirection: 'row', gap: space.sm },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  step: { minWidth: touchTarget, minHeight: touchTarget, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  stepValue: { fontSize: 16, fontWeight: '700', minWidth: 72, textAlign: 'center' },
 });

@@ -11,7 +11,7 @@ import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   dateHref,
-  editEventHref,
+  addDateHref, editEventHref,
   eventStatusLabel,
   fetchEventExtras,
   isPast,
@@ -292,9 +292,12 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       ) : null}
 
       <View style={styles.section}>
-        <SectionTitle note="Changing the time or prices of a date that already has bookings comes later; for now, cancel the date and add a new event.">
+        <SectionTitle note="Each date has its own tickets and guest list. Changing the time or prices of a date with bookings comes later; for now, cancel it and add a new date.">
           {`Dates (${dates.length})`}
         </SectionTitle>
+        {event.status !== 'cancelled' && (
+          <Button label="Add a date" kind="secondary" onPress={() => router.push(addDateHref(event.id))} disabled={busy !== null} />
+        )}
         {dates.map((o) => (
           <DateRow
             key={o.id}

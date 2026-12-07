@@ -273,6 +273,23 @@ export async function fetchEvent(eventId: string): Promise<(ClubEvent & { club_i
   return data as unknown as (ClubEvent & { club_id: string }) | null;
 }
 
+/**
+ * Adds dates to an event (D22): one, or a weekly series of up to 12, each with the ticket types of
+ * the event's latest date. Returns how many were added.
+ */
+export async function addEventDates(eventId: string, input: { startsAt: string; endsAt?: string; capacity: number | null; weeks: number }): Promise<number> {
+  const { data, error } = await client().rpc('add_event_dates', {
+    p_event_id: eventId,
+    p_starts_at: input.startsAt,
+    ...(input.endsAt ? { p_ends_at: input.endsAt } : {}),
+    ...(input.capacity !== null ? { p_capacity: input.capacity } : {}),
+    p_repeat_weeks: input.weeks,
+  });
+  if (error) fail(error);
+  changed();
+  return data ?? 0;
+}
+
 export type TicketType = { name: string; pricePaise: number; quantity: number | null };
 
 export type NewEvent = {
