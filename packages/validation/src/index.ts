@@ -68,6 +68,25 @@ export const ticketTierSchema = z.object({
 });
 export type TicketTierInput = z.infer<typeof ticketTierSchema>;
 
+/** The age limits an organizer can pick (D23); none = all ages. */
+export const AGE_LIMITS = [13, 16, 18, 21] as const;
+
+/** Event tags (D23): up to 6, each 1 to 24 characters. Same rule as the database. */
+export const MAX_TAGS = 6;
+export const eventTagsSchema = z
+  .array(z.string().trim().min(1).max(24, 'Keep each tag under 24 characters.'))
+  .max(MAX_TAGS, `Add up to ${MAX_TAGS} tags.`);
+
+/** "rooftop, Indie,live music" → ["rooftop", "indie", "live music"]: lower case, no "#", no repeats. */
+export function parseTags(text: string): string[] {
+  const seen = new Set<string>();
+  for (const raw of text.split(',')) {
+    const tag = raw.trim().replace(/^#+/, '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (tag) seen.add(tag);
+  }
+  return [...seen];
+}
+
 /**
  * Organizer "new event" form. Times carry an explicit +05:30 offset (IST).
  * No tiers = a free RSVP event.
@@ -90,6 +109,9 @@ export const eventFormSchema = z
     capacity: z.number().int().positive().max(100_000).optional(),
     repeatWeeks: z.number().int().min(1).max(12).default(1),
     tiers: z.array(ticketTierSchema).max(6, 'Add up to 6 ticket types.').default([]),
+    /** Minimum age; leave out for all ages. */
+    ageLimit: z.number().int().min(1).max(99).optional(),
+    tags: eventTagsSchema.default([]),
     publish: z.boolean().default(false),
   })
   .refine((v) => !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt), {

@@ -78,7 +78,7 @@ export function FollowButton({ clubId, handle }: { clubId: string; handle: strin
     <div className="follow-box">
       <button
         type="button"
-        className={`btn ${following ? "" : "primary"}`}
+        className={`btn ${following ? "" : "dark"}`}
         onClick={toggle}
         disabled={busy || userId === undefined}
         aria-pressed={following}

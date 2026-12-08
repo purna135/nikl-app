@@ -2,14 +2,15 @@ import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatEventTime, formatEventWhen, formatPaise } from '@nikl/utils';
+import { formatEventTime, formatEventWhen, formatPaise, formatTimeAgo } from '@nikl/utils';
 import { FieldError, Input, Pill, TextButton, formStyles } from '@/components/event-form/form-bits';
 import { Sheet, SheetTitle } from '@/components/sheet';
-import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
+import { Button, EmptyState, goBack, ListGroup, ListRow, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   byBooking,
   doorHref,
+  editDateHref,
   fetchDateInfo,
   fetchWaiting,
   guestCounts,
@@ -21,7 +22,20 @@ import {
 } from '@/lib/event-form';
 import { showFlash } from '@/lib/flash';
 import { useFocusData } from '@/lib/focus-data';
-import { checkInTicket, fetchGuests, OrganizerError, refundBooking, undoCheckIn, type GuestRow } from '@/lib/organizer';
+import { shareGuestList } from '@/lib/guest-export';
+import {
+  checkInTicket,
+  fetchDateMessages,
+  fetchGuests,
+  fetchWaitlist,
+  OrganizerError,
+  refundBooking,
+  sendDateMessage,
+  undoCheckIn,
+  type DateMessage,
+  type GuestRow,
+  type WaitlistRow,
+} from '@/lib/organizer';
 import { supabase } from '@/lib/supabase';
 import { fontSize, radius, space, useNiklTheme } from '@/theme';
 import { showDialog } from '@/lib/dialog';
@@ -47,7 +61,11 @@ async function loadDate(occurrenceId: string) {
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadDate>>>;
 
-/** One date's guest list: who booked, what they paid, who's in; refunds; the door scanner. Mirrors the website. */
+/**
+ * One date's guest list: who booked, what they paid, who's in; refunds; the door scanner. And the
+ * date's tools (D23): change its time, spots and tickets; message everyone booked; the waitlist;
+ * export the list as a spreadsheet. Mirrors the website.
+ */
 export default function DateGuestsScreen() {
   const t = useNiklTheme();
   const { occurrenceId } = useLocalSearchParams<{ occurrenceId: string }>();
@@ -101,8 +119,24 @@ function Guests({ loaded, fetchedAt, refresh }: { loaded: Loaded; fetchedAt: num
   const { info, rows, waiting } = loaded;
   const [query, setQuery] = useState('');
   const [refunding, setRefunding] = useState<GuestRow | null>(null);
+  const [sheet, setSheet] = useState<'message' | 'waitlist' | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const exportList = async () => {
+    if (rows.length === 0) return showDialog('No guests yet', 'The list can be exported once people book.');
+    setExporting(true);
+    try {
+      if (!(await shareGuestList(rows, info.eventTitle, info.starts_at))) showDialog('Can’t share files here', 'Try again from the website’s guest list.');
+    } catch {
+      showDialog('Couldn’t export the list', 'Try again in a moment.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const counts = guestCounts(rows);
+  // Who a message reaches: each person with a booking that still stands, once.
+  const messaged = new Set(rows.filter((r) => r.booking_status === 'confirmed' || r.booking_status === 'checked_in').map((r) => r.guest_id)).size;
   const groups = byBooking(matchGuests(rows, query));
   const cancelled = info.status === 'cancelled';
   // Refunds close once the date starts (checked against the time the list was loaded, and again on tap).
@@ -147,6 +181,22 @@ function Guests({ loaded, fetchedAt, refresh }: { loaded: Loaded; fetchedAt: num
         </View>
       )}
 
+      <ListGroup>
+        {!cancelled && !started && (
+          <ListRow
+            icon="create-outline"
+            title="Edit date"
+            sub="Time, spots and ticket prices"
+            onPress={() => router.push(editDateHref(info.id))}
+          />
+        )}
+        {!cancelled && (
+          <ListRow icon="megaphone-outline" title="Message guests" sub="Everyone booked gets it in Activity" onPress={() => setSheet('message')} />
+        )}
+        <ListRow icon="hourglass-outline" title="Waitlist" sub={waiting > 0 ? `${waiting} waiting` : 'No one yet'} onPress={() => setSheet('waitlist')} />
+        <ListRow icon="download-outline" title="Export guest list" sub="A spreadsheet for Sheets or Excel" onPress={() => void exportList()} busy={exporting} />
+      </ListGroup>
+
       <Input
         value={query}
         onChangeText={setQuery}
@@ -182,6 +232,9 @@ function Guests({ loaded, fetchedAt, refresh }: { loaded: Loaded; fetchedAt: num
             : 'Refunds are always in full, booking fee included, and reach people in 5–7 working days. Cancelling the date refunds everyone.'}
         </T>
       )}
+
+      {sheet === 'message' && <MessageSheet occurrenceId={info.id} people={messaged} onClose={() => setSheet(null)} />}
+      {sheet === 'waitlist' && <WaitlistSheet occurrenceId={info.id} onClose={() => setSheet(null)} />}
 
       {refunding && (
         <RefundSheet
@@ -295,6 +348,99 @@ function BookingCard({
   );
 }
 
+/** Write to everyone booked on the date (D23): it lands in their Activity and as a notification. */
+function MessageSheet({ occurrenceId, people, onClose }: { occurrenceId: string; people: number; onClose: () => void }) {
+  const t = useNiklTheme();
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const load = useCallback(() => fetchDateMessages(occurrenceId), [occurrenceId]);
+  const sent = useFocusData<DateMessage[]>(`org-date-messages:${occurrenceId}`, load);
+
+  async function send() {
+    if (busy) return;
+    if (!body.trim()) return setProblem('Write something first.');
+    setBusy(true);
+    setProblem(null);
+    try {
+      const reached = await sendDateMessage(occurrenceId, body);
+      showFlash(reached === 1 ? 'Sent to 1 person' : `Sent to ${reached} people`);
+      onClose();
+    } catch (e) {
+      setBusy(false);
+      setProblem(e instanceof OrganizerError ? e.message : OFFLINE);
+    }
+  }
+
+  return (
+    <Sheet visible onClose={busy ? () => {} : onClose} label="Message guests">
+      <SheetTitle body={`Goes to everyone booked (${people === 1 ? '1 person' : `${people} people`}) in Activity and as a notification. Up to 5 a day.`}>
+        Message guests
+      </SheetTitle>
+      <View style={styles.sheetBody}>
+        <Input
+          value={body}
+          onChangeText={(v) => {
+            setBody(v);
+            setProblem(null);
+          }}
+          placeholder="e.g. Doors open at 7. Bring a water bottle."
+          multiline
+          maxLength={500}
+          accessibilityLabel="Message to everyone booked"
+        />
+        <T variant="small">{`${body.length}/500`}</T>
+        <FieldError text={problem} />
+        <Button label="Send" onPress={send} busy={busy} disabled={people === 0} />
+        {(sent.data ?? []).slice(0, 3).map((m) => (
+          <View key={m.id} style={[styles.sentRow, { borderTopColor: t.hair }]}>
+            <Text style={[formStyles.hint, { color: t.ink }]} numberOfLines={3}>
+              {m.body}
+            </Text>
+            <Text style={[formStyles.hint, { color: t.muted }]}>{`${formatTimeAgo(m.created_at)} · ${m.recipients} ${m.recipients === 1 ? 'person' : 'people'}${m.sent_by_name ? ` · ${m.sent_by_name}` : ''}`}</Text>
+          </View>
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
+/** Who is waiting for a spot, in order. When a spot frees up, the first person is offered it automatically. */
+function WaitlistSheet({ occurrenceId, onClose }: { occurrenceId: string; onClose: () => void }) {
+  const t = useNiklTheme();
+  const load = useCallback(() => fetchWaitlist(occurrenceId), [occurrenceId]);
+  const list = useFocusData<WaitlistRow[]>(`org-waitlist:${occurrenceId}`, load);
+  const rows = list.data ?? [];
+  return (
+    <Sheet visible onClose={onClose} label="Waitlist">
+      <SheetTitle body="When a spot frees up, the next person is offered it and has a little while to book.">Waitlist</SheetTitle>
+      <View style={styles.sheetBody}>
+        {list.loading ? (
+          <ActivityIndicator color={t.muted} accessibilityLabel="Loading the waitlist" />
+        ) : list.failed && !list.data ? (
+          <FieldError text="Couldn’t load the waitlist. Check your internet connection." />
+        ) : rows.length === 0 ? (
+          <T variant="muted">No one is waiting.</T>
+        ) : (
+          rows.map((w) => (
+            <View key={w.user_id} style={[formStyles.row, styles.waitRow]}>
+              <Text style={[styles.place, { color: t.muted }]}>{w.place}</Text>
+              <View style={formStyles.grow}>
+                <Text style={[styles.name, { color: t.ink }]}>{w.name ?? 'Someone'}</Text>
+                <Text style={[formStyles.hint, { color: t.muted }]}>
+                  {[w.username ? `@${w.username}` : null, `joined ${formatTimeAgo(w.joined_at)}`].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              {w.offered_at ? <Pill tone="good">Offered</Pill> : null}
+            </View>
+          ))
+        )}
+        <Button label="Done" kind="secondary" onPress={onClose} />
+      </View>
+    </Sheet>
+  );
+}
+
 /** Confirm a refund (or cancelling a free RSVP), with an optional reason the guest sees. */
 function RefundSheet({ guest, onClose, onDone }: { guest: GuestRow; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('');
@@ -349,4 +495,7 @@ const styles = StyleSheet.create({
   ticketSide: { alignItems: 'flex-end', gap: 2 },
   code: { fontSize: fontSize.md, fontWeight: '600', fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), letterSpacing: 1 },
   sheetBody: { gap: space.sm, paddingBottom: space.sm, borderRadius: radius.md },
+  sentRow: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm },
+  waitRow: { gap: space.md, paddingVertical: space.xs },
+  place: { width: 22, fontSize: fontSize.md, fontWeight: '700', textAlign: 'center' },
 });

@@ -6,15 +6,16 @@ import { formatEventWhen, formatPaise } from "@nikl/utils";
 import { requireUser } from "@/lib/auth";
 import { DashSkeleton, OrganizerHeader, Pill, eventStatusLabel } from "@/components/organizer-ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { deleteDraftAction, setEventStatusAction, setOccurrenceStatusAction, setPromoActiveAction } from "../../actions";
+import { deleteDraftAction, duplicateEventAction, setEventStatusAction, setOccurrenceStatusAction, setPromoActiveAction } from "../../actions";
 import { PromoForm } from "./promo-form";
 import { EditEventForm } from "./edit-event-form";
 import { EventPinForm } from "./event-pin-form";
 import { AddDateForm } from "./add-date-form";
+import { EditDateForm } from "./edit-date-form";
 
 export const metadata: Metadata = { title: "Manage event" };
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; error?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; copied?: string; error?: string }> };
 
 export default function ManageEventPage({ params, searchParams }: Props) {
   return (
@@ -35,14 +36,14 @@ export default function ManageEventPage({ params, searchParams }: Props) {
 const isPast = (iso: string) => new Date(iso).getTime() < Date.now();
 
 async function ManageEvent({ params, searchParams }: Props) {
-  const [{ id }, { created, error }] = await Promise.all([params, searchParams]);
+  const [{ id }, { created, copied, error }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, user } = await requireUser(`/organizer/events/${id}`);
 
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, title, slug, status, category, description, poster_url, recurrence_rule, club_id, clubs(name, review_status), venues(name, area, address, lat, lng), event_occurrences(id, starts_at, ends_at, status, capacity, seats_taken, ticket_tiers(id, name, price_paise, quantity, sold, position))",
+      "id, title, slug, status, category, description, poster_url, age_limit, tags, women_only, recurrence_rule, club_id, clubs(name, review_status), venues(name, area, address, lat, lng), event_occurrences(id, starts_at, ends_at, status, capacity, seats_taken, ticket_tiers(id, name, price_paise, quantity, sold, position))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -102,6 +103,11 @@ async function ManageEvent({ params, searchParams }: Props) {
           {error.slice(0, 200)}
         </p>
       )}
+      {copied && (
+        <p className="notice notice-good" role="status">
+          This is a copy, saved as a draft. Check its date and tickets, then publish.
+        </p>
+      )}
       {created && (
         <p className="notice notice-good" role="status">
           {event.status === "published"
@@ -138,6 +144,14 @@ async function ManageEvent({ params, searchParams }: Props) {
                 : "Cancel this event? Its upcoming dates are cancelled.",
             )}
           {event.status === "cancelled" && statusButton("published", "Restore event")}
+          {canEdit && (
+            <form action={duplicateEventAction}>
+              <input type="hidden" name="eventId" value={event.id} />
+              <button className="btn" type="submit">
+                Duplicate
+              </button>
+            </form>
+          )}
           {event.status === "draft" && (
             <form action={deleteDraftAction}>
               <input type="hidden" name="eventId" value={event.id} />
@@ -209,6 +223,9 @@ async function ManageEvent({ params, searchParams }: Props) {
             category: event.category,
             description: event.description ?? "",
             posterUrl: event.poster_url,
+            ageLimit: event.age_limit,
+            tags: event.tags ?? [],
+            womenOnly: event.women_only,
           }}
         />
       </section>
@@ -245,8 +262,21 @@ async function ManageEvent({ params, searchParams }: Props) {
                   </span>
                   {event.status !== "draft" && (
                     <Link href={`/organizer/events/${event.id}/guests/${o.id}`} className="link small">
-                      Guest list and check-in →
+                      Guest list, messages and check-in →
                     </Link>
+                  )}
+                  {canEdit && o.status === "scheduled" && !past && (
+                    <EditDateForm
+                      occurrenceId={o.id}
+                      eventId={event.id}
+                      date={istDay(o.starts_at)}
+                      startTime={istTime(o.starts_at)}
+                      endTime={o.ends_at ? istTime(o.ends_at) : ""}
+                      capacity={o.capacity}
+                      booked={o.seats_taken}
+                      tiers={tiers}
+                      today={todayIst}
+                    />
                   )}
                 </div>
                 {o.status === "cancelled" ? (
@@ -285,7 +315,7 @@ async function ManageEvent({ params, searchParams }: Props) {
             );
           })}
         </ul>
-        <p className="hint">Each date has its own tickets and guest list. Changing the time or prices of a date with bookings comes later; for now, cancel it and add a new date.</p>
+        <p className="hint">Each date has its own tickets and guest list. Moving a date tells everyone booked; new prices apply to new bookings.</p>
         {canEdit && event.status !== "cancelled" && (
           <AddDateForm
             eventId={event.id}

@@ -8,6 +8,7 @@ import { PinPicker, type Pin } from "@/components/pin-picker";
 import { getSupabase } from "@/lib/supabase/client";
 import type { ActionResult } from "@/lib/errors";
 import { createEventAction } from "../../actions";
+import { AudienceInputs } from "../audience-inputs";
 
 type Club = { id: string; name: string; review_status: "pending" | "approved" | "rejected" | "suspended" };
 type Tier = { name: string; price: string; quantity: string };
@@ -359,6 +360,11 @@ export function EventForm({ clubs, defaultClubId, userId }: { clubs: Club[]; def
         <Field id="capacity" label="Total spots" optional hint="Leave empty for no limit." error={errors.capacity}>
           <input id="capacity" name="capacity" className="input narrow" inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value.replace(/\D/g, ""))} />
         </Field>
+      </section>
+
+      <section className="form-section">
+        <h2>Who it&apos;s for</h2>
+        <AudienceInputs errors={errors} />
       </section>
 
       {state && !state.ok && (

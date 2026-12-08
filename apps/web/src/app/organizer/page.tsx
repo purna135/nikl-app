@@ -8,6 +8,7 @@ import { CreateClubForm } from "./create-club-form";
 import { deletePostAction, deleteStoryAction } from "./actions";
 import { postMediaUrl } from "@/lib/media";
 import { MoneyPanel } from "./money-panel";
+import { InsightsPanel } from "./insights-panel";
 import { TeamPanel } from "./team-panel";
 
 export const metadata: Metadata = { title: "Organizer dashboard" };
@@ -233,6 +234,7 @@ async function OrganizerHome({ searchParams }: { searchParams: Promise<{ club?: 
         )}
       </section>
 
+      {canManage && <InsightsPanel supabase={supabase} clubId={club.id} />}
       {canManage && <MoneyPanel supabase={supabase} clubId={club.id} />}
 
       <section className="panel">

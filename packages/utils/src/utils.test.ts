@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   bookingFeePaise,
+  csvFileName,
+  guestListCsv,
   cartTotals,
   eventDateParts,
   formatCount,
@@ -231,5 +233,37 @@ describe('stories', () => {
     expect(shrinkWidth(800)).toBeNull();
     expect(shrinkWidth(0)).toBe(1080);
     expect(shrinkWidth(2000, 1440)).toBe(1440);
+  });
+});
+
+describe('guest list CSV (D23)', () => {
+  const row = {
+    booking_id: 'b1',
+    guest_name: '=Riya, "R"',
+    guest_username: 'riya',
+    ticket_code: 'AB12CD',
+    tier_name: 'Regular',
+    admits: 1,
+    ticket_status: 'used',
+    checked_in_at: null,
+    booking_status: 'confirmed',
+    total_paise: 59800,
+    booked_at: null,
+  };
+  it('quotes, defuses formulas and counts each booking total once', () => {
+    const csv = guestListCsv([row, { ...row, ticket_code: 'EF34GH', ticket_status: 'valid' }]);
+    const lines = csv.replace('﻿', '').trim().split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe(`"'=Riya, ""R""",riya,AB12CD,Regular,1,Checked in,,Booked,598.00,`);
+    expect(lines[2]).toContain('Not in yet,,Booked,,');
+  });
+  it('names the file after the event and day', () => {
+    expect(csvFileName('Sunday Long Run!', '2026-12-06T00:15:00Z')).toBe('sunday-long-run-6-dec-guests.csv');
+  });
+});
+
+describe('csvFileName (D23)', () => {
+  it('falls back to "event" for titles without Latin letters', () => {
+    expect(csvFileName('ଓଡ଼ିଆ', '2026-12-06T00:15:00Z')).toBe('event-6-dec-guests.csv');
   });
 });

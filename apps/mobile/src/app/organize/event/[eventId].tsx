@@ -10,8 +10,10 @@ import { PromoSection } from '@/components/event-form/promo-section';
 import { Button, EmptyState, goBack, T, TopBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
+  addDateHref,
   dateHref,
-  addDateHref, editEventHref,
+  editEventHref,
+  manageEventHref,
   eventStatusLabel,
   fetchEventExtras,
   isPast,
@@ -22,6 +24,7 @@ import { showFlash } from '@/lib/flash';
 import { useFocusData } from '@/lib/focus-data';
 import {
   deleteDraft,
+  duplicateEvent,
   fetchEvent,
   fetchEventStats,
   fetchPromos,
@@ -205,6 +208,27 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       { text: 'Restore', onPress: () => void run(`date:${o.id}`, () => setDateStatus(o.id, 'scheduled'), 'Date restored.') },
     ]);
 
+  const duplicate = () =>
+    showDialog('Make a copy of this event?', 'A draft with the same details and tickets, on one date a week after the latest. Check it, then publish.', [
+      { text: 'Not now', style: 'cancel' },
+      {
+        text: 'Make a copy',
+        onPress: async () => {
+          if (busy) return;
+          setBusy('copy');
+          try {
+            const copyId = await duplicateEvent(event.id);
+            setBusy(null);
+            showFlash('Copy saved as a draft.');
+            router.replace(manageEventHref(copyId));
+          } catch (e) {
+            setBusy(null);
+            showDialog('That didn’t work', problemText(e));
+          }
+        },
+      },
+    ]);
+
   async function savePin(pin: Pin | null) {
     setPinBusy(true);
     try {
@@ -251,6 +275,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
         {event.status !== 'draft' && event.status !== 'cancelled' && (
           <TextButton label="Cancel event" danger onPress={cancelEvent} disabled={busy !== null} />
         )}
+        <TextButton label={busy === 'copy' ? 'Copying…' : 'Duplicate event'} onPress={duplicate} disabled={busy !== null} />
         {event.status === 'draft' && <TextButton label="Delete draft" danger onPress={removeDraft} disabled={busy !== null} />}
         <T variant="small">
           {event.status === 'draft' || !clubLive
@@ -292,7 +317,7 @@ function Manage({ loaded, refresh }: { loaded: Loaded; refresh: () => Promise<vo
       ) : null}
 
       <View style={styles.section}>
-        <SectionTitle note="Each date has its own tickets and guest list. Changing the time or prices of a date with bookings comes later; for now, cancel it and add a new date.">
+        <SectionTitle note="Each date has its own tickets and guest list. Open a date to change its time, spots or prices, or to message its guests.">
           {`Dates (${dates.length})`}
         </SectionTitle>
         {event.status !== 'cancelled' && (

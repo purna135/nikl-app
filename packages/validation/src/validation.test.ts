@@ -3,6 +3,7 @@ import {
   clubFormSchema,
   eventDraftSchema,
   eventFormSchema,
+  parseTags,
   otpSchema,
   phoneSchema,
   profileSetupSchema,
@@ -91,5 +92,18 @@ describe('eventDraftSchema', () => {
     const draft = { title: 'Sunday Long Run', category: 'fitness', startsAt: '2026-11-29T05:45:00+05:30', venueName: 'Infocity Square', pricePaise: 0 };
     expect(eventDraftSchema.safeParse(draft).success).toBe(true);
     expect(eventDraftSchema.safeParse({ ...draft, pricePaise: 199.5 }).success).toBe(false);
+  });
+});
+
+describe('event tags (D23)', () => {
+  it('splits, trims, lower-cases and drops repeats and #', () => {
+    expect(parseTags(' Rooftop, #indie,, live   music ,indie')).toEqual(['rooftop', 'indie', 'live music']);
+    expect(parseTags('')).toEqual([]);
+  });
+  it('allows up to 6 short tags and an age limit', () => {
+    const base = { clubId: '00000000-0000-4000-8000-000000000000', title: 'Gig', category: 'music', startsAt: '2026-11-29T19:00:00+05:30', venueName: 'Rooftop' };
+    expect(eventFormSchema.safeParse({ ...base, tags: ['a', 'b'], ageLimit: 18 }).success).toBe(true);
+    expect(eventFormSchema.safeParse({ ...base, tags: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }).success).toBe(false);
+    expect(eventFormSchema.safeParse({ ...base, tags: ['x'.repeat(25)] }).success).toBe(false);
   });
 });

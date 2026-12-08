@@ -127,9 +127,16 @@ async function EventContent({ params }: Props) {
         <div className="book-bar">
           {hasDates && (
             <>
-              <Link href={`/e/${ev.slug}/book`} className="btn primary">
-                {isFree ? "RSVP" : "Book"}
-              </Link>
+              {/* On phones this row stays at the bottom of the screen, like the app's Book bar (D24). */}
+              <div className="book-cta">
+                <span className="book-price">
+                  <strong>{price}</strong>
+                  {next && <span className="muted small">{formatEventDay(next.starts_at)}</span>}
+                </span>
+                <Link href={`/e/${ev.slug}/book`} className="btn primary">
+                  {isFree ? "RSVP" : "Book"}
+                </Link>
+              </div>
               <p className="hint" style={{ margin: 0, textAlign: "center" }}>
                 {isFree ? "Free. Save your spot in a tap." : "Pay with UPI, cards or netbanking. Your seats are held for 10 minutes while you pay."}
               </p>

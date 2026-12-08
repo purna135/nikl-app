@@ -6,10 +6,11 @@ import { Field, describedBy } from "@/components/form-field";
 import { PosterPicker, type PosterValue } from "@/components/poster-picker";
 import type { ActionResult } from "@/lib/errors";
 import { updateEventAction } from "../../actions";
+import { AudienceInputs } from "../audience-inputs";
 
 type Props = {
   userId: string;
-  event: { id: string; title: string; category: string; description: string; posterUrl: string | null };
+  event: { id: string; title: string; category: string; description: string; posterUrl: string | null; ageLimit: number | null; tags: string[]; womenOnly: boolean };
 };
 
 export function EditEventForm({ userId, event }: Props) {
@@ -37,6 +38,7 @@ export function EditEventForm({ userId, event }: Props) {
       <Field id="description" label="Description" optional>
         <textarea id="description" name="description" className="input textarea" rows={4} maxLength={5000} defaultValue={event.description} />
       </Field>
+      <AudienceInputs ageLimit={event.ageLimit} tags={event.tags} womenOnly={event.womenOnly} errors={errors} />
       {state && (
         <p className={state.ok ? "notice notice-good" : "error"} role={state.ok ? "status" : "alert"}>
           {state.message}

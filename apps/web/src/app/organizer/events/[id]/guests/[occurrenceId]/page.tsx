@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatEventTime, formatEventWhen, formatPaise } from "@nikl/utils";
+import { formatEventTime, formatEventWhen, formatPaise, formatTimeAgo } from "@nikl/utils";
 import { requireUser } from "@/lib/auth";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { DashSkeleton, OrganizerHeader, Pill } from "@/components/organizer-ui";
 import { checkInTicketAction, refundBookingAction, undoCheckInAction } from "../../../../actions";
 import { DeskCheckIn } from "./desk-check-in";
+import { MessageForm } from "./message-form";
 
 export const metadata: Metadata = { title: "Guest list", robots: { index: false, follow: false } };
 
@@ -75,12 +76,13 @@ async function Guests({ params, searchParams }: Props) {
     .maybeSingle();
   if (!occ?.events) notFound();
 
-  const [{ data: rows, error: listError }, { data: membership }, { data: wait }] = await Promise.all([
+  const [{ data: rows, error: listError }, { data: membership }, { data: waitlist }, { data: messages }] = await Promise.all([
     supabase.rpc("guest_list", { p_occurrence_id: occurrenceId }),
     supabase.from("club_members").select("role").eq("club_id", occ.events.club_id).eq("user_id", user.id).eq("status", "active").maybeSingle(),
-    supabase.rpc("waitlist_status", { p_occurrence_id: occurrenceId }),
+    supabase.rpc("waitlist_for_date", { p_occurrence_id: occurrenceId }),
+    supabase.rpc("date_messages", { p_occurrence_id: occurrenceId }),
   ]);
-  const waiting = wait?.[0]?.waiting ?? 0;
+  const waiting = waitlist?.length ?? 0;
   const back = (
     <Link href={`/organizer/events/${id}`} className="back-link">
       ← {occ.events.title}
@@ -99,6 +101,8 @@ async function Guests({ params, searchParams }: Props) {
   const live = all.filter((r) => r.ticket_status !== "void");
   const used = live.filter((r) => r.ticket_status === "used");
   const people = (list: GuestRow[]) => list.reduce((s, r) => s + r.admits, 0);
+  // Who a message reaches: each person with a booking that still stands, once.
+  const messaged = new Set(all.filter((r) => r.booking_status === "confirmed" || r.booking_status === "checked_in").map((r) => r.guest_id)).size;
 
   const needle = (q ?? "").trim().toLowerCase().slice(0, 60);
   const shown = needle
@@ -144,6 +148,61 @@ async function Guests({ params, searchParams }: Props) {
       </section>
 
       <section className="panel">
+        <h2>Messages</h2>
+        {occ.status !== "cancelled" && <MessageForm occurrenceId={occurrenceId} people={messaged} />}
+        {(messages ?? []).length > 0 && (
+          <ul className="date-list">
+            {(messages ?? []).slice(0, 5).map((m) => (
+              <li key={m.id}>
+                <div className="date-main">
+                  <span>{m.body}</span>
+                  <span className="muted small">
+                    {formatTimeAgo(m.created_at)} · {m.recipients} {m.recipients === 1 ? "person" : "people"}
+                    {m.sent_by_name ? ` · ${m.sent_by_name}` : ""}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>
+          Waitlist <span className="muted small">({waiting})</span>
+        </h2>
+        {waiting === 0 ? (
+          <p className="muted small" style={{ margin: 0 }}>
+            No one is waiting. When a date is full, people can join the waitlist; when a spot frees up, the next person is offered it.
+          </p>
+        ) : (
+          <ol className="date-list">
+            {(waitlist ?? []).map((w) => (
+              <li key={w.user_id}>
+                <div className="date-main">
+                  <strong>
+                    {w.place}. {w.name ?? "Someone"}
+                  </strong>
+                  <span className="muted small">
+                    {w.username ? `@${w.username} · ` : ""}joined {formatTimeAgo(w.joined_at)}
+                  </span>
+                </div>
+                {w.offered_at && <Pill tone="good">Offered a spot</Pill>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="panel">
+        <div className="club-title">
+          <h2 style={{ margin: 0 }}>Guests</h2>
+          {all.length > 0 && (
+            <a className="btn" href={`/organizer/events/${id}/guests/${occurrenceId}/export`} download>
+              Download CSV
+            </a>
+          )}
+        </div>
         <form className="search-box" role="search" action="">
           <input name="q" defaultValue={q ?? ""} placeholder="Search by name, @username or code" aria-label="Search guests" maxLength={60} />
         </form>

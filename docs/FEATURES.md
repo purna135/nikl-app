@@ -568,6 +568,24 @@ Local copies of Nikl come with fictional Bhubaneswar clubs (Patia Pacers, Clay &
 - **What it does** (D15): every question and message in the app ("Delete this comment?", "Cancel this booking?", the ⋯ menu on a comment…) is a Nikl card in the app's colours, in light and dark mode, instead of the phone's plain white box. One or two buttons: a card in the middle, the main button on the right (red when it deletes). Three or more: a sheet from the bottom with Cancel at the end. Tapping outside or Back counts as Cancel.
 - **Today:** Built, not yet tested on a phone.
 
+### 62. More organizer tools (app and website)
+
+- **What it does** (D23), for organizers of a club, in the app (switch to the club on **You**) and in the website's dashboard:
+  - **Edit a date**: open a date (app: event → a date → **Edit date**; website: the event page → **Edit date** under a date). Change the day and time, the spots, and the ticket types and prices. Spots and ticket quantities can't go below what's booked, and a ticket type with sales can't be removed. New prices are for new bookings; people who already booked keep what they paid. If the time moves, everyone booked gets "Time changed" in Activity and their reminders are sent again.
+  - **Message guests**: on a date's guest list, **Message guests** sends a short note (up to 500 characters) to everyone booked on that date. It arrives in Activity (and as a push with the Reminders setting). At most 5 a day per date. Earlier messages are listed.
+  - **Waitlist**: on a date's guest list, see who is waiting, in order, and who has been offered a spot.
+  - **Export the guest list**: app: **Export guest list** shares a CSV file (to WhatsApp, Drive, email…); website: **Download CSV**. One row per ticket with name, username, ticket code and type, checked in or not, and the booking total once per booking. Opens in Excel and Google Sheets. No phone numbers.
+  - **Duplicate an event**: on an event, **Duplicate** makes a draft copy with one date a week after the latest and the same ticket types; edit it and publish.
+  - **Insights**: on the club's home (app) and the dashboard (website): followers and new followers per week (8 weeks), live events, upcoming dates, bookings, tickets, check-ins, sales, event views in the last 30 days, and the most booked events.
+  - **Who it's for**: an **age limit** (13+, 16+, 18+ or 21+) and up to **6 tags** (like #running or #beginners) on the new-event and edit forms; women-only is also on the website's edit form.
+- **Today:** Built on both sides; the rules are covered by the automatic tests. **Not yet tried on a phone.**
+
+### 63. The website on phones and laptops
+
+- **What it does** (D24): people often open a shared Nikl link in their phone's browser before installing the app, so on phones the website looks like the app: **icon tabs at the bottom** (Home, Explore, Tickets, You), category chips and square event cards on Home, the event poster edge to edge with a **Book bar that stays at the bottom**, club pages like profiles (logo, events, posts and rating, then Follow), and an **Open in the Nikl app** banner you can close (and an **Open app** button at the top). On laptops the page is wider, the menu is at the top, and event pages have two columns.
+- **Open in the app:** opens the same page in the Nikl app if it's installed. Once the app is on the Play Store, the button can send people without it to the store.
+- **Today:** Built and checked in a phone-sized and a laptop-sized browser.
+
 ## Try it yourself
 
 The step-by-step tour is in [NEXT_STEPS.md](../NEXT_STEPS.md), section **"Try it yourself"**. You need Docker Desktop running and the website (or the app) started on your computer. On a local copy, `pnpm db:accounts` makes three test logins (user, organizer and Nikl admin) with sample data; all use the code **123456**, and the list is in NEXT_STEPS.md step 4. No real text message is sent. To see people's posts and "Your plans" from both sides, log in with one test number on each of two phones (following people is app-only), follow each other, and approve the posts at `/admin/moderation`. To try booking, the pay page needs the `payments` server function running on your computer (see DEVELOPING.md, "Testing payments locally"); pay with **Pretend it worked**. To try check-in and refunds, open one of your club's events in the organizer dashboard and use **Guest list and check-in →**.
@@ -594,6 +612,5 @@ Not on the timeline yet, or waiting on the founder:
 - Automatic image and text checks, to replace the hand check (needs AWS and Anthropic keys).
 - Replies to stories, tagging friends in posts, a "Join me" button, private accounts and follow requests.
 - Reporting a club or an event from the app.
-- Editing a club page and adding a logo.
 - Guests cancelling paid bookings themselves (open question), and partial refunds.
 - A feed on the website for logged-in people (to be reconsidered after the beta, D9).

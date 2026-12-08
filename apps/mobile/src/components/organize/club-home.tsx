@@ -121,6 +121,7 @@ export function ClubHome({ club, header, onRefreshClubs }: { club: MyClub; heade
             <Tile icon={ICONS.addBox} label="Story" hint="Share a 24-hour story as your club" onPress={() => router.push('/create/plan')} />
             <Tile icon={ICONS.video} label="Moment" hint="Share a short video as your club" onPress={() => router.push('/create/moment')} />
             <Tile icon={ICONS.scan} label="Door check-in" hint="Scan tickets at the door" onPress={() => router.push('/checkin')} />
+            <Tile icon="stats-chart-outline" label="Insights" hint="Followers, bookings and views over time" onPress={() => openOrganize(`/organize/${club.id}/insights`)} />
             <Tile icon={ICONS.money} label="Money" hint="Sales, refunds and payouts" onPress={() => openOrganize(`/organize/${club.id}/money`)} />
             <Tile icon={ICONS.people} label="Organizers" hint="Who runs this club with you" onPress={() => openOrganize(`/organize/${club.id}/organizers`)} />
             <Tile icon={ICONS.grid} label="Posts and stories" hint="See and delete your club's posts and stories" onPress={() => openOrganize(`/organize/${club.id}/content`)} />

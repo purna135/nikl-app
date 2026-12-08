@@ -227,7 +227,7 @@ export async function undoCheckIn(ticketId: string): Promise<string | null> {
 // -----------------------------------------------------------------------------
 
 const EVENT_SELECT =
-  'id, title, slug, status, category, description, poster_url, women_only, published_at, created_at, ' +
+  'id, title, slug, status, category, description, poster_url, women_only, age_limit, tags, published_at, created_at, ' +
   'venues(name, area, address), event_occurrences(id, starts_at, ends_at, status, capacity, seats_taken, ticket_tiers(id, name, price_paise, quantity, sold))';
 
 /** A club's events with their dates and ticket types, newest first (drafts included). */
@@ -260,6 +260,8 @@ export type ClubEvent = {
   description: string | null;
   poster_url: string | null;
   women_only: boolean;
+  age_limit: number | null;
+  tags: string[];
   published_at: string | null;
   created_at: string;
   venues: { name: string; area: string | null; address: string | null } | null;
@@ -313,18 +315,23 @@ export type NewEvent = {
   /** Empty = a free RSVP. */
   tiers: TicketType[];
   womenOnly?: boolean;
+  /** Minimum age, e.g. 18; null = all ages. */
+  ageLimit?: number | null;
+  tags?: string[];
   publish: boolean;
 };
 
 /**
  * Creates an event with its dates and ticket types in one go. Returns its id, and `problem` when
  * the event was saved but a follow-up step didn't finish (the manage screen shows it). A
- * women-only event is created as a draft, marked women-only, and only then published, so it's
- * never open to everyone, even for a moment.
+ * women-only or age-limited event is created as a draft, given those limits, and only then
+ * published, so it's never open to everyone, even for a moment.
  */
 export async function createEvent(input: NewEvent): Promise<{ id: string; problem: string | null }> {
   const db = client();
-  const publishNow = input.publish && !input.womenOnly;
+  const limits = { women_only: !!input.womenOnly, age_limit: input.ageLimit ?? null };
+  const hasLimits = limits.women_only || limits.age_limit !== null;
+  const publishNow = input.publish && !hasLimits;
   const { data, error } = await db.rpc('create_event', {
     p_club_id: input.clubId,
     p_title: input.title.trim(),
@@ -341,26 +348,35 @@ export async function createEvent(input: NewEvent): Promise<{ id: string; proble
     p_capacity: input.capacity ?? undefined,
     p_repeat_weeks: input.repeatWeeks ?? 1,
     p_tiers: input.tiers.map((t) => ({ name: t.name.trim(), price_paise: t.pricePaise, quantity: t.quantity })),
+    p_tags: input.tags?.length ? input.tags : undefined,
     p_publish: publishNow,
   } satisfies Fns['create_event']['Args']);
   if (error || !data) fail(error);
   let problem: string | null = null;
-  if (input.womenOnly) {
-    const { error: womenError } = await db.from('events').update({ women_only: true }).eq('id', data);
-    if (womenError) {
-      problem = 'Your event is saved as a draft, but marking it women-only didn’t finish. Edit it to turn women-only on, then publish.';
+  if (hasLimits) {
+    const { error: limitsError } = await db.from('events').update(limits).eq('id', data);
+    if (limitsError) {
+      problem = 'Your event is saved as a draft, but its age limit or women-only setting didn’t save. Edit it to set them, then publish.';
     } else if (input.publish) {
       const { error: publishError } = await db.from('events').update({ status: 'published', published_at: new Date().toISOString() }).eq('id', data);
-      if (publishError) problem = 'Your event is saved as a women-only draft, but publishing didn’t finish. Tap Publish to try again.';
+      if (publishError) problem = 'Your event is saved as a draft, but publishing didn’t finish. Tap Publish to try again.';
     }
   }
   changed();
   return { id: data, problem };
 }
 
-export type EventEdit = { title: string; category: string; description: string | null; posterUrl: string | null; womenOnly: boolean };
+export type EventEdit = {
+  title: string;
+  category: string;
+  description: string | null;
+  posterUrl: string | null;
+  womenOnly: boolean;
+  ageLimit: number | null;
+  tags: string[];
+};
 
-/** Saves an event's main details (dates and ticket types are set when it's created). */
+/** Saves an event's main details (each date's time and tickets are changed with updateEventDate). */
 export async function updateEvent(eventId: string, edit: EventEdit): Promise<void> {
   const { data, error } = await client()
     .from('events')
@@ -370,6 +386,8 @@ export async function updateEvent(eventId: string, edit: EventEdit): Promise<voi
       description: edit.description?.trim() || null,
       poster_url: edit.posterUrl,
       women_only: edit.womenOnly,
+      age_limit: edit.ageLimit,
+      tags: edit.tags,
     })
     .eq('id', eventId)
     .select('id');
@@ -413,6 +431,101 @@ export async function setDateStatus(occurrenceId: string, status: 'scheduled' | 
   if (!data?.length) throw new OrganizerError('Only the club’s organizers can change this date.');
   if (status === 'cancelled') sendRefunds();
   changed();
+}
+
+export type DateForEdit = ClubEventDate & { event_id: string; events: { title: string } | null };
+
+/** One date with its tickets, for the edit-date screen. Null when it isn't there or isn't yours. */
+export async function fetchDateForEdit(occurrenceId: string): Promise<DateForEdit | null> {
+  const { data, error } = await client()
+    .from('event_occurrences')
+    .select('id, starts_at, ends_at, status, capacity, seats_taken, event_id, events(title), ticket_tiers(id, name, price_paise, quantity, sold, position)')
+    .eq('id', occurrenceId)
+    .order('position', { referencedTable: 'ticket_tiers' })
+    .maybeSingle();
+  if (error) fail(error);
+  return data as unknown as DateForEdit | null;
+}
+
+/** A date's ticket type as the edit-date screen sends it: id for an existing one, none for a new one. */
+export type DateTier = { id?: string; name: string; pricePaise: number; quantity: number | null };
+
+/**
+ * Changes a date (D23): its time, spots and ticket types. Moving the time tells everyone booked and
+ * re-sends their reminders. Spots and amounts can't go below what's booked; a ticket type with sales
+ * can't be removed.
+ */
+export async function updateEventDate(
+  occurrenceId: string,
+  /** tiers: null leaves the ticket types as they are (a free RSVP has none). */
+  input: { startsAt: string; endsAt: string | null; capacity: number | null; tiers: DateTier[] | null },
+): Promise<void> {
+  const { error } = await client().rpc('update_event_date', {
+    p_occurrence_id: occurrenceId,
+    p_starts_at: input.startsAt,
+    ...(input.endsAt ? { p_ends_at: input.endsAt } : {}),
+    ...(input.capacity !== null ? { p_capacity: input.capacity } : {}),
+    ...(input.tiers
+      ? { p_tiers: input.tiers.map((t) => ({ ...(t.id ? { id: t.id } : {}), name: t.name.trim(), price_paise: t.pricePaise, quantity: t.quantity })) }
+      : {}),
+  });
+  if (error) fail(error);
+  changed();
+}
+
+/** Messages everyone booked on a date (in Activity, and a push). Returns how many it reached. */
+export async function sendDateMessage(occurrenceId: string, body: string): Promise<number> {
+  const { data, error } = await client().rpc('send_date_message', { p_occurrence_id: occurrenceId, p_body: body });
+  if (error) fail(error);
+  return data ?? 0;
+}
+
+export type DateMessage = Fns['date_messages']['Returns'][number];
+
+/** The messages sent for a date, newest first. */
+export async function fetchDateMessages(occurrenceId: string): Promise<DateMessage[]> {
+  const { data, error } = await client().rpc('date_messages', { p_occurrence_id: occurrenceId });
+  if (error) fail(error);
+  return data ?? [];
+}
+
+export type WaitlistRow = Fns['waitlist_for_date']['Returns'][number];
+
+/** Who is waiting for a spot on a date, in order. */
+export async function fetchWaitlist(occurrenceId: string): Promise<WaitlistRow[]> {
+  const { data, error } = await client().rpc('waitlist_for_date', { p_occurrence_id: occurrenceId });
+  if (error) fail(error);
+  return data ?? [];
+}
+
+/** Copies an event as a draft with one date a week after its latest, same tickets. Returns the copy's id. */
+export async function duplicateEvent(eventId: string): Promise<string> {
+  const { data, error } = await client().rpc('duplicate_event', { p_event_id: eventId });
+  if (error || !data) fail(error);
+  changed();
+  return data;
+}
+
+export type ClubInsights = {
+  followers: number;
+  followers_7d: number;
+  followers_30d: number;
+  weekly_followers: { week: string; new: number }[];
+  events: number;
+  upcoming_dates: number;
+  bookings: number;
+  tickets: number;
+  checked_in: number;
+  sales_paise: number;
+  views_30d: number;
+  top_events: { title: string; bookings: number }[];
+};
+
+/** A club's numbers: followers over time, bookings, check-ins, sales and views. */
+export async function fetchClubInsights(clubId: string): Promise<ClubInsights> {
+  const { data, error } = await client().rpc('club_insights', { p_club_id: clubId });
+  if (error || !data) fail(error);
+  return data as unknown as ClubInsights;
 }
 
 /** Deletes a draft that was never published. */

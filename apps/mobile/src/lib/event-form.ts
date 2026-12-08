@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 import { formatEventDay, formatEventTime, formatPaise } from '@nikl/utils';
-import { eventFormSchema } from '@nikl/validation';
+import { eventFormSchema, parseTags } from '@nikl/validation';
 import type { Database } from '@nikl/supabase';
 import { OrganizerError, organizerMessage, type GuestRow, type NewEvent, type Promo } from './organizer';
 import { supabase } from './supabase';
@@ -18,6 +18,7 @@ export const manageEventHref = (eventId: string) => `/organize/event/${eventId}`
 export const editEventHref = (eventId: string) => `/organize/event/${eventId}/edit` as Href;
 export const addDateHref = (eventId: string) => `/organize/event/${eventId}/add-date` as Href;
 export const dateHref = (occurrenceId: string) => `/organize/date/${occurrenceId}` as Href;
+export const editDateHref = (occurrenceId: string) => `/organize/date/${occurrenceId}/edit` as Href;
 export const doorHref = (occurrenceId: string) => `/checkin/${occurrenceId}` as Href;
 export const publicEventHref = (slug: string) => `/event/${slug}` as Href;
 
@@ -90,6 +91,10 @@ export type EventDraft = {
   tiers: TierDraft[];
   capacity: string;
   womenOnly: boolean;
+  /** Minimum age; null = all ages. */
+  ageLimit: number | null;
+  /** As typed, with commas. */
+  tags: string;
   description: string;
 };
 
@@ -118,6 +123,8 @@ export function emptyDraft(): EventDraft {
     tiers: [newTier('Regular')],
     capacity: '',
     womenOnly: false,
+    ageLimit: null,
+    tags: '',
     description: '',
   };
 }
@@ -131,13 +138,12 @@ export function rupeesOnly(v: string) {
   return dot < 0 ? clean : clean.slice(0, dot + 1) + clean.slice(dot + 1).replace(/\./g, '').slice(0, 2);
 }
 
-/** When it ends: an end time before the start means it ends after midnight (like the website). */
 /** The end moment; an end time before the start means it ends after midnight. */
 export function endsAtFor(date: string, start: string, end: string): string {
   return istMoment(end <= start ? addDays(date, 1) : date, end);
 }
 
-/** Field errors are keyed: title, category, startsAt, endsAt, venueName, venueAddress, pin, capacity, tiers, description, tier:<key>:name|price|quantity. */
+/** Field errors are keyed: title, category, startsAt, endsAt, venueName, venueAddress, pin, capacity, tiers, tags, description, tier:<key>:name|price|quantity. */
 export type FieldErrors = Record<string, string>;
 export type DraftCheck = { ok: true; input: NewEvent; pin: Pin | null } | { ok: false; message: string; errors: FieldErrors };
 
@@ -159,6 +165,7 @@ const PLAIN: Record<string, string> = {
   name: 'Name every ticket type.',
   price: 'Ticket prices go from ₹1 to ₹1,00,000.',
   quantity: 'Enter how many tickets (1 or more), or leave it empty.',
+  tags: 'Add up to 6 tags, each under 24 characters.',
 };
 const isDeveloperWords = (m: string) => /^(Too (small|big)|Invalid)/.test(m);
 
@@ -194,6 +201,8 @@ export function checkDraft(draft: EventDraft, clubId: string, publish: boolean, 
     capacity: draft.capacity.trim() ? Number.parseInt(draft.capacity, 10) : undefined,
     repeatWeeks: draft.repeat ? draft.repeatWeeks : 1,
     tiers,
+    ageLimit: draft.ageLimit ?? undefined,
+    tags: parseTags(draft.tags),
     publish,
   });
 
@@ -245,6 +254,8 @@ export function checkDraft(draft: EventDraft, clubId: string, publish: boolean, 
       repeatWeeks: e.repeatWeeks,
       tiers: e.tiers.map((t) => ({ name: t.name, pricePaise: t.pricePaise, quantity: t.quantity ?? null })),
       womenOnly: draft.womenOnly,
+      ageLimit: e.ageLimit ?? null,
+      tags: e.tags,
       publish,
     },
   };
@@ -264,6 +275,8 @@ export function draftIsDirty(d: EventDraft): boolean {
       d.paid ||
       d.capacity.trim() ||
       d.womenOnly ||
+      d.ageLimit ||
+      d.tags.trim() ||
       d.description.trim(),
   );
 }

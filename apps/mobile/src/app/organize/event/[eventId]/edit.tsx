@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 import { CATEGORIES } from '@nikl/utils';
+import { parseTags } from '@nikl/validation';
 import { ComposerFrame, Section, type DiscardCopy } from '@/components/composer';
+import { AudienceFields, tagsProblem } from '@/components/event-form/audience-fields';
 import { ChoiceChips, Field, FieldError, Input, SwitchRow } from '@/components/event-form/form-bits';
 import { PosterField } from '@/components/event-form/poster-field';
 import { Button, EmptyState, goBack } from '@/components/ui';
@@ -18,7 +20,7 @@ const DISCARD: DiscardCopy = { title: 'Discard your changes?', body: 'The event 
 const OFFLINE = 'Couldn’t reach Nikl. Check your internet connection and try again.';
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id as string, label: `${c.emoji} ${c.short}`, a11y: c.name }));
 
-/** Edit an event's main details: poster, name, category, description and women-only. Dates and tickets are set when it's created. */
+/** Edit an event's main details: poster, name, category, description, age limit, tags and women-only. Each date's time and tickets are edited from the date. */
 export default function EditEventScreen() {
   const t = useNiklTheme();
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
@@ -36,7 +38,9 @@ export default function EditEventScreen() {
     fetchEvent(id).then(
       (e) => {
         if (!active) return;
-        const event = e ? { title: e.title, category: e.category, description: e.description, posterUrl: e.poster_url, womenOnly: e.women_only } : null;
+        const event = e
+          ? { title: e.title, category: e.category, description: e.description, posterUrl: e.poster_url, womenOnly: e.women_only, ageLimit: e.age_limit, tags: e.tags ?? [] }
+          : null;
         setLoaded({ key, event, failed: false });
       },
       () => {
@@ -90,9 +94,11 @@ function EditForm({ eventId, userId, initial }: { eventId: string; userId: strin
   const [description, setDescription] = useState(initial.description ?? '');
   const [posterUrl, setPosterUrl] = useState(initial.posterUrl);
   const [womenOnly, setWomenOnly] = useState(initial.womenOnly);
+  const [ageLimit, setAgeLimit] = useState(initial.ageLimit);
+  const [tagsText, setTagsText] = useState(initial.tags.join(', '));
   const [posterBusy, setPosterBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<{ title?: string; category?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; category?: string; tags?: string }>({});
   const [problem, setProblem] = useState<string | null>(null);
 
   const dirty =
@@ -100,7 +106,9 @@ function EditForm({ eventId, userId, initial }: { eventId: string; userId: strin
     category !== initial.category ||
     description !== (initial.description ?? '') ||
     posterUrl !== initial.posterUrl ||
-    womenOnly !== initial.womenOnly;
+    womenOnly !== initial.womenOnly ||
+    ageLimit !== initial.ageLimit ||
+    parseTags(tagsText).join(',') !== initial.tags.join(',');
 
   async function save() {
     if (busy || posterBusy) return;
@@ -108,15 +116,17 @@ function EditForm({ eventId, userId, initial }: { eventId: string; userId: strin
     const found: typeof errors = {};
     if (title.trim().length < 3) found.title = 'Give the event a name (at least 3 characters).';
     if (!category) found.category = 'Pick a category.';
+    const tagError = tagsProblem(tagsText);
+    if (tagError) found.tags = tagError;
     setErrors(found);
-    if (found.title || found.category || !category) {
-      setProblem(found.title ?? found.category ?? null);
+    if (found.title || found.category || found.tags || !category) {
+      setProblem(found.title ?? found.category ?? found.tags ?? null);
       return;
     }
     setBusy(true);
     setProblem(null);
     try {
-      await updateEvent(eventId, { title, category, description: description.trim() || null, posterUrl, womenOnly });
+      await updateEvent(eventId, { title, category, description: description.trim() || null, posterUrl, womenOnly, ageLimit, tags: parseTags(tagsText) });
     } catch (e) {
       setBusy(false);
       setProblem(e instanceof OrganizerError ? e.message : OFFLINE);
@@ -172,6 +182,18 @@ function EditForm({ eventId, userId, initial }: { eventId: string; userId: strin
             accessibilityLabel="Description, optional"
           />
         </Field>
+      </Section>
+      <Section title="Who it’s for">
+        <AudienceFields
+          ageLimit={ageLimit}
+          onAgeLimit={setAgeLimit}
+          tagsText={tagsText}
+          onTagsText={(v) => {
+            setTagsText(v);
+            setErrors((e) => ({ ...e, tags: undefined }));
+          }}
+          tagsError={errors.tags}
+        />
         <SwitchRow
           label="Women only"
           sub="Only women can book. They confirm it when booking, and you may check at the entry."

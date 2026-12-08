@@ -55,31 +55,45 @@ async function ClubContent({ params }: Props) {
 
   return (
     <main className="wrap club-page">
-      <header className="club-head">
-        <span className="club-avatar" style={{ ["--tint" as string]: `var(--tint-${cat?.tint ?? "sky"})` }} aria-hidden="true">
-          {cat?.emoji ?? "✨"}
-        </span>
-        <div>
+      {/* Like a profile in the app (D24): picture and numbers, name and bio, then Follow. */}
+      <header className="club-profile">
+        <div className="club-head">
+          <span className="club-avatar" style={{ ["--tint" as string]: `var(--tint-${cat?.tint ?? "sky"})` }} aria-hidden="true">
+            {cat?.emoji ?? "✨"}
+          </span>
+          <dl className="club-stats">
+            <div>
+              <dt>{events.length === 1 ? "event" : "events"}</dt>
+              <dd>{events.length}</dd>
+            </div>
+            <div>
+              <dt>{posts.length === 1 ? "post" : "posts"}</dt>
+              <dd>{posts.length}</dd>
+            </div>
+            <div>
+              <dt>{club.rating_count > 0 ? `${club.rating_count} ${club.rating_count === 1 ? "rating" : "ratings"}` : "club"}</dt>
+              <dd>{club.rating_count > 0 ? `★ ${Number(club.rating_avg).toFixed(1)}` : "New"}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="club-name">
           <h1>
             {club.name}
             {club.verified && (
-              <span title="Verified club" style={{ fontSize: 18, marginLeft: 6 }}>
+              <span title="Verified club" className="verified">
                 ✓
               </span>
             )}
           </h1>
-          <p className="muted">
+          <p className="muted small">
             @{club.handle}
             {club.kind ? ` · ${club.kind}` : ""}
             {club.area ? ` · ${club.area}` : ""}
-            {club.rating_count > 0 ? ` · ★ ${Number(club.rating_avg).toFixed(1)} (${club.rating_count})` : ""}
           </p>
+          {club.bio && <p className="club-bio">{club.bio}</p>}
         </div>
+        <FollowButton clubId={club.id} handle={club.handle} />
       </header>
-
-      <FollowButton clubId={club.id} handle={club.handle} />
-
-      {club.bio && <p className="lead" style={{ fontSize: 16 }}>{club.bio}</p>}
 
       <section className="stack" aria-labelledby="club-events">
         <h2 id="club-events" style={{ fontSize: 20 }}>

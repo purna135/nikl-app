@@ -64,12 +64,14 @@ export default function RootLayout() {
             <Stack.Screen name="organize/[clubId]/organizers" />
             <Stack.Screen name="organize/[clubId]/money" />
             <Stack.Screen name="organize/[clubId]/content" />
+            <Stack.Screen name="organize/[clubId]/insights" />
             <Stack.Screen name="organize/[clubId]/edit" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/event/new" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/event/[eventId]" />
             <Stack.Screen name="organize/event/[eventId]/edit" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/event/[eventId]/add-date" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="organize/date/[occurrenceId]" />
+            <Stack.Screen name="organize/date/[occurrenceId]/edit" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
           </Stack>
           <FlashBanner />
           <ShareHost />

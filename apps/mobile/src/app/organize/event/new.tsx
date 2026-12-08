@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { CATEGORIES, BBSR_AREAS } from '@nikl/utils';
 import { ComposerFrame, Section, Segmented, type DiscardCopy } from '@/components/composer';
 import { ChoiceChips, Field, FieldError, Input, PrefixInput, Stepper, SwitchRow, TextButton, formStyles } from '@/components/event-form/form-bits';
+import { AudienceFields } from '@/components/event-form/audience-fields';
 import { PinField } from '@/components/event-form/pin-field';
 import { PosterField } from '@/components/event-form/poster-field';
 import { DateSheet, PickerButton, shownDay, shownTime, TimeSheet } from '@/components/event-form/when-pickers';
@@ -41,7 +42,7 @@ const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id as string, label: 
 const AREA_OPTIONS = BBSR_AREAS.map((a) => ({ value: a as string, label: a }));
 
 /** The order fields appear on screen, so the first problem mentioned is the highest one. */
-const ERROR_ORDER = ['_', 'title', 'category', 'startsAt', 'endsAt', 'venueName', 'venueAddress', 'pin', 'tiers', 'capacity', 'description'];
+const ERROR_ORDER = ['_', 'title', 'category', 'startsAt', 'endsAt', 'venueName', 'venueAddress', 'pin', 'tiers', 'capacity', 'tags', 'description'];
 function firstError(errors: FieldErrors, tiers: TierDraft[]): string | null {
   const keys = [...ERROR_ORDER.slice(0, 9), ...tiers.flatMap((t) => ['name', 'price', 'quantity'].map((f) => `tier:${t.key}:${f}`)), ...ERROR_ORDER.slice(9)];
   for (const k of keys) if (errors[k]) return errors[k]!;
@@ -289,6 +290,16 @@ function EventForm({ userId, club }: { userId: string; club: MyClub }) {
             style={styles.narrow}
           />
         </Field>
+      </Section>
+
+      <Section title="Who it’s for">
+        <AudienceFields
+          ageLimit={draft.ageLimit}
+          onAgeLimit={(n) => set('ageLimit', n)}
+          tagsText={draft.tags}
+          onTagsText={(v) => set('tags', v, 'tags')}
+          tagsError={errors.tags}
+        />
         <SwitchRow
           label="Women only"
           sub="Only women can book. They confirm it when booking, and you may check at the entry."

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { refresh, updateTag } from "next/cache";
-import { clubFormSchema, eventFormSchema } from "@nikl/validation";
+import { clubFormSchema, eventFormSchema, eventTagsSchema, parseTags } from "@nikl/validation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { dbErrorMessage, fieldErrorsFrom, type ActionResult } from "@/lib/errors";
 import { POST_MEDIA_PATH } from "@/lib/media";
@@ -99,6 +99,8 @@ export async function createEventAction(_prev: ActionResult | null, fd: FormData
     capacity: int(fd, "capacity"),
     repeatWeeks: int(fd, "repeatWeeks") ?? 1,
     tiers,
+    ageLimit: int(fd, "ageLimit"),
+    tags: parseTags(text(fd, "tags") ?? ""),
     publish: fd.get("intent") === "publish",
   });
   if (!parsed.success) {
@@ -109,6 +111,10 @@ export async function createEventAction(_prev: ActionResult | null, fd: FormData
   if (!user) return { ok: false, message: "Your session expired. Log in again." };
 
   const e = parsed.data;
+  // A women-only or age-limited event is saved as a draft, given its limits, then published, so it's
+  // never open to everyone, even for a moment (like the app).
+  const limits = { women_only: fd.get("womenOnly") === "on", age_limit: e.ageLimit ?? null };
+  const hasLimits = limits.women_only || limits.age_limit !== null;
   const { data: eventId, error } = await supabase.rpc("create_event", {
     p_club_id: e.clubId,
     p_title: e.title,
@@ -125,14 +131,23 @@ export async function createEventAction(_prev: ActionResult | null, fd: FormData
     p_capacity: e.capacity,
     p_repeat_weeks: e.repeatWeeks,
     p_tiers: e.tiers.map((t) => ({ name: t.name, price_paise: t.pricePaise, quantity: t.quantity ?? null })),
-    p_publish: e.publish,
+    p_tags: e.tags.length ? e.tags : undefined,
+    p_publish: e.publish && !hasLimits,
   });
   if (error || !eventId) return { ok: false, message: dbErrorMessage(error) };
+  if (hasLimits) {
+    const { error: limitsError } = await supabase.from("events").update(limits).eq("id", eventId);
+    if (limitsError) backWithError(eventId, "Your event is saved as a draft, but its age limit or women-only setting didn't save. Set them below, then publish.");
+    if (e.publish) {
+      const { error: publishError } = await supabase.from("events").update({ status: "published", published_at: new Date().toISOString() }).eq("id", eventId);
+      if (publishError) backWithError(eventId, "Your event is saved as a draft, but publishing didn't finish. Publish it below.");
+    }
+  }
   refreshPublic();
   redirect(`/organizer/events/${eventId}?created=1`);
 }
 
-/** Edit an event's main details. Dates and tickets are managed per date for now. */
+/** Edit an event's main details: poster, name, category, description, age limit, tags and women-only. */
 export async function updateEventAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const id = text(fd, "eventId");
   const title = text(fd, "title");
@@ -143,12 +158,22 @@ export async function updateEventAction(_prev: ActionResult | null, fd: FormData
 
   const posterUrl = text(fd, "posterUrl");
   if (!posterOk(posterUrl)) return { ok: false, message: "Upload the poster again." };
+  const tags = eventTagsSchema.safeParse(parseTags(text(fd, "tags") ?? ""));
+  if (!tags.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: { tags: tags.error.issues[0]?.message ?? "Add up to 6 short tags." } };
 
   const { supabase, user } = await signedIn();
   if (!user) return { ok: false, message: "Your session expired. Log in again." };
   const { data, error } = await supabase
     .from("events")
-    .update({ title, category, description: text(fd, "description") ?? null, poster_url: posterUrl ?? null })
+    .update({
+      title,
+      category,
+      description: text(fd, "description") ?? null,
+      poster_url: posterUrl ?? null,
+      age_limit: int(fd, "ageLimit") ?? null,
+      tags: tags.data,
+      women_only: fd.get("womenOnly") === "on",
+    })
     .eq("id", id)
     .select("id");
   if (error) return { ok: false, message: dbErrorMessage(error) };
@@ -398,6 +423,90 @@ export async function addDatesAction(_prev: ActionResult | null, fd: FormData): 
   refreshPublic();
   refresh();
   return { ok: true, message: data === 1 ? "Date added." : `${data} dates added.` };
+}
+
+/**
+ * Changes one date (D23): its time, spots and ticket types and prices. The database tells everyone
+ * booked when the time moves, and won't let spots or amounts go below what's booked.
+ */
+export async function updateDateAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const occurrenceId = text(fd, "occurrenceId");
+  const eventId = text(fd, "eventId");
+  const date = text(fd, "date");
+  const startTime = text(fd, "startTime");
+  const endTime = text(fd, "endTime");
+  const capacity = int(fd, "capacity");
+  if (!occurrenceId || !eventId) return { ok: false, message: "Missing date." };
+  const fieldErrors: Record<string, string> = {};
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fieldErrors.date = "Pick a day.";
+  if (!startTime || !/^\d{2}:\d{2}$/.test(startTime)) fieldErrors.startTime = "Pick a start time.";
+  if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) fieldErrors.endTime = "Pick an end time, or leave it empty.";
+  if (capacity !== undefined && (!Number.isInteger(capacity) || capacity < 1)) fieldErrors.capacity = "Leave empty for no limit, or enter 1 or more.";
+  if (Object.keys(fieldErrors).length > 0) return { ok: false, message: "Check the highlighted fields.", fieldErrors };
+
+  let tiers: { id?: string; name: string; price_paise: number; quantity: number | null }[] | undefined;
+  const sent = text(fd, "tiers");
+  if (sent) {
+    let rows: { id?: string; name?: string; price?: string; quantity?: string }[];
+    try {
+      rows = JSON.parse(sent);
+    } catch {
+      return { ok: false, message: "Ticket details couldn't be read. Try again." };
+    }
+    if (!Array.isArray(rows) || rows.length === 0 || rows.length > 6) return { ok: false, message: "Keep 1 to 6 ticket types." };
+    tiers = [];
+    for (const r of rows) {
+      const name = (r.name ?? "").trim();
+      const price = Math.round(Number.parseFloat(r.price ?? "") * 100);
+      const quantity = r.quantity?.trim() ? Number(r.quantity) : null;
+      if (!name || name.length > 40) return { ok: false, message: "Name every ticket type (up to 40 characters)." };
+      if (!(price >= 100 && price <= 10_000_000)) return { ok: false, message: "Ticket prices go from ₹1 to ₹1,00,000." };
+      if (quantity !== null && (!Number.isInteger(quantity) || quantity < 1)) return { ok: false, message: "Ticket amounts are 1 or more, or empty for no limit." };
+      tiers.push({ ...(r.id ? { id: r.id } : {}), name, price_paise: price, quantity });
+    }
+  }
+
+  const startsAt = `${date}T${startTime}:00+05:30`;
+  const endsAt = endTime ? `${endTime <= startTime! ? nextDay(date!) : date}T${endTime}:00+05:30` : undefined;
+  const { supabase, user } = await signedIn();
+  if (!user) return { ok: false, message: "Your session expired. Log in again." };
+  const { error } = await supabase.rpc("update_event_date", {
+    p_occurrence_id: occurrenceId,
+    p_starts_at: startsAt,
+    ...(endsAt ? { p_ends_at: endsAt } : {}),
+    ...(capacity !== undefined ? { p_capacity: capacity } : {}),
+    ...(tiers ? { p_tiers: tiers } : {}),
+  });
+  if (error) return { ok: false, message: dbErrorMessage(error) };
+  refreshPublic();
+  refresh();
+  return { ok: true, message: "Date saved." };
+}
+
+/** Messages everyone booked on a date (D23): in their Activity and as a notification. */
+export async function sendDateMessageAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const occurrenceId = text(fd, "occurrenceId");
+  const body = text(fd, "body");
+  if (!occurrenceId) return { ok: false, message: "Missing date." };
+  if (!body) return { ok: false, message: "Check the highlighted fields.", fieldErrors: { body: "Write something first." } };
+  if (body.length > 500) return { ok: false, message: "Check the highlighted fields.", fieldErrors: { body: "Keep it under 500 characters." } };
+  const { supabase, user } = await signedIn();
+  if (!user) return { ok: false, message: "Your session expired. Log in again." };
+  const { data, error } = await supabase.rpc("send_date_message", { p_occurrence_id: occurrenceId, p_body: body });
+  if (error) return { ok: false, message: dbErrorMessage(error) };
+  refresh();
+  return { ok: true, message: data === 1 ? "Sent to 1 person." : `Sent to ${data ?? 0} people.` };
+}
+
+/** Copies an event as a draft (D23): same details and tickets, one date a week after its latest. */
+export async function duplicateEventAction(fd: FormData): Promise<void> {
+  const eventId = text(fd, "eventId");
+  if (!eventId) return;
+  const { supabase, user } = await signedIn();
+  if (!user) redirect(`/login?next=/organizer/events/${eventId}`);
+  const { data, error } = await supabase.rpc("duplicate_event", { p_event_id: eventId });
+  if (error || !data) backWithError(eventId, dbErrorMessage(error));
+  redirect(`/organizer/events/${data}?copied=1`);
 }
 
 /** Delete an event that was never published. */

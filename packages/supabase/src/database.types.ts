@@ -181,6 +181,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"club_messages": {
+                  Row: {
+                    "body": string,"created_at": string,"id": string,"occurrence_id": string,"recipients": number,"sent_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"id"?: string,"occurrence_id": string,"recipients"?: number,"sent_by"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"id"?: string,"occurrence_id"?: string,"recipients"?: number,"sent_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "club_messages_occurrence_id_fkey"
+      columns: ["occurrence_id"]
+isOneToOne: false
+      referencedRelation: "event_occurrences"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "club_messages_sent_by_fkey"
+      columns: ["sent_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"club_payout_settings": {
                   Row: {
                     "bank_last4": string | null,"club_id": string,"created_at": string,"razorpay_account_id": string | null,"updated_at": string
@@ -1131,6 +1157,9 @@ isOneToOne: false
               "area": string,"bio": string,"category": string,"club_id": string,"followers": number,"following": boolean,"handle": string,"kind": string,"logo_url": string,"name": string,"upcoming_events": number,"verified": boolean
             }[]
                            },
+"club_insights":
+{ Args: { "p_club_id": string }; Returns: Json
+                           },
 "club_is_live":
 { Args: { "club": string }; Returns: boolean
                            },
@@ -1178,6 +1207,11 @@ isOneToOne: false
 "create_user_story":
 { Args: { "p_event_id": string,"p_media_path"?: string,"p_note"?: string }; Returns: string
                            },
+"date_messages":
+{ Args: { "p_occurrence_id": string }; Returns: {
+              "body": string,"created_at": string,"id": string,"recipients": number,"sent_by_name": string
+            }[]
+                           },
 "delete_comment":
 { Args: { "p_comment_id": string }; Returns: undefined
                            },
@@ -1186,6 +1220,9 @@ isOneToOne: false
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"duplicate_event":
+{ Args: { "p_event_id": string }; Returns: string
                            },
 "event_engagement":
 { Args: { "p_event_ids": (string)[] }; Returns: {
@@ -1491,6 +1528,9 @@ isOneToOne: false
               "area": string,"avatar_url": string,"follows_me": boolean,"i_follow": boolean,"mutuals": number,"name": string,"user_id": string,"username": string
             }[]
                            },
+"send_date_message":
+{ Args: { "p_body": string,"p_occurrence_id": string }; Returns: number
+                           },
 "send_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -1550,6 +1590,9 @@ isOneToOne: false
               "area": string,"avatar_url": string,"follows_me": boolean,"name": string,"reason": string,"user_id": string,"username": string
             }[]
                            },
+"tags_ok":
+{ Args: { "p_tags": (string)[] }; Returns: boolean
+                           },
 "ticket_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1565,6 +1608,9 @@ isOneToOne: false
 "unregister_push_token":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"update_event_date":
+{ Args: { "p_capacity"?: number,"p_ends_at"?: string,"p_occurrence_id": string,"p_starts_at": string,"p_tiers"?: Json }; Returns: undefined
+                           },
 "update_profile":
 { Args: { "p_area": string,"p_bio": string,"p_interests": (string)[],"p_name": string,"p_username": string }; Returns: string
                            },
@@ -1578,6 +1624,11 @@ isOneToOne: false
                            },
 "void_booking":
 { Args: { "p_booking_id": string,"p_reason": string }; Returns: string
+                           },
+"waitlist_for_date":
+{ Args: { "p_occurrence_id": string }; Returns: {
+              "joined_at": string,"name": string,"offered_at": string,"place": number,"user_id": string,"username": string
+            }[]
                            },
 "waitlist_status":
 { Args: { "p_occurrence_id": string }; Returns: {

@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter, Inter_Tight } from "next/font/google";
+import { Suspense } from "react";
+import { AppBanner } from "@/components/open-app";
+import { TabBar } from "@/components/tab-bar";
 import "./globals.css";
 
 const body = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap" });
@@ -24,7 +27,16 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en-IN" className={`${body.variable} ${display.variable} ${brand.variable}`}>
-      <body>{children}</body>
+      <body>
+        {/* Phones get the app's look (D24): an "Open in app" banner and the bottom tabs. */}
+        <Suspense fallback={null}>
+          <AppBanner />
+        </Suspense>
+        {children}
+        <Suspense fallback={null}>
+          <TabBar />
+        </Suspense>
+      </body>
     </html>
   );
 }

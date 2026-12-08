@@ -45,6 +45,8 @@ const TYPE_ICON: Record<string, IconName> = {
   refund_processed: 'wallet-outline',
   booking_cancelled: 'calendar-clear-outline',
   event_cancelled: 'calendar-clear-outline',
+  date_changed: 'time-outline',
+  club_message: 'megaphone-outline',
   moderation: 'shield-checkmark-outline',
   club_team: 'people-outline',
   badge: 'ribbon-outline',
