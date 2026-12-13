@@ -35,7 +35,7 @@ Secrets go in your **password manager** and the service's own settings page (Sup
 3. Open http://localhost:3000/explore: the map of sample Bhubaneswar events. Try **Tonight**, **This weekend**, **Free**, a category, or search "patia". Tap a pin, then open an event page and press **Save**.
 4. Open a club page (e.g. http://localhost:3000/c/patia.pacers) and press **Follow**: you'll be asked to log in with `98765 43210`, code `123456`, then come straight back.
 
-   **Three test logins: user, organizer and admin** (code `123456` for all; `pnpm db:accounts` makes them and fills in sample data; run it again after a database reset or when the sample events are over):
+   **Three test logins: user, organizer and admin** (code `123456` for all; `pnpm db:accounts` makes them and fills in sample data; run it again after a database reset, and on the morning of a demo: it puts the sample events on today, tonight and the coming days):
 
    | Number | Username | What it is |
    |---|---|---|

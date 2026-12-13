@@ -6,7 +6,8 @@
 //
 // Every number logs in with the code 123456 (they're listed under [auth.sms.test_otp] in
 // supabase/config.toml, so no text message is sent). Safe to run again: it only adds what's
-// missing, and moves the sample events to the coming days each time. Run it again after
+// missing, and moves the sample events to today and the coming days each time (run it on the
+// morning of a demo). Run it again after
 // `pnpm db:reset`, which wipes accounts.
 
 import { execFileSync, execSync } from "node:child_process";
@@ -79,17 +80,147 @@ function removeOldAccounts() {
   end $$;`);
 }
 
-/** The built-in sample events (seed.sql) move to the coming days, a week at a time, so Explore and Home stay full. */
-function refreshSampleWeek() {
-  psql(`
-    update public.event_occurrences o
-    set starts_at = o.starts_at + make_interval(days => 7 * ceil(extract(epoch from now() - o.starts_at) / 604800)::int),
-        ends_at   = o.ends_at   + make_interval(days => 7 * ceil(extract(epoch from now() - o.starts_at) / 604800)::int)
-    where o.event_id::text like 'e0000000-%' and o.starts_at < now() + interval '2 hours'
-      and o.status = 'scheduled'
-      and not exists (select 1 from public.bookings b where b.occurrence_id = o.id and b.status in ('confirmed', 'checked_in'));
-    update public.stories set expires_at = now() + interval '14 days'
-    where id::text like '50000000-%';`);
+/**
+ * Where each sample event lands, counted in days from today (India time), keeping its time of day
+ * (founder, 13 Dec 2026: "dates for the demo and testing today"). `dow` = a weekly event's weekday
+ * (0 = Sunday), so "every Sunday" stays on a Sunday. Several are tonight, one is on right now (the
+ * flea market), the rest spread over the next week and the weekend after.
+ */
+const SEED_DAYS = [
+  ["e0000000-0000-4000-8000-000000000001", null, 0], // Sunrise 5K Social Run: every Sunday
+  ["e0000000-0000-4000-8000-000000000002", 0], // Pottery & Chai: Wheel Basics, 4 PM
+  ["e0000000-0000-4000-8000-000000000003", 0], // Open Mic Night Vol. 14, 7:30 PM
+  ["e0000000-0000-4000-8000-000000000004", 6], // Ekamra Kanan Sketch Walk
+  ["e0000000-0000-4000-8000-000000000005", 1], // Board Game Night
+  ["e0000000-0000-4000-8000-000000000006", 6], // Chilika Day Trip
+  ["e0000000-0000-4000-8000-000000000007", 3], // Salsa for Absolute Beginners
+  ["e0000000-0000-4000-8000-000000000008", 0], // Indie Night on the Terrace, 8:30 PM
+  ["e0000000-0000-4000-8000-000000000010", 7], // Kuakhai Riverbank Cleanup
+  ["e0000000-0000-4000-8000-000000000011", 2], // Book Circle
+  ["e0000000-0000-4000-8000-000000000012", null, 2], // Tuesday Track Intervals: every Tuesday
+  ["e0000000-0000-4000-8000-000000000013", 5], // Full Moon 10K Night Run
+];
+/** Nikl Test Club's events, by title: the gig test.user has tickets for is tonight. */
+const TEST_CLUB_DAYS = [
+  ["Rooftop Indie Night", 0],
+  ["Sunrise Run & Chai", 1],
+  ["Board Games & Biryani", 1],
+  ["Women's Pottery Hour", 2],
+  ["Open Mic: Poetry & Songs", 4],
+  ["Monsoon Trek (draft)", 12],
+];
+const SUNDAY_FLEA = "e0000000-0000-4000-8000-000000000009";
+
+/**
+ * Nikl Test Club's events that this script made (id, title, created_at). They're made together, so
+ * they share a created_at; an event an organizer makes or duplicates by hand never does, and is left
+ * alone (Duplicate keeps the title).
+ */
+const scriptEvents = (club) => {
+  const titles = TEST_CLUB_DAYS.map(([t]) => `'${t.replace(/'/g, "''")}'`).join(", ");
+  return `select e.id, e.title, e.created_at from public.events e
+          where e.club_id = '${club}' and e.title in (${titles})
+            and (select count(*) from public.events x where x.club_id = e.club_id and x.created_at = e.created_at and x.title in (${titles})) >= 2`;
+};
+
+/**
+ * Earlier versions made Nikl Test Club's events again each time the gig was over, so there could be
+ * two of each. Keeps the newest of each title the script made: posts, Moments, stories, comments,
+ * likes and saves on an older copy move to it, then the older copy and its bookings (local test
+ * data) are removed. Events made or duplicated by hand are never touched.
+ */
+function tidyTestClub(club) {
+  psql(`do $$
+  declare r record;
+  begin
+    for r in
+      with made as (${scriptEvents(club)})
+      select old.id as old_id, keep.id as keep_id from made old
+      join lateral (select k.id from made k where k.title = old.title order by k.created_at desc, k.id desc limit 1) keep on keep.id <> old.id
+    loop
+      update public.posts set event_id = r.keep_id where event_id = r.old_id;
+      update public.moments set event_id = r.keep_id where event_id = r.old_id;
+      update public.stories set event_id = r.keep_id where event_id = r.old_id;
+      update public.comments set event_id = r.keep_id where event_id = r.old_id;
+      insert into public.event_likes (user_id, event_id) select user_id, r.keep_id from public.event_likes where event_id = r.old_id on conflict do nothing;
+      insert into public.saves (user_id, event_id) select user_id, r.keep_id from public.saves where event_id = r.old_id on conflict do nothing;
+      insert into public.featured_events (event_id, until, note) select r.keep_id, until, note from public.featured_events where event_id = r.old_id on conflict do nothing;
+      delete from public.refunds where payment_id in (select p.id from public.payments p join public.bookings b on b.id = p.booking_id
+                                                       join public.event_occurrences o on o.id = b.occurrence_id where o.event_id = r.old_id);
+      delete from public.payments where booking_id in (select b.id from public.bookings b join public.event_occurrences o on o.id = b.occurrence_id where o.event_id = r.old_id);
+      delete from public.tickets where occurrence_id in (select id from public.event_occurrences where event_id = r.old_id);
+      delete from public.bookings where occurrence_id in (select id from public.event_occurrences where event_id = r.old_id);
+      delete from public.events where id = r.old_id;
+    end loop;
+  end $$;`);
+}
+
+/**
+ * Moves the sample events to today and the coming days (SEED_DAYS, TEST_CLUB_DAYS), each event's
+ * dates together, keeping times of day and bookings. A date that would already have started today
+ * goes to tomorrow (a weekly one to next week). The flea market is on right now; the jam session
+ * stays six days ago. Posts, comments and Moments move forward together so the newest is an hour old.
+ */
+function refreshDemoDates(club) {
+  const rows = [
+    ...SEED_DAYS.map(([id, day, dow]) => `('${id}'::uuid, ${day ?? "null"}, ${dow ?? "null"})`),
+    ...(club
+      ? TEST_CLUB_DAYS.map(([title, day]) => `((select id from (${scriptEvents(club)}) m where m.title = '${title.replace(/'/g, "''")}' order by created_at desc limit 1), ${day}, null)`)
+      : []),
+  ];
+  psql(`do $$
+  declare
+    r record;
+    today date := (now() at time zone 'Asia/Kolkata')::date;
+    anchor timestamptz;
+    target date;
+    starts timestamptz;
+    shift int;
+  begin
+    for r in select * from (values ${rows.join(",\n      ")}) as plan(event_id, day, dow) where event_id is not null loop
+      select min(starts_at) into anchor from public.event_occurrences where event_id = r.event_id;
+      continue when anchor is null;
+      target := case when r.dow is not null then today + ((r.dow - extract(dow from today)::int + 7) % 7) else today + r.day end;
+      starts := (target + (anchor at time zone 'Asia/Kolkata')::time) at time zone 'Asia/Kolkata';
+      if starts < now() + interval '30 minutes' then
+        starts := starts + case when r.dow is not null then interval '7 days' else interval '1 day' end;
+      end if;
+      shift := (starts at time zone 'Asia/Kolkata')::date - (anchor at time zone 'Asia/Kolkata')::date;
+      continue when shift = 0;
+      update public.event_occurrences set starts_at = starts_at + make_interval(days => shift), ends_at = ends_at + make_interval(days => shift)
+      where event_id = r.event_id;
+      -- Reminders go out again for the new dates
+      update public.bookings set reminded_day_at = null, reminded_soon_at = null
+      where occurrence_id in (select id from public.event_occurrences where event_id = r.event_id);
+    end loop;
+
+    -- On right now: started an hour ago (on the hour), ends 8 hours after it started
+    update public.event_occurrences
+    set starts_at = date_trunc('hour', now(), 'Asia/Kolkata') - interval '1 hour', ends_at = date_trunc('hour', now(), 'Asia/Kolkata') + interval '7 hours'
+    where id = (select id from public.event_occurrences where event_id = '${SUNDAY_FLEA}' order by starts_at limit 1);
+
+    ${club ? `-- The jam session test.user went to: always last week
+    update public.event_occurrences set starts_at = now() - interval '6 days 3 hours', ends_at = now() - interval '6 days'
+    where event_id in (select id from public.events where club_id = '${club}' and title = 'Last Week''s Jam Session');
+    update public.tickets t set checked_in_at = now() - interval '6 days 2 hours'
+    from public.event_occurrences o join public.events e on e.id = o.event_id
+    where t.occurrence_id = o.id and e.club_id = '${club}' and e.title = 'Last Week''s Jam Session' and t.status = 'used';` : ""}
+
+    -- The feed: everything moves forward together, so the newest post, comment or Moment is an hour old
+    declare
+      gap interval := (now() - interval '1 hour') - (select max(t) from (select max(created_at) as t from public.posts
+                                                    union all select max(created_at) from public.comments
+                                                    union all select max(created_at) from public.moments) latest);
+    begin
+      if gap > interval '0' then
+        update public.posts set created_at = created_at + gap;
+        update public.comments set created_at = created_at + gap;
+        update public.moments set created_at = created_at + gap;
+      end if;
+    end;
+
+    update public.stories set expires_at = now() + interval '14 days' where id::text like '50000000-%';
+  end $$;`);
 }
 
 const DAY = (d, hhmm) => `date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '${d} days ${hhmm}'`;
@@ -313,7 +444,6 @@ async function main() {
         delete from public.club_members m using public.clubs c
         where m.club_id = c.id and c.handle = 'nikl.test.club' and m.user_id = '${user}';`);
   psql(`insert into public.platform_admins (user_id) values ('${admin}') on conflict do nothing;`);
-  refreshSampleWeek();
 
   // The organizer's clubs: their own Nikl Test Club, and the sample Patia Pacers (to try switching)
   if (!psql(`select id from public.clubs where handle = 'nikl.test.club';`)) {
@@ -334,10 +464,8 @@ async function main() {
         where b.occurrence_id = o.id and o.event_id = e.id and e.club_id = '${club}' and e.title like 'Test %';
         delete from public.events where club_id = '${club}' and title like 'Test %';`);
 
-  // Nikl Test Club's events: made again once the gig is over
-  const upcoming = Number(psql(`select count(*) from public.events e join public.event_occurrences o on o.event_id = e.id
-                                where e.club_id = '${club}' and e.title = 'Rooftop Indie Night' and o.starts_at > now();`));
-  if (upcoming === 0) {
+  // Nikl Test Club's events: made once; after that refreshDemoDates moves them to the coming days
+  if (!psql(`select 1 from public.events where club_id = '${club}' and title = 'Rooftop Indie Night';`)) {
     psql(asUser(organizer, `
       select public.create_event('${club}', 'Sunrise Run & Chai', 'fitness', ${IST(2, "6 hours")},
         p_ends_at => ${IST(2, "7 hours 30 minutes")}, p_description => 'An easy 5K around Patia, then chai. All paces welcome.',
@@ -383,6 +511,10 @@ async function main() {
           where occurrence_id = '${occ}' and status = 'valid';
           update public.bookings set status = 'checked_in' where occurrence_id = '${occ}' and status = 'confirmed';`);
   }
+
+  // Dates for today's demo (one of each event; tonight, tomorrow, the weekend)
+  tidyTestClub(club);
+  refreshDemoDates(club);
 
   // The user: follows clubs and the organizer, saves events, RSVPs to the run, pays for the gig
   psql(`insert into public.follows (follower_id, target_type, target_id)
